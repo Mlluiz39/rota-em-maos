@@ -153,9 +153,23 @@ public final class MainActivity extends Activity implements LocationListener {
     private void finishTrip(){
         if(!editable()){toast("Não há percurso aberto.");return;}
         JSONObject t=db.trip(trip);
+        long tripIdToFinish=trip;
         new AlertDialog.Builder(this).setTitle("Finalizar “"+t.optString("name")+"”?").setMessage(tripSummary(trip)+"\n\nAs paradas pendentes continuarão visíveis no histórico.")
-            .setPositiveButton("Finalizar",(d,w)->{stopService(new Intent(this,TrackingService.class));db.exec("UPDATE trips SET state='done',ended=? WHERE id=?",System.currentTimeMillis(),trip);show(3);askNextTrip();})
+            .setPositiveButton("Finalizar",(d,w)->{
+                stopService(new Intent(this,TrackingService.class));
+                db.exec("UPDATE trips SET state='done',ended=? WHERE id=?",System.currentTimeMillis(),tripIdToFinish);
+                show(3);
+                askShareAndNextTrip(tripIdToFinish);
+            })
             .setNegativeButton("Voltar",null).show();
+    }
+    private void askShareAndNextTrip(long tripId){
+        List<JSONObject> stops=db.stops(tripId);
+        new AlertDialog.Builder(this).setTitle("Percurso finalizado!")
+            .setMessage("Deseja enviar o relatório consolidado das entregas agora?")
+            .setPositiveButton("Enviar no WhatsApp",(d,w)->shareDeliveryPdf(stops,true,this::askNextTrip))
+            .setNeutralButton("Outros apps",(d,w)->shareDeliveryPdf(stops,false,this::askNextTrip))
+            .setNegativeButton("Agora não",(d,w)->askNextTrip()).show();
     }
     private void askNextTrip(){
         List<JSONObject> routes=db.routes();
@@ -606,9 +620,30 @@ public final class MainActivity extends Activity implements LocationListener {
             if(!s.optString("note").isEmpty())box.addView(text("Cliente: "+s.optString("note"),13,MUTED));
             if(!s.optString("delivery_note").isEmpty())box.addView(text("Nesta entrega: "+s.optString("delivery_note"),14,INK));
             box.addView(text(paymentSummary(s),14,s.optLong("paid_at")>0?GREEN:MUTED));
+            if(s.optLong("paid_at")==0 && s.optString("payment_method").isEmpty()){
+                LinearLayout payRow=new LinearLayout(this);payRow.setOrientation(LinearLayout.HORIZONTAL);
+                Button bPix=button("⚡ PIX",()->quickPayment(s,"PIX",true));
+                Button bDin=button("💵 Dinheiro",()->quickPayment(s,"Dinheiro",true));
+                Button bBol=button("📄 Boleto",()->quickPayment(s,"Boleto",false));
+                for(Button b:new Button[]{bPix,bDin,bBol}){b.setTextSize(11);b.setPadding(0,dp(2),0,dp(2));payRow.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
+                box.addView(payRow);
+            }
             Button at=button(st.equals("pending")?"Atender":"Corrigir",()->stopDetailsDialog(s));at.setTextSize(16);box.addView(at);
             row(box,button("Navegar",()->chooseNavigation(s)),button("Mais opções",()->moreStopOptions(s)));
         }
+    }
+    private void quickPayment(JSONObject s,String method,boolean paid){
+        try{
+            long now=System.currentTimeMillis();
+            long stopId=s.optLong("id");
+            db.saveStopDetails(stopId,s.optString("delivery_note"),method,paid);
+            if(s.optLong("delivered")==0){
+                db.exec("UPDATE stops SET delivered=?,status='done',stopped_at=? WHERE id=?",now,now,stopId);
+            }
+            clearRoute();
+            show(2);
+            toast("✓ "+method+(paid?" (pago)":"")+" registrado em "+s.optString("name")+(s.optLong("delivered")==0?" • Entrega concluída":""));
+        }catch(Exception e){error(e);}
     }
     private void itineraryOptions(JSONObject t){
         String[] options={"Renomear a saída","Carga do dia","Retornos","Resumo e PDF","Ordenar por proximidade","Calcular a rota azul","Enviar ao Google Maps","Salvar como rota habitual","Embalagens desta saída","Colar lista de clientes"};
@@ -846,24 +881,54 @@ public final class MainActivity extends Activity implements LocationListener {
         }catch(Exception e){error(e);}
     }
     private void shareDeliveryPdf(List<JSONObject> stops){
-        JSONObject currentTrip=db.trip(trip);String reportTitle=currentTrip==null?"Observações dos clientes":currentTrip.optString("name");
-        new AlertDialog.Builder(this).setTitle("Compartilhar relatório PDF")
-            .setMessage("O PDF inclui os nomes, as observações, as entregas e os pagamentos de "+stops.size()+" cliente(s). Você escolherá o aplicativo e o destinatário na próxima tela.")
-            .setPositiveButton("Gerar PDF",(confirm,which)->{
-                ProgressDialog progress=new ProgressDialog(this);progress.setMessage("Preparando PDF...");progress.setCancelable(false);progress.show();
-                worker.execute(()->{try{
-                    java.io.File file=DeliveryPdf.create(getApplicationContext(),reportTitle,stops);
-                    handler.post(()->{if(isDestroyed())return;progress.dismiss();
+        shareDeliveryPdf(stops, false, null);
+    }
+    private void shareDeliveryPdf(List<JSONObject> stops, boolean directWhatsApp, Runnable onComplete){
+        long tripId = stops.isEmpty() ? trip : stops.get(0).optLong("trip");
+        JSONObject currentTrip=db.trip(tripId > 0 ? tripId : trip);
+        String reportTitle=currentTrip==null?"Observações dos clientes":currentTrip.optString("name");
+        if(!directWhatsApp && onComplete == null){
+            new AlertDialog.Builder(this).setTitle("Relatório PDF • "+reportTitle)
+                .setMessage("O relatório inclui "+stops.size()+" cliente(s) no formato consolidado com status, observações e pagamentos.")
+                .setPositiveButton("WhatsApp",(d,w)->executeSharePdf(stops,reportTitle,true,null))
+                .setNeutralButton("Outros apps",(d,w)->executeSharePdf(stops,reportTitle,false,null))
+                .setNegativeButton("Cancelar",null).show();
+            return;
+        }
+        executeSharePdf(stops,reportTitle,directWhatsApp,onComplete);
+    }
+    private void executeSharePdf(List<JSONObject> stops, String reportTitle, boolean directWhatsApp, Runnable onComplete){
+        ProgressDialog progress=new ProgressDialog(this);progress.setMessage("Preparando relatório PDF...");progress.setCancelable(false);progress.show();
+        worker.execute(()->{try{
+            java.io.File file=DeliveryPdf.create(getApplicationContext(),reportTitle,stops);
+            handler.post(()->{if(isDestroyed())return;progress.dismiss();
+                try{
+                    Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".files",file);
+                    Intent send=new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM,uri)
+                        .putExtra(Intent.EXTRA_SUBJECT,"Relatório de entregas • "+reportTitle)
+                        .putExtra(Intent.EXTRA_TEXT,"Relatório consolidado de entregas: "+reportTitle)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    send.setClipData(ClipData.newRawUri("Relatório de entregas",uri));
+                    if(directWhatsApp){
+                        send.setPackage("com.whatsapp");
                         try{
-                            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".files",file);
-                            Intent send=new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM,uri)
-                                .putExtra(Intent.EXTRA_SUBJECT,"Observações e entregas • "+reportTitle).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            send.setClipData(ClipData.newRawUri("Relatório de entregas",uri));
-                            startActivity(Intent.createChooser(send,"Compartilhar PDF • WhatsApp, e-mail ou outro app"));
-                        }catch(Exception e){error(e);}
-                    });
-                }catch(Exception e){handler.post(()->{if(!isDestroyed()){progress.dismiss();error(e);}});}});
-            }).setNegativeButton("Cancelar",null).show();
+                            startActivity(send);
+                        }catch(ActivityNotFoundException e1){
+                            try{
+                                send.setPackage("com.whatsapp.w4b");
+                                startActivity(send);
+                            }catch(ActivityNotFoundException e2){
+                                send.setPackage(null);
+                                startActivity(Intent.createChooser(send,"Compartilhar PDF • WhatsApp, e-mail ou outro app"));
+                            }
+                        }
+                    }else{
+                        startActivity(Intent.createChooser(send,"Compartilhar PDF • WhatsApp, e-mail ou outro app"));
+                    }
+                    if(onComplete!=null)onComplete.run();
+                }catch(Exception e){error(e);}
+            });
+        }catch(Exception e){handler.post(()->{if(!isDestroyed()){progress.dismiss();error(e);}});}});
     }
     private void renameTrip(){editTripName();}
     private void editTripName(){
@@ -894,7 +959,7 @@ public final class MainActivity extends Activity implements LocationListener {
             LinearLayout box=card(l);
             box.addView(text(t.optString("name"),18,INK));box.addView(text(stateLabel(t.optString("state"))+" • "+date(t.optLong("started")),13,MUTED));
             row(box,button("Ver mapa",()->{trip=t.optLong("id");clearRoute();show(0);}),button("Ver paradas",()->{trip=t.optLong("id");clearRoute();show(2);}));
-            row(box,button("Resumo",()->new AlertDialog.Builder(this).setTitle(t.optString("name")).setMessage(tripSummary(t.optLong("id"))).setPositiveButton("Fechar",null).show()),button("Salvar como rota habitual",()->saveAsRoute(t.optLong("id"))));
+            row(box,button("Resumo",()->new AlertDialog.Builder(this).setTitle(t.optString("name")).setMessage(tripSummary(t.optLong("id"))).setPositiveButton("Fechar",null).setNeutralButton("PDF / WhatsApp",(x,y)->shareDeliveryPdf(db.stops(t.optLong("id")))).show()),button("Salvar como rota habitual",()->saveAsRoute(t.optLong("id"))));
             if(t.optString("state").equals("done"))box.addView(button("Reutilizar itinerário",()->{
                 if(db.openTrip()!=0){toast("Finalize o percurso aberto antes de criar outro.");return;}
                 trip=db.createTrip(t.optString("name"));for(JSONObject s:db.stops(t.optLong("id")))db.addStop(trip,s.optLong("client"));clearRoute();show(2);toast("Itinerário reutilizado como “"+t.optString("name")+"”.");
