@@ -1,0 +1,10 @@
+Rota em Maos 0.2 - third-party components
+
+PdfBox-Android 2.0.27.0: Android port of Apache PDFBox.
+Project: https://github.com/TomRoush/PdfBox-Android
+License: Apache License 2.0 (included in this directory).
+
+AndroidX Core 1.13.1 and osmdroid 6.1.20: Apache License 2.0.
+Projects: https://developer.android.com/jetpack/androidx and https://github.com/osmdroid/osmdroid
+
+DejaVu Sans / DejaVu Sans Bold font license is included in assets/fonts/LICENSE.txt.

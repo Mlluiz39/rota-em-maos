@@ -1,0 +1,141 @@
+# Rota em Mãos 0.4 — embalagens, carga do dia e rotas habituais
+
+Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro real com tela apagada, itinerário e cálculo do caminho na ordem escolhida. Sem conta, servidor próprio ou chave de API.
+
+
+## Novidades da versão 0.2
+
+- **Entregas → Observação e pagamento**: observação por visita, Dinheiro/PIX/Boleto e status pago ou pendente. Forma de pagamento e entrega concluída são independentes. Escolher boleto não significa pago. O registro é manual e pode ser atualizado pelo histórico depois de finalizar o percurso.
+- **Compartilhar PDF** em cada entrega ou **Compartilhar PDF do itinerário**: gera relatório local com nome, observações do cliente e da visita, entrega, pagamento e datas. Você escolhe WhatsApp, e-mail ou outro aplicativo na tela de compartilhamento. Nada é enviado automaticamente. O PDF é um relatório, não um comprovante bancário.
+- **Navegar**: abre Google Maps, Waze ou mostra o caminho interno. **Navegar próximo** seleciona o primeiro cliente ainda pendente. Volte ao aplicativo para marcar entregue e registrar pagamento.
+- **Enviar ao Google Maps**: trechos de até 4 clientes, preservando a ordem. Rotas maiores são divididas em grupos escolhidos por você. No Waze, é enviado um destino por vez.
+- Inicie a gravação antes de abrir o navegador para continuar registrando o rastro. A navegação interna mostra o caminho, mas não inclui voz nem trânsito ao vivo. A integração externa usa links públicos, sem chave de API paga do Google Maps.
+- Reutilizar itinerário não copia pagamento nem observação da visita anterior. Observações fixas do cliente permanecem.
+- Backup v2 inclui todos os novos campos; backups v1 continuam aceitos com pagamentos inicialmente pendentes.
+
+## Novidades da versão 0.4
+- **Rota habitual e itinerário separados**: a rota habitual é o modelo (nome, clientes, sequência e pedido). O itinerário é a saída do dia. **Salvar como rota habitual** guarda o modelo a partir de um itinerário finalizado, e **Iniciar rota habitual** cria a saída do dia carregando clientes, sequência e pedidos — sem copiar pagamentos, recolhimentos nem observações da visita anterior. Ajustar a saída não altera o modelo.
+- **Pedido habitual e carga do dia**: cada cliente tem quantidades por tipo (caixas, telas de 25 e telas de 30). A tela **Carga do dia** mostra o previsto de cada cliente, permite ajustar o que foi realmente colocado no veículo, tem **Carregado** por cliente e **Marcar tudo como carregado**, e soma separadamente caixas, telas de 25, telas de 30 e o total de pães — 8 telas de 25 = 200 pães, 8 telas de 30 = 240 pães, total 16 telas e 440 pães. Caixas **não** são convertidas em pães.
+- **Tela rápida de atendimento**: mostra nome, endereço, itinerário, pedido habitual, saldo de embalagens do cliente e a observação da visita anterior (identificada como tal). Contadores com **−**, **+** e digitação direta para produto entregue/embalagem deixada e para recolhimento; **Entreguei tudo** preenche o previsto; **Nota fiscal deixada**; **Entrega parcial**; observação da visita; e o pagamento (Dinheiro, PIX, Boleto) numa seção secundária. **Confirmar entrega e recolhimento** grava tudo junto e tocar duas vezes não duplica: os movimentos daquela visita são substituídos, nunca somados de novo.
+- **Saldos por tipo, sem misturar**: saldo = saldo inicial + deixadas − recolhidas + ajustes. Recolher zero, recolher mais do que entregou hoje ou recolher um tipo que não foi entregue são situações normais e nada bloqueia a finalização. **Saldo inicial** aceita quantidade conhecida, inclusive zero; sem informação o saldo aparece como **a conferir** em vez de zero. **Conferir saldo** guarda a contagem física com data, valor anterior, motivo e um ajuste — o histórico nunca é apagado para corrigir. Divergência é avisada (“faltam 2”, “sobram 3”) e não vira zero silenciosamente. Telas de 25 e de 30 têm saldos independentes.
+- **Retornos e resumo**: **Cliente fechado**, **Voltar depois**, **Não realizada** e **Entrega parcial** alimentam a tela **Retornos**; ao voltar, o que já foi entregue ou recolhido é mantido e só as movimentações novas são somadas. **Resumo do itinerário** e **Resumo do dia** mostram atendidos, pendentes, retornos, notas fiscais, carregado, entregue, recolhido e sobras no veículo.
+- **Backup v4**: inclui rotas habituais, pedidos, movimentações de embalagens, notas fiscais e situação das paradas. Backups v1, v2 e v3 continuam sendo aceitos na restauração.
+## Novidades da versão 0.3 (mantidas neste build)
+
+- **Rotas com nome**: ao finalizar um percurso, o app oferece **Novo itinerário** e pede o nome da rota (ex.: `Pães decorados`, `Pães frescos • Mauá`). Assim as várias rotas do mesmo dia ficam separadas no histórico. **Reutilizar itinerário** mantém o mesmo nome, em vez de acrescentar “• nova saída”.
+- **Ficha do cliente**: toque em um cliente na aba **Clientes** para ver o endereço/observações, as entregas registradas por rota (com data e pagamento) e os botões **Navegar**, **Calcular caminho até aqui**, **Editar** e **Adicionar ao itinerário**.
+- **Modo paisagem**: o mapa fica à esquerda e os controles em uma coluna rolável à direita; as demais telas rolam normalmente. O itinerário, a aba e a rota azul calculada são preservados ao girar o aparelho.
+- **Restaurar com conferência**: antes de trocar os dados, o app lê e valida o arquivo e mostra o que ele contém (“1 cliente, 3 percursos, 8.412 pontos e 20 entregas”); a substituição só acontece depois de confirmar. O arquivo aceito passou a ter limite de 8 MB (antes 50 MB, que podia esgotar a memória do aparelho). Os PDFs antigos da pasta de cache são apagados após um dia e o PDF agora embute só os caracteres usados: numa página de teste, o arquivo caiu de 786 KB para 13 KB.
+- **Anotação de visita por GPS**: ao chegar, com a gravação ativa, o app compara sua posição com os clientes cadastrados e pergunta “Você chegou? Você está na Padaria Central, a aproximadamente 18 metros”. Confirmando, abre o campo **O que deseja anotar?** (ex.: “Entreguei na portaria. Na próxima visita, trazer mais dois pacotes de pães decorados.”) e salva a observação ligada àquela visita, com data e horário. A chegada **não** marca entrega nem pagamento: é só a anotação. O botão **Cheguei** faz o mesmo quando a sugestão não aparece, a lista **Clientes próximos** resolve dois estabelecimentos vizinhos e **Cadastrar cliente aqui** aparece quando ninguém conhecido está perto. As anotações ficam em **Anotações** e também na ficha do cliente.
+- **Tela inicial**: o app abre em uma tela com **Abrir o mapa**, **Nova rota**, **Histórico**, **Anotações**, **Exportar/Restaurar backup**, **Configurações** e **Sair do aplicativo**. A tecla voltar do aparelho retorna para essa tela em vez de fechar o app.
+- **Bateria**: a gravação deixou de usar serviço em primeiro plano. Com o app aberto, o GPS grava a cada 5 segundos; o mapa só é redesenhado quando chega ponto novo, entrega marcada ou rota recalculada — antes ele se redesenhava a cada 5 segundos mesmo sem mudança, e o app pedia GPS a cada 3 segundos além do serviço. Com a tela apagada ou outro aplicativo na frente, o Android interrompe o serviço: o percurso fica marcado como interrompido e continua de onde parou ao tocar em **Iniciar / retomar**.
+
+## Instalar sem perder os dados anteriores
+
+Esta versão instala separadamente como **Rota em Mãos 0.4**. A chave de teste da primeira versão não estava mais disponível; uma instalação independente evita exigir a remoção do aplicativo antigo.
+
+1. No app antigo, pause o GPS e abra **Histórico → Exportar backup**.
+2. Instale o novo APK.
+3. No **Rota em Mãos 0.4**, use **Histórico → Restaurar** e escolha o JSON exportado.
+4. Confira seus clientes e rastros. Não remova o antigo antes de conferir. Grave novos percursos em apenas um deles.
+
+Para próximas compilações pessoais, a chave de teste desta versão está incluída em `signing/test-debug.keystore` (senha padrão `android`), ignorada pelo Git. Guarde este ZIP. Para produção, crie e proteja uma chave de release própria. O backup v4 não deve ser importado nas versões v1 e v2 (elas não conhecem anotações de visita nem movimentações de embalagens).
+
+Referências de integração: https://developers.google.com/maps/documentation/urls/get-started e https://developers.google.com/waze/deeplinks/
+
+## Rotina do dia em cinco passos
+1. **Iniciar rota habitual** (confeitaria da manhã, pães frescos • Mauá, pães frescos • Ribeirão Pires) ou **+ Nova rota** para uma saída em branco.
+2. **Carga do dia**: confira o previsto por cliente, ajuste o que está no veículo e marque **Carregado**.
+3. **Atender parada** ao chegar: usar **Entreguei tudo** quando for o pedido completo, ajustar quando for parcial, informar o que foi recolhido e confirmar.
+4. Se o cliente estiver fechado, use **Situação** e siga para o próximo; ele aparece em **Retornos**.
+5. **Finalizar** o itinerário: o resumo mostra o que foi entregue, recolhido e sobrou, e você pode salvar o modelo como rota habitual.
+## Instalar e experimentar
+
+Se recebeu o APK, transfira-o para o Android e abra para instalar. É uma compilação de teste (debug). Autorize a instalação desse arquivo quando o Android solicitar. Android mínimo: 8.0.
+
+1. Abra o aplicativo com o GPS ligado. Na tela inicial toque em **Abrir o mapa** e depois em **Iniciar / retomar**.
+2. Autorize a localização **precisa**, durante o uso. Toque novamente em iniciar.
+3. Aguarde o sinal em local aberto. Mantenha o app aberto: a gravação para quando o Android coloca o app em segundo plano ou a tela é apagada.
+4. Ao chegar ao cliente, o app pergunta “Você chegou?”. Confirme, escreva a anotação e salve. Se a sugestão não aparecer, use **Cheguei**.
+5. Para um cliente novo, toque em **Cadastrar cliente aqui**, informe o nome e as observações. O cliente também entra no itinerário atual.
+5. Em **Clientes**, adicione clientes conhecidos ao itinerário. Em **Entregas**, ajuste a ordem com as setas e toque em **Calcular pendentes**.
+6. O cálculo pede autorização para enviar as coordenadas ao OSRM. A rota sugerida fica azul, e a registrada pelo GPS fica verde.
+7. Marque cada parada como **Entregue**. Ao terminar, toque em **Finalizar percurso**.
+8. Ao finalizar, o app oferece criar e nomear o próximo itinerário. Em **Histórico**, consulte, reutilize ou exporte seu backup JSON.
+
+O cadastro inicial precisa de uma posição recente e com precisão de até 60 metros. Não existe busca automática por endereço nesta versão. “Calcular até aqui” usa a localização atual e um cliente cadastrado.
+
+## Tela apagada e interrupções
+
+O serviço de localização é iniciado com o app visível e para quando o app sai da frente (tela apagada ou outro aplicativo aberto), porque a gravação é pensada para acompanhar o entregador com o app aberto. Não exige permissão de localização “o tempo todo”. Usa o GPS do Android a cada aproximadamente 5 segundos, elimina ruído e salva cada ponto aceito no SQLite. Funciona sem internet para gravar os pontos, desde que o aparelho tenha sinal de GPS.
+
+Alguns fabricantes encerram aplicativos em economia de energia. No seu TECNO, confira em Informações do app > Bateria a opção que permite funcionamento em segundo plano (o nome varia). Faça o teste de campo abaixo antes de usar numa jornada inteira. O app não promete continuidade se o sistema matar o processo, se o aparelho reiniciar ou se você forçar a parada.
+
+Uma interrupção preserva os pontos gravados. Ao reabrir, toque em **Iniciar / retomar**. Uma nova seção de rastro é criada, sem desenhar uma linha inventada sobre o intervalo perdido. A pausa é feita pelo botão do mapa ou pela tela inicial. Não há reinício automático após reboot.
+
+## Mapas e cálculo
+
+- Mapa: osmdroid 6.1.20 + tiles OpenStreetMap com atribuição e User-Agent próprio. Não há download em massa de mapas offline.
+- Caminho: API pública de demonstração OSRM, perfil carro, até 24 destinos por cálculo. Requer internet, pode falhar ou ser limitada. Não é uma infraestrutura garantida de produção.
+- A sequência é definida pelo usuário; não há otimização automática da ordem, trânsito ao vivo, recálculo automático, instruções de conversão ou voz.
+- Distâncias e tempos são estimativas. O rastro real permanece separado da rota sugerida.
+- Rotas azuis são temporárias e podem ser recalculadas. Clientes, sequência, entregas, horários e rastros ficam salvos.
+- As paradas aparecem numeradas na lista e nos títulos dos marcadores ao tocá-los; os ícones no mapa são pinos convencionais.
+- Biblioteca osmdroid está arquivada. Foi escolhida para este protótipo simples; antes de ampliar/distribuir, avaliar migração para um renderizador mantido e contratar/hospedar um serviço de mapas/rotas.
+
+## Privacidade e backup
+
+Não há analytics, login nem upload automático do rastro. Tiles solicitados revelam a área visualizada ao provedor do mapa. Ao calcular, posição de origem e coordenadas dos destinos são enviadas ao OSRM; nomes e observações não. Os termos dos provedores se aplicam.
+
+Exportar backup (na tela inicial, no Histórico ou em Configurações) salva clientes, percursos, pontos, visitas e entregas em JSON. Guarde uma cópia segura: ela contém localizações pessoais e não é criptografada. Restaurar substitui os dados locais após confirmação, com validação e transação; arquivo inválido causa rollback. Não restaure enquanto grava. Backups de até 8 MB são aceitos, e a restauração mostra a contagem do arquivo antes de substituir. Desinstalar o app apaga os dados locais.
+
+## Abrir e compilar no computador
+
+1. Extraia este ZIP e abra a pasta **rota-entregas** no Android Studio.
+2. Use JDK 17 ou 21 e instale Android SDK Platform 35. Deixe o Gradle sincronizar.
+3. Conecte seu celular com depuração USB e use Run, ou gere um APK de debug.
+
+Windows PowerShell:
+
+```powershell
+.\gradlew.bat testDebugUnitTest lintDebug assembleDebug
+```
+
+Linux/macOS:
+
+```sh
+chmod +x gradlew
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+Saída: `app/build/outputs/apk/debug/app-debug.apk`. Não há dependência de Node ou PowerShell scripts npm. Não envie `local.properties`, dados reais, backups ou chaves de assinatura ao GitHub. Para distribuir/atualizar versões, configure uma chave de release sua; use a chave de teste incluída somente para uso pessoal; crie uma chave privada própria para produção.
+
+## Organização
+
+- `MainActivity.java`: quatro telas nativas, mapa, permissões, planejamento, backup.
+- `TrackingService.java`: serviço de GPS em segundo plano (sem notificação), gravação incremental.
+- `Store.java`: SQLite, itinerários, entregas e restauração transacional.
+- `Router.java`: cliente HTTPS OSRM com timeout e limites de leitura.
+- `TrackRules.java`: regras puras de aceitação de pontos.
+- `app/src/test`: testes de pontos imprecisos, antigos, saltos e ruído.
+
+## Teste de campo obrigatório antes do uso diário
+
+1. Grave 10–15 minutos, incluindo ao menos 5 minutos com a tela apagada. Confirme pontos e curvas reais no rastro após desbloquear.
+2. Repita sem internet (mantenha GPS ligado); confira rastro salvo e falha compreensível no cálculo online.
+3. Cadastre dois clientes, troque a ordem, marque uma entrega, finalize e reutilize o itinerário. A nova saída deve começar com entregas pendentes e sem copiar o rastro antigo.
+4. Pause e retome. Não deve haver linha ligando o intervalo parado.
+5. Exporte backup; restaure e confira clientes, trajetos e horários. Teste arquivo inválido: dados anteriores devem permanecer.
+6. Teste GPS desligado, permissão negada e reinício do telefone. Abra e retome manualmente quando necessário.
+
+## Referências técnicas
+
+- https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start
+- https://developer.android.com/develop/background-work/services/fgs/service-types#location
+- https://project-osrm.org/docs/v5.24.0/api/
+- https://operations.osmfoundation.org/policies/tiles/
+- https://github.com/osmdroid/osmdroid
+
+A exportação usa PDFBox Android e fontes DejaVu incorporadas, com licenças incluídas. Caracteres sem glifo são representados pelo código Unicode. O PDF é criado offline no celular; o envio pelo aplicativo escolhido pode exigir internet.
+
+Consulte VALIDACAO.md para o resultado real dos testes realizados nesta entrega.

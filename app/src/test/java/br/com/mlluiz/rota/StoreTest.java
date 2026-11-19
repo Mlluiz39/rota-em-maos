@@ -1,0 +1,124 @@
+package br.com.mlluiz.rota;
+import android.content.Context;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.annotation.Config;
+import org.json.*;
+import java.util.*;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=28)
+public class StoreTest {
+ private Store db;private Context context;
+ @Before public void before(){context=RuntimeEnvironment.getApplication();context.deleteDatabase("routes.db");db=new Store(context);}
+ @After public void after(){db.close();context.deleteDatabase("routes.db");}
+ private long containerTotal(long trip,String container,String column) throws Exception {
+  for(JSONObject m:db.tripTotals(trip))if(m.optString("container").equals(container))return m.optLong(column);
+  return 0;
+ }
+ @Test public void visitLedgerKeepsBalanceAndDoesNotDuplicate() throws Exception {
+  long c=client("Padaria Central"),t=db.createTrip("Confeitaria");db.addStop(t,c);
+  assertFalse(db.balances(c).get(1).optBoolean("known"));
+  db.saveVisit(t,c,0,5,0,0,3,0,0,0,0,"Entreguei na portaria",true,"done");
+  JSONObject tela25=db.balances(c).get(1);
+  assertEquals("tela25",tela25.optString("container"));
+  assertEquals(2,tela25.optInt("balance"));assertTrue(tela25.optBoolean("known"));
+  db.saveVisit(t,c,0,5,0,0,3,0,0,0,0,"Entreguei na portaria",true,"done");
+  assertEquals(2,db.balances(c).get(1).optInt("balance"));
+  assertEquals(5,containerTotal(t,"tela25","delivered"));
+  assertEquals(3,containerTotal(t,"tela25","collected"));
+  JSONObject stop=db.stop(t,c);assertTrue(stop.optLong("delivered")>0);
+  assertEquals(1,stop.optLong("invoice"));assertEquals("done",stop.optString("status"));
+  assertEquals(1,db.invoiceCount(t));
+
+ }
+ @Test public void openingCountAndDivergenceAreRecorded() throws Exception {
+  long c=client("Cliente com saldo inicial");
+  assertFalse(db.balances(c).get(2).optBoolean("known"));
+  db.setOpening(c,Containers.TELA30,4,"Contagem de janeiro");
+  assertEquals(4,db.balances(c).get(2).optInt("balance"));
+  String warning=db.confirmCount(c,Containers.TELA30,6,"Cheguei a 6 telas");
+  assertTrue(warning.contains("sobram"));
+  assertEquals(6,db.balances(c).get(2).optInt("balance"));
+  assertEquals(6,db.balances(c).get(2).optLong("counted"));
+  assertTrue(db.movements(c,20).size()>=3);
+ }
+ @Test public void routeTemplateStartsTripWithoutPaymentsAndKeepsOrder() throws Exception {
+  long a=client("Cliente A"),b=client("Cliente Y"),t=db.createTrip("Pães frescos • Mauá");
+  db.addStop(t,a);db.addStop(t,b);
+  db.exec("UPDATE stops SET payment_method='PIX',paid_at=999,delivery_note='visitа antiga' WHERE trip=?",t);
+  long route=db.saveTripAsRoute(t,"Pães frescos • Mauá");
+  db.setRouteClient(route,a,1,3,0,0);db.setRouteClient(route,b,2,2,0,0);
+  db.exec("UPDATE trips SET state='done' WHERE id=?",t);
+  long next=db.startTripFromRoute(route,"Pães frescos • Mauá • nova saída");
+  assertEquals(2,db.stops(next).size());
+  for(JSONObject s:db.stops(next)){assertEquals(0,s.optLong("paid_at"));assertEquals("",s.optString("payment_method"));assertEquals("",s.optString("delivery_note"));assertEquals("pending",s.optString("status"));}
+  assertEquals(3,db.routeClients(route).get(0).optInt("caixa"));
+  db.saveVisit(next,a,5,0,0,0,0,0,3,0,0,"",false,"done");
+  assertEquals(3,db.routeClients(route).get(0).optInt("caixa"));
+  assertEquals(3,containerTotal(next,"caixa","loaded"));
+  assertEquals(5,containerTotal(next,"caixa","delivered"));
+ }
+ @Test public void versionThreeBackupStillRestores() throws Exception {
+  long c=client("Cliente antigo"),t=db.createTrip("Rota antiga");db.addStop(t,c);
+  db.saveVisit(t,c,2,0,0,0,0,0,0,0,0,"",true,"done");
+  JSONObject old=new JSONObject(db.backup()).put("version",3);
+  old.remove("movements");old.remove("routes");old.remove("route_clients");
+  db.restore(old.toString());
+  assertEquals(1,db.rows("SELECT * FROM clients").size());
+  assertEquals(0,db.rows("SELECT * FROM movements").size());
+  assertEquals("pending",db.stops(t).get(0).optString("status"));
+ }
+ private long client(String name){return db.insert("clients",Store.values("name",name,"note","Portão lateral","lat",-23.6,"lon",-46.4));}
+ @Test public void backupRestoresStopsAndPoints() throws Exception {
+  long c=client("Marcelo"),t=db.createTrip("Segunda");db.addStop(t,c);
+  db.exec("UPDATE stops SET delivered=123 WHERE trip=?",t);
+  db.exec("UPDATE trips SET state='active' WHERE id=?",t);
+  db.insert("points",Store.values("trip",t,"lat",-23.6,"lon",-46.4,"time",100,"accuracy",5,"segment",1));
+  String backup=db.backup();client("Temporário");db.restore(backup);
+  assertEquals(1,db.rows("SELECT * FROM clients").size());assertEquals(123,db.stops(t).get(0).optLong("delivered"));
+  assertEquals("interrupted",db.trip(t).optString("state"));assertEquals(1,db.rows("SELECT * FROM points").size());
+ }
+ @Test public void invalidForeignKeyRollsBackEntireRestore() throws Exception {
+  long c=client("Original"),t=db.createTrip("Original");db.addStop(t,c);
+  JSONObject backup=new JSONObject(db.backup());backup.getJSONArray("stops").getJSONObject(0).put("client",99999);
+  try{db.restore(backup.toString());fail("Should reject foreign key");}catch(Exception expected){}
+  assertEquals("Original",db.rows("SELECT * FROM clients").get(0).optString("name"));assertEquals(c,db.stops(t).get(0).optLong("client"));
+ }
+ @Test public void movingStopsAndReusingDoesNotCopyDelivery() {
+  long a=client("A"),b=client("B"),t=db.createTrip("Dia 1");db.addStop(t,a);db.addStop(t,a);db.addStop(t,b);
+  assertEquals(2,db.stops(t).size());db.moveStop(db.stops(t).get(1).optLong("id"),-1);
+  assertEquals(b,db.stops(t).get(0).optLong("client"));db.exec("UPDATE stops SET delivered=123 WHERE trip=?",t);
+  db.exec("UPDATE trips SET state='done' WHERE id=?",t);long second=db.createTrip("Dia 2");
+  for(JSONObject s:db.stops(t))db.addStop(second,s.optLong("client"));
+  assertEquals(b,db.stops(second).get(0).optLong("client"));assertEquals(0,db.stops(second).get(0).optLong("delivered"));
+ }
+ @Test public void malformedBackupPreservesData() throws Exception {
+  client("Preservado");try{db.restore("{}");fail();}catch(JSONException expected){}
+  assertEquals(1,db.rows("SELECT * FROM clients").size());
+ }
+ @Test public void clientHistoryListsRouteDeliveryAndPayment() {
+  long c=client("Cliente"),t=db.createTrip("Pães frescos • Mauá");db.addStop(t,c);
+  db.saveStopDetails(db.stops(t).get(0).optLong("id"),"Portaria","PIX",true);
+  db.exec("UPDATE stops SET delivered=777 WHERE trip=?",t);
+  assertEquals(1,db.clientHistory(c).size());assertEquals("Pães frescos • Mauá",db.clientHistory(c).get(0).optString("trip_name"));
+  assertEquals("PIX",db.clientHistory(c).get(0).optString("payment_method"));assertEquals(777,db.clientHistory(c).get(0).optLong("delivered"));
+  assertEquals(t,db.clientHistory(c).get(0).optLong("trip_id"));assertEquals("Portaria",db.clientHistory(c).get(0).optString("delivery_note"));
+ }
+ @Test public void visitNoteCreatesStopAndAppearsInHistory() throws Exception {
+  long c=client("Padaria Central"),t=db.createTrip("Rota");assertEquals(0,db.stops(t).size());
+  db.visitNote(t,c,"Entreguei na portaria. Trazer dois pacotes de pães decorados.");
+  List<JSONObject> s=db.stops(t);assertEquals(1,s.size());assertTrue(s.get(0).optLong("stopped_at")>0);assertEquals(0,s.get(0).optLong("delivered"));
+  assertEquals("Entreguei na portaria. Trazer dois pacotes de pães decorados.",db.visitNotes(t).get(0).optString("note"));
+  assertEquals(1,db.visitNotesAll().size());
+  long[] stats=db.mapStats(t);assertEquals(0,stats[0]);assertEquals(1,stats[1]);assertEquals(0,stats[2]);
+  db.exec("UPDATE stops SET delivered=7 WHERE trip=?",t);assertEquals(1,db.mapStats(t)[2]);
+ }
+ @Test public void versionTwoBackupWithoutStoppedAtStillRestores() throws Exception {
+  long c=client("Cliente"),t=db.createTrip("Rota");db.addStop(t,c);
+  String json=db.backup().replaceAll("\"version\": \\d+","\"version\": 2").replaceAll(",\\s*\"stopped_at\": 0","");
+  db.restore(json);assertEquals(1,db.stops(t).size());assertEquals("Cliente",db.rows("SELECT * FROM clients").get(0).optString("name"));
+ }
+}
