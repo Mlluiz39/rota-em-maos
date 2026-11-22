@@ -52,6 +52,6 @@ public class PaymentTest {
   old.execSQL("CREATE TABLE trips(id INTEGER PRIMARY KEY,name TEXT,state TEXT,started INTEGER,ended INTEGER)");
   old.execSQL("CREATE TABLE stops(id INTEGER PRIMARY KEY,trip INTEGER,client INTEGER,position INTEGER,delivered INTEGER)");
   old.execSQL("INSERT INTO clients VALUES(1,'Original','Portão',-23.6,-46.4)");old.execSQL("INSERT INTO trips VALUES(1,'Original','done',100,200)");old.execSQL("INSERT INTO stops VALUES(1,1,1,1,150)");old.setVersion(1);old.close();
-  db=new Store(context);JSONObject s=db.stops(1).get(0);assertEquals("Original",s.optString("name"));assertEquals(150,s.optLong("delivered"));assertEquals("",s.optString("payment_method"));assertEquals(0,s.optLong("paid_at"));assertEquals(6,db.getReadableDatabase().getVersion());assertEquals(0,s.optLong("stopped_at"));assertEquals(0,s.optLong("invoice"));assertEquals("pending",s.optString("status"));
+  db=new Store(context);JSONObject s=db.stops(1).get(0);assertEquals("Original",s.optString("name"));assertEquals(150,s.optLong("delivered"));assertEquals("",s.optString("payment_method"));assertEquals(0,s.optLong("paid_at"));assertEquals(8,db.getReadableDatabase().getVersion());assertEquals(0,s.optLong("stopped_at"));assertEquals(0,s.optLong("invoice"));assertEquals("pending",s.optString("status"));
  }
 }

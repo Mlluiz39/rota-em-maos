@@ -10,180 +10,208 @@ import java.io.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
-/** Relatório compacto de entregas com layout idêntico ao modelo consolidado. */
+/**
+ * Relatório consolidado de entregas no formato do modelo em pdf/:
+ * cabeçalho "SAINTDENI ROTAS" + linha "Relatório consolidado de entregas • <escopo> • <data>",
+ * um cartão por cliente (faixa cinza com o nome, pagamento à direita, Entrega, Obs. do cliente,
+ * Obs. da entrega) e rodapé com data e número da página.
+ */
 public final class DeliveryPdf {
  private DeliveryPdf(){}
+ private static final float MARGIN=42.52f, CARD_W=510.24f, CARD_INSET=6f;
+ private static final float BAND_H=18f, LINE_GAP=12f, CARD_GAP=8f;
+ private static final float FOOTER_TOP=842f-28.35f;
+ private static final float CONTENT_BOTTOM=842f-60f;
+
  public static File create(Context context,String title,List<JSONObject> stops) throws IOException {
   File dir=new File(context.getCacheDir(),"reports");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Não foi possível criar o relatório");
   long limit=System.currentTimeMillis()-24*60*60*1000L;File[] previous=dir.listFiles();if(previous!=null)for(File f:previous)if(f.isFile()&&f.lastModified()<limit)f.delete();
   File out=File.createTempFile("relatorio-entregas-",".pdf",dir);
   try{write(context,out,title,stops);return out;}catch(IOException|RuntimeException e){out.delete();throw e;}
  }
+
  public static void write(Context context,File file,String title,List<JSONObject> stops) throws IOException {
   PDFBoxResourceLoader.init(context.getApplicationContext());
   try(PDDocument doc=new PDDocument()){
    PDType0Font normal,bold;
    try(InputStream in=context.getAssets().open("fonts/DejaVuSans.ttf")){normal=PDType0Font.load(doc,in,true);}
    try(InputStream in=context.getAssets().open("fonts/DejaVuSans-Bold.ttf")){bold=PDType0Font.load(doc,in,true);}
-   String todayStr=shortDate(System.currentTimeMillis());
-   try(Layout layout=new Layout(doc,normal,bold,todayStr)){
-    layout.drawCentered("ROTA EM MÃOS", layout.y + 14, 17, true, Color.BLACK);
-    layout.y += 20;
-    layout.drawCentered("RELATÓRIO CONSOLIDADO DE ENTREGAS   " + todayStr, layout.y + 8, 8.5f, true, 0xff555555);
-    layout.y += 18;
-    layout.draw(title.toUpperCase(new Locale("pt","BR")), 51, layout.y + 11, 13, true, 0xff17365d);
-    layout.y += 15;
-    layout.draw(todayStr + "   Saída " + time(System.currentTimeMillis()), 51, layout.y + 8, 8.5f, false, 0xff555555);
-    layout.y += 16;
-    if(stops.isEmpty()){
-     layout.draw("Nenhum cliente neste relatório.", 51, layout.y + 10, 10, false, Color.BLACK);
-     layout.y += 16;
-    }
-    for(int i=0;i<stops.size();i++){
-     JSONObject s=stops.get(i);
-     String clientName=(i+1)+". "+s.optString("name","Cliente");
-     String entrega=s.optLong("delivered")>0?"concluída às "+time(s.optLong("delivered")):"pendente";
-     String method=s.optString("payment_method");
-     String pagamento=s.optLong("paid_at")>0?"pago":"pendente";
-     String paymentLine="Entrega: "+entrega+"    Pagamento: "+pagamento+" | Forma: "+(method.isEmpty()?"não informada":method);
-     layout.clientCard(clientName, paymentLine, empty(s.optString("note")), empty(s.optString("delivery_note")));
-    }
-    layout.ensure(24);layout.y += 6;
-    layout.draw("Informações registradas manualmente. Este relatório não é comprovante bancário nem nota fiscal.", 51, layout.y + 8, 8, false, 0xff777777);
+   String today=shortDate(System.currentTimeMillis());
+   try(Layout layout=new Layout(doc,normal,bold,today)){
+    layout.header(title);
+    if(stops.isEmpty())layout.text("Nenhum cliente neste relatório.",9.5f,false,Color.BLACK);
+    for(int i=0;i<stops.size();i++)layout.card(i+1,stops.get(i));
+    layout.disclaimer();
    }
    doc.save(file);
   }
  }
- private static String empty(String s){return s==null||s.isBlank()?"Sem observações.":s.trim();}
- private static String shortDate(long time){return new SimpleDateFormat("dd/MM/yyyy",new Locale("pt","BR")).format(new Date(time));}
+
+ /** Relatório do dia: todas as saídas em um PDF, uma seção por saída, mesmo cartão do modelo. */
+ public static File createDay(Context context,String dayLabel,List<JSONObject> trips) throws IOException {
+  File dir=new File(context.getCacheDir(),"reports");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Não foi possível criar o relatório");
+  long limit=System.currentTimeMillis()-24*60*60*1000L;File[] previous=dir.listFiles();if(previous!=null)for(File f:previous)if(f.isFile()&&f.lastModified()<limit)f.delete();
+  File out=File.createTempFile("relatorio-dia-",".pdf",dir);
+  try{writeDay(context,out,dayLabel,trips);return out;}catch(IOException|RuntimeException e){out.delete();throw e;}
+ }
+
+ public static void writeDay(Context context,File file,String dayLabel,List<JSONObject> trips) throws IOException {
+  PDFBoxResourceLoader.init(context.getApplicationContext());
+  try(PDDocument doc=new PDDocument()){
+   PDType0Font normal,bold;
+   try(InputStream in=context.getAssets().open("fonts/DejaVuSans.ttf")){normal=PDType0Font.load(doc,in,true);}
+   try(InputStream in=context.getAssets().open("fonts/DejaVuSans-Bold.ttf")){bold=PDType0Font.load(doc,in,true);}
+   try(Layout layout=new Layout(doc,normal,bold,dayLabel)){
+    layout.header("");
+    int clients=0;
+    for(JSONObject trip:trips){
+     org.json.JSONArray stops=trip.optJSONArray("stops");
+     int n=stops==null?0:stops.length();clients+=n;
+     layout.sectionTitle(trip.optString("name","Saída").toUpperCase(new Locale("pt","BR")),dayLabel+"   Saída "+time(trip.optLong("started",0)));
+     if(n==0){layout.text("Nenhum cliente nesta saída.",9.5f,false,0xff7f7f7f);continue;}
+     for(int i=0;i<n;i++){
+      JSONObject s=stops.optJSONObject(i);if(s==null)continue;
+      layout.card(i+1,s);
+     }
+    }
+    if(clients==0)layout.text("Nenhuma entrega registrada neste dia.",9.5f,false,Color.BLACK);
+    layout.disclaimer();
+   }
+   doc.save(file);
+  }
+ }
+
  private static String time(long time){return new SimpleDateFormat("HH:mm",new Locale("pt","BR")).format(new Date(time));}
+ private static String shortDate(long time){return new SimpleDateFormat("dd/MM/yyyy",new Locale("pt","BR")).format(new Date(time));}
 
  private static final class Layout implements Closeable {
-  static final float CARD_X=51f, CARD_W=493.2f, TEXT_X=58f, MAX_TEXT_W=477f;
   final PDDocument doc;final PDFont normal,bold;PDPageContentStream stream;float y;int number;final String footerDate;
   Layout(PDDocument d,PDFont n,PDFont b,String date) throws IOException{doc=d;normal=n;bold=b;footerDate=date;newPage();}
   void newPage() throws IOException{
-   if(stream!=null)stream.close();PDPage page=new PDPage(PDRectangle.A4);doc.addPage(page);number++;
+   if(stream!=null)stream.close();
+   PDPage page=new PDPage(PDRectangle.A4);doc.addPage(page);number++;
    stream=new PDPageContentStream(doc,page);
-   // Rodapé idêntico ao modelo
-   draw("Rota em Mãos   "+footerDate, CARD_X, 820, 8, false, 0xff666666);
-   draw("Página "+number, 512, 820, 8, false, 0xff666666);
-   y=46;
+   draw("SaintDeni Rotas  •  Relatório consolidado de entregas  •  "+footerDate,MARGIN,FOOTER_TOP,8,false,0xff7f7f7f);
+   drawRight("Página "+number,842f-42.52f,FOOTER_TOP,8,false,0xff7f7f7f);
+   y=42f;
   }
   void draw(String s,float x,float top,float size,boolean strong,int color) throws IOException {
-   String safe=supported(s,strong?bold:normal);
    stream.beginText();stream.setFont(strong?bold:normal,size);
    stream.setNonStrokingColor((color>>16)&255,(color>>8)&255,color&255);
    stream.newLineAtOffset(x,PDRectangle.A4.getHeight()-top);
-   stream.showText(safe);stream.endText();
+   stream.showText(supported(s,strong?bold:normal));stream.endText();
   }
-  void drawCentered(String s,float top,float size,boolean strong,int color) throws IOException {
+  void drawRight(String s,float rightX,float top,float size,boolean strong,int color) throws IOException {
    PDFont font=strong?bold:normal;String safe=supported(s,font);
    float w=font.getStringWidth(safe)/1000f*size;
-   float x=(PDRectangle.A4.getWidth()-w)/2f;
-   draw(safe,x,top,size,strong,color);
+   draw(safe,rightX-w,top,size,strong,color);
   }
-  void ensure(float h) throws IOException{if(y+h>800)newPage();}
-
-  void clientCard(String clientTitle,String paymentInfo,String clientNote,String deliveryNote) throws IOException {
-   float size=8.2f, lineHeight=11.5f;
-   List<String> noteLines=wrapText("Observação do cliente: ",clientNote,size,MAX_TEXT_W);
-   List<String> deliveryLines=wrapText("Observação desta entrega: ",deliveryNote,size,MAX_TEXT_W);
-   float hPayment=lineHeight;
-   float hNote=Math.max(1,noteLines.size())*lineHeight;
-   float hDelivery=Math.max(1,deliveryLines.size())*lineHeight;
-   float totalCardHeight=20f+6f+hPayment+4f+hNote+4f+hDelivery+6f;
-
-   ensure(totalCardHeight+5f);
-
-   // Fundo do cabeçalho do card (#f0f3f7)
-   stream.setNonStrokingColor(240,243,247);
-   stream.addRect(CARD_X,PDRectangle.A4.getHeight()-y-20f,CARD_W,20f);
-   stream.fill();
-
-   // Borda externa do card (#c9d1da)
-   stream.setStrokingColor(201,209,218);
-   stream.setLineWidth(0.45f);
-   stream.addRect(CARD_X,PDRectangle.A4.getHeight()-y-totalCardHeight,CARD_W,totalCardHeight);
-   stream.stroke();
-
-   // Linha separadora do cabeçalho
-   stream.setLineWidth(0.5f);
-   stream.moveTo(CARD_X,PDRectangle.A4.getHeight()-y-20f);
-   stream.lineTo(CARD_X+CARD_W,PDRectangle.A4.getHeight()-y-20f);
-   stream.stroke();
-
-   // Nome do cliente no cabeçalho do card
-   draw(clientTitle,TEXT_X,y+14f,10f,true,0x111111);
-
-   // Linha de entrega e pagamento
-   float curTop=y+20f+6f;
-   drawLabeledLine("Entrega: ","Pagamento: ",paymentInfo,curTop+size,size);
-   curTop+=hPayment+4f;
-
-   // Observação do cliente
-   drawBlock("Observação do cliente: ",noteLines,curTop,size,lineHeight);
-   curTop+=hNote+4f;
-
-   // Observação desta entrega
-   drawBlock("Observação desta entrega: ",deliveryLines,curTop,size,lineHeight);
-
-   y+=totalCardHeight+5f;
+  float width(String s,float size,boolean strong) throws IOException {
+   PDFont font=strong?bold:normal;return font.getStringWidth(supported(s,font))/1000f*size;
   }
-
-  void drawLabeledLine(String label1,String label2,String text,float topY,float size) throws IOException {
-   // Formato esperado: "Entrega: <entrega>    Pagamento: <pagamento> | Forma: <forma>"
-   int idxPay=text.indexOf(label2);
-   if(idxPay>0){
-    String part1=text.substring(label1.length(),idxPay).trim();
-    String part2=text.substring(idxPay+label2.length()).trim();
-    float x=TEXT_X;
-    draw(label1,x,topY,size,true,Color.BLACK);
-    x+=bold.getStringWidth(supported(label1,bold))/1000f*size;
-    draw(part1+"    ",x,topY,size,false,Color.BLACK);
-    x+=normal.getStringWidth(supported(part1+"    ",normal))/1000f*size;
-    draw(label2,x,topY,size,true,Color.BLACK);
-    x+=bold.getStringWidth(supported(label2,bold))/1000f*size;
-    draw(part2,x,topY,size,false,Color.BLACK);
-   }else{
-    draw(text,TEXT_X,topY,size,false,Color.BLACK);
-   }
+  void header(String scope) throws IOException {
+   draw("SAINTDENI ROTAS",MARGIN+6,60,16,true,Color.BLACK);
+   draw("Relatório consolidado de entregas"+(scope==null||scope.isEmpty()?"":"  •  "+scope)+"  •  "+footerDate,MARGIN+6,78,9,false,0xff7f7f7f);
+   y=88;
   }
-
-  void drawBlock(String label,List<String> lines,float startTop,float size,float lineHeight) throws IOException {
-   for(int i=0;i<lines.size();i++){
-    float lineTop=startTop+size+(i*lineHeight);
-    if(i==0){
-     draw(label,TEXT_X,lineTop,size,true,Color.BLACK);
-     float labelW=bold.getStringWidth(supported(label,bold))/1000f*size;
-     draw(lines.get(0),TEXT_X+labelW,lineTop,size,false,Color.BLACK);
+  void sectionTitle(String title,String subtitle) throws IOException {
+   ensure(40);
+   y+=10;
+   draw(title,MARGIN,y,12,true,0xff1a1a1a);y+=15;
+   draw(subtitle,MARGIN,y,9,false,0xff7f7f7f);y+=13;
+  }
+  void text(String s,float size,boolean strong,int color) throws IOException {
+   ensure(size*1.6f);draw(s,MARGIN+6,y+size,size,strong,color);y+=size*1.5f;
+  }
+  void card(int index,JSONObject s) throws IOException {
+   float size=9.5f;
+   String name=index+". "+s.optString("name","Cliente");
+   String method=s.optString("payment_method");
+   boolean paid=s.optLong("paid_at")>0;
+   String status=paid?"Pago":"Pendente";
+   String methodText=method.isEmpty()?"Não informada":method;
+   String entrega=s.optLong("delivered")>0?"concluída às "+time(s.optLong("delivered")):"pendente";
+   long stopped=s.optLong("stopped_at");
+   String arrival=(stopped>0&&Math.abs(stopped-s.optLong("delivered"))>60000)?"   Chegada: "+time(stopped):"";
+   List<String> clientLines=wrap("Obs. do cliente: ",s.optString("note"),size);
+   List<String> deliveryLines=wrap("Obs. da entrega: ",s.optString("delivery_note"),size);
+   float extra=s.optString("conference","").isEmpty()?0f:14f;
+   float cardHeight=72f+extra+(clientLines.size()-1)*LINE_GAP+(deliveryLines.size()-1)*LINE_GAP;
+   ensure(cardHeight+CARD_GAP);
+   float top=y;
+   stream.setNonStrokingColor(241,241,241);
+   stream.addRect(MARGIN,PDRectangle.A4.getHeight()-top-BAND_H,CARD_W,BAND_H);stream.fill();
+   draw(name,MARGIN+CARD_INSET,top+14,11,true,Color.BLACK);
+   float payWidth=width(status+"  •  "+methodText,size,true);
+   draw(status,MARGIN+CARD_W-CARD_INSET-payWidth,top+14,size,true,paid?0x1a7f37:0xb35900);
+   draw("  •  "+methodText,MARGIN+CARD_W-CARD_INSET-payWidth+width(status,size,true),top+14,size,false,Color.BLACK);
+   draw("Entrega:",MARGIN+CARD_INSET,top+30.5f,size,true,Color.BLACK);
+   draw(" "+entrega+arrival,MARGIN+CARD_INSET+width("Entrega:",size,true),top+30.5f,size,false,Color.BLACK);
+   String conference=s.optString("conference","");
+   if(!conference.isEmpty()){
+    float crowded=width("Entrega:",size,true)+width(" "+entrega+arrival,size,false);
+    boolean nextLine=crowded>290;
+    float conferenceTop=nextLine?top+42f:top+30.5f;
+    if(nextLine){
+     draw("Conferência:",MARGIN+CARD_INSET,conferenceTop,size,true,0xff333333);
+     draw(" "+conference.substring("Conferência:".length()),MARGIN+CARD_INSET+width("Conferência:",size,true),conferenceTop,size,false,0xffb35900);
     }else{
-     draw(lines.get(i),TEXT_X,lineTop,size,false,Color.BLACK);
+     float x=MARGIN+CARD_INSET+crowded+16f;
+     draw("Conferência:",x,conferenceTop,size,true,0xff333333);
+     draw(" "+conference.substring("Conferência:".length()),x+width("Conferência:",size,true),conferenceTop,size,false,0xffb35900);
     }
    }
+   float lineTop=top+48.5f;
+   for(int i=0;i<clientLines.size();i++){
+    if(i==0){draw("Obs. do cliente:",MARGIN+CARD_INSET,lineTop,size,true,Color.BLACK);
+     draw(" "+clientLines.get(0),MARGIN+CARD_INSET+width("Obs. do cliente:",size,true),lineTop,size,false,Color.BLACK);}
+    else draw(clientLines.get(i),MARGIN+CARD_INSET+width("Obs. do cliente:",size,true),lineTop,size,false,Color.BLACK);
+    lineTop+=LINE_GAP;
+   }
+   lineTop+=6f;
+   for(int i=0;i<deliveryLines.size();i++){
+    if(i==0){draw("Obs. da entrega:",MARGIN+CARD_INSET,lineTop,size,true,Color.BLACK);
+     draw(" "+deliveryLines.get(0),MARGIN+CARD_INSET+width("Obs. da entrega:",size,true),lineTop,size,false,Color.BLACK);}
+    else draw(deliveryLines.get(i),MARGIN+CARD_INSET+width("Obs. da entrega:",size,true),lineTop,size,false,Color.BLACK);
+    lineTop+=LINE_GAP;
+   }
+   float left=MARGIN,right=MARGIN+CARD_W;
+   float topY=PDRectangle.A4.getHeight()-top,bottom=PDRectangle.A4.getHeight()-top-cardHeight;
+   stream.setStrokingColor(187,187,187);stream.setLineWidth(0.6f);
+   stream.moveTo(left,topY);stream.lineTo(right,topY);stream.stroke();
+   stream.moveTo(left,bottom);stream.lineTo(right,bottom);stream.stroke();
+   stream.moveTo(left,bottom);stream.lineTo(left,topY);stream.stroke();
+   stream.moveTo(right,bottom);stream.lineTo(right,topY);stream.stroke();
+   y=top+cardHeight+CARD_GAP;
   }
+  void disclaimer() throws IOException {
+   ensure(30);y+=6;
+   draw("Informações registradas manualmente. Este relatório não é comprovante bancário nem nota fiscal.",MARGIN,y,8,false,0xff7f7f7f);
+  }
+  void ensure(float h) throws IOException{if(y+h>CONTENT_BOTTOM)newPage();}
 
-  List<String> wrapText(String label,String value,float size,float maxW) throws IOException {
+  List<String> wrap(String label,String value,float size) throws IOException {
+   String body=value==null||value.isBlank()?"Sem observações.":value.trim();
    List<String> out=new ArrayList<>();
-   float labelW=bold.getStringWidth(supported(label,bold))/1000f*size;
-   float firstLineMax=maxW-labelW;
-   String[] paragraphs=value.replace("\r","").split("\n",-1);
+   float firstMax=CARD_W-2*CARD_INSET-width(label,size,true);
+   float otherMax=CARD_W-2*CARD_INSET-width("m",size,false)*3;
+   String rest=supported(body,normal).replace("\r","");
    boolean first=true;
-   for(String p:paragraphs){
-    String rest=supported(p,normal).trim();
-    if(rest.isEmpty()){if(first){out.add("");first=false;}continue;}
-    while(!rest.isEmpty()){
-     float allowed=first?firstLineMax:maxW;
-     int count=0;float width=0;
-     while(count<rest.length()){
-      int end=count+Character.charCount(rest.codePointAt(count));
-      float next=normal.getStringWidth(rest.substring(count,end))/1000f*size;
-      if(width+next>allowed&&count>0)break;
-      width+=next;count=end;
+   for(String paragraph:rest.split("\n",-1)){
+    String pending=paragraph.trim();
+    if(pending.isEmpty()){if(first){out.add("");first=false;}continue;}
+    while(!pending.isEmpty()){
+     float allowed=first?firstMax:otherMax;
+     int count=0;float used=0;
+     while(count<pending.length()){
+      int endIndex=count+Character.charCount(pending.codePointAt(count));
+      float next=normal.getStringWidth(pending.substring(count,endIndex))/1000f*size;
+      if(used+next>allowed&&count>0)break;
+      used+=next;count=endIndex;
      }
-     if(count<rest.length()){int space=rest.lastIndexOf(' ',count);if(space>0)count=space;}
-     out.add(rest.substring(0,count).stripLeading());
-     rest=rest.substring(count).stripLeading();
+     if(count<pending.length()){int space=pending.lastIndexOf(' ',count);if(space>0)count=space;}
+     out.add(pending.substring(0,count).stripLeading());
+     pending=pending.substring(count).stripLeading();
      first=false;
     }
    }

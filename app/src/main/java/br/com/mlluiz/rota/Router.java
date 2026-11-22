@@ -17,7 +17,7 @@ final class Router {
         StringJoiner coords=new StringJoiner(";");
         for(GeoPoint p:stops)coords.add(p.getLongitude()+","+p.getLatitude());
         URL url=new URL("https://router.project-osrm.org/route/v1/driving/"+coords+"?overview=full&geometries=geojson&steps=false");
-        HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setConnectTimeout(15000);c.setReadTimeout(25000);c.setRequestProperty("User-Agent","RotaEmMaos/0.1 Android personal-use");
+        HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setConnectTimeout(15000);c.setReadTimeout(25000);c.setRequestProperty("User-Agent","SaintDeniRotas/0.1 Android personal-use");
         try{
             if(c.getResponseCode()!=200)throw new IOException("Serviço indisponível ("+c.getResponseCode()+"). Tente depois.");
             String body;

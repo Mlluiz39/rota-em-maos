@@ -16,7 +16,7 @@ import java.util.*;
  */
 public final class Geocode {
     private Geocode(){}
-    private static final String USER_AGENT="RotaEmMaos/0.6 (personal delivery routes)";
+    private static final String USER_AGENT="SaintDeniRotas/0.6 (personal delivery routes)";
     private static final int MAX_BYTES=256*1024;
 
     public static String reverse(Context context,double lat,double lon){

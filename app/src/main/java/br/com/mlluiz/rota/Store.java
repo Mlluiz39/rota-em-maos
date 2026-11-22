@@ -8,10 +8,13 @@ import java.util.*;
 
 public final class Store extends SQLiteOpenHelper {
     static final String[] TABLES={"clients","trips","points","stops"};
-    static final String[] BACKUP={"clients","trips","points","stops","routes","route_clients","movements"};
+    static final String[] BACKUP={"clients","trips","points","stops","routes","route_clients","movements","invoices","invoice_items","products"};
     /** Embalagens padrão: caixas e os dois tipos de tela, que nunca se somam. */
     public static final String ALL_CONTAINERS="caixa,tela25,tela30";
-    public Store(Context c){super(c,"routes.db",null,6);}
+    public Store(Context c){
+        super(c,"routes.db",null,8);
+        setWriteAheadLoggingEnabled(true);
+    }
     @Override public void onConfigure(SQLiteDatabase db){db.setForeignKeyConstraintsEnabled(true);}
     @Override public void onCreate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE clients(id INTEGER PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, address TEXT NOT NULL DEFAULT '')");
@@ -23,6 +26,9 @@ public final class Store extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE route_clients(id INTEGER PRIMARY KEY, route INTEGER NOT NULL REFERENCES routes(id), client INTEGER NOT NULL REFERENCES clients(id), position INTEGER NOT NULL, caixa INTEGER NOT NULL DEFAULT 0, tela25 INTEGER NOT NULL DEFAULT 0, tela30 INTEGER NOT NULL DEFAULT 0, UNIQUE(route,client))");
         db.execSQL("CREATE TABLE movements(id INTEGER PRIMARY KEY, trip INTEGER NOT NULL DEFAULT 0, client INTEGER NOT NULL REFERENCES clients(id), container TEXT NOT NULL, kind TEXT NOT NULL, qty INTEGER NOT NULL, time INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '')");
         db.execSQL("CREATE INDEX movements_client ON movements(client,container,kind)");
+        db.execSQL("CREATE TABLE invoices(id INTEGER PRIMARY KEY, trip INTEGER NOT NULL REFERENCES trips(id), client INTEGER NOT NULL REFERENCES clients(id), number TEXT NOT NULL DEFAULT '', signature TEXT NOT NULL DEFAULT '', signed_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, conference_at INTEGER NOT NULL DEFAULT 0, UNIQUE(trip,client))");
+        db.execSQL("CREATE TABLE invoice_items(id INTEGER PRIMARY KEY, invoice INTEGER NOT NULL REFERENCES invoices(id), position INTEGER NOT NULL, description TEXT NOT NULL, qty INTEGER NOT NULL, unit_cents INTEGER NOT NULL, delivered INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE)");
     }
     @Override public void onUpgrade(SQLiteDatabase db,int a,int b){
         if(a<2){
@@ -45,6 +51,20 @@ public final class Store extends SQLiteOpenHelper {
             addColumn(db,"routes","containers TEXT NOT NULL DEFAULT '"+ALL_CONTAINERS+"'","containers");
         }
         if(a<6){addColumn(db,"clients","address TEXT NOT NULL DEFAULT ''","address");}
+        if(a<7){
+            db.execSQL("CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY, trip INTEGER NOT NULL REFERENCES trips(id), client INTEGER NOT NULL REFERENCES clients(id), number TEXT NOT NULL DEFAULT '', signature TEXT NOT NULL DEFAULT '', signed_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, conference_at INTEGER NOT NULL DEFAULT 0, UNIQUE(trip,client))");
+            db.execSQL("CREATE TABLE IF NOT EXISTS invoice_items(id INTEGER PRIMARY KEY, invoice INTEGER NOT NULL REFERENCES invoices(id), position INTEGER NOT NULL, description TEXT NOT NULL, qty INTEGER NOT NULL, unit_cents INTEGER NOT NULL, delivered INTEGER NOT NULL)");
+        }
+        if(a<8){
+            db.execSQL("CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE)");
+            addColumn(db,"invoices","conference_at INTEGER NOT NULL DEFAULT 0","conference_at");
+            try(Cursor items=db.rawQuery("SELECT DISTINCT description FROM invoice_items",null)){
+                while(items.moveToNext()){
+                    String name=items.getString(0)==null?"":items.getString(0).trim();
+                    if(!name.isEmpty())db.execSQL("INSERT OR IGNORE INTO products(name) VALUES(?)",new Object[]{name});
+                }
+            }
+        }
     }
     /** Acrescenta a coluna só quando ela ainda não existe (banco de versão intermediária). */
     private static void addColumn(SQLiteDatabase db,String table,String definition,String column){
@@ -153,12 +173,29 @@ public final class Store extends SQLiteOpenHelper {
     }
     public void removeRouteClient(long route,long client){exec("DELETE FROM route_clients WHERE route=? AND client=?",route,client);}
     public List<JSONObject> routeClients(long route){return rows("SELECT rc.*,c.name,c.note,c.lat,c.lon FROM route_clients rc JOIN clients c ON c.id=rc.client WHERE rc.route=? ORDER BY rc.position,rc.id",""+route);}
-    public synchronized long startTripFromRoute(long route,String name){
+    public synchronized long startTripFromRoute(long route,String name){return startTripFromRoute(route,name,false);}
+    /**
+     * Cria a saída a partir da rota habitual.
+     * reverse=false segue a fábrica para a última parada; reverse=true começa na última e volta para a fábrica.
+     */
+    public synchronized long startTripFromRoute(long route,String name,boolean reverse){
         if(openTrip()!=0)throw new IllegalStateException("Finalize o percurso aberto antes de iniciar outro");
         long trip=createTrip(name);
-        exec("UPDATE trips SET route=?,containers=? WHERE id=?",route,routeContainers(route),trip);
-        for(JSONObject rc:routeClients(route))addStop(trip,rc.optLong("client"));
+        exec("UPDATE trips SET route=?,containers=? WHERE id=?",route,joinContainers(routeContainers(route)),trip);
+        List<JSONObject> clients=new ArrayList<>(routeClients(route));
+        if(reverse)Collections.reverse(clients);
+        for(JSONObject rc:clients)addStop(trip,rc.optLong("client"));
         return trip;
+    }
+    /** Grava a ordem das paradas a partir da lista de clientes, na sequência informada. */
+    public synchronized void setStopOrder(long trip,List<Long> clientsInOrder){
+        for(int i=0;i<clientsInOrder.size();i++)exec("UPDATE stops SET position=? WHERE trip=? AND client=?",i+1,trip,clientsInOrder.get(i));
+    }
+    /** Primeiro e último cliente da saída, para mostrar o sentido escolhido. */
+    public String[] tripEnds(long trip){
+        List<JSONObject> stops=stops(trip);
+        if(stops.isEmpty())return new String[]{"",""};
+        return new String[]{stops.get(0).optString("name"),stops.get(stops.size()-1).optString("name")};
     }
     public synchronized long saveTripAsRoute(long trip,String name){
         long source=0;JSONObject t=trip(trip);if(t!=null)source=t.optLong("route");
@@ -271,6 +308,106 @@ public final class Store extends SQLiteOpenHelper {
     public long invoiceCount(long trip){List<JSONObject> a=rows("SELECT COUNT(*) n FROM stops WHERE trip=? AND invoice>0",""+trip);return a.isEmpty()?0:a.get(0).optLong("n");}
     public List<JSONObject> returns(){return rows("SELECT s.id,s.client,s.trip,s.status,s.delivery_note,c.name AS client_name,t.name AS trip_name,t.started FROM stops s JOIN clients c ON c.id=s.client JOIN trips t ON t.id=s.trip WHERE s.status IN ('later','closed','failed','partial') ORDER BY t.started DESC,s.position");}
 
+    /** Renomeia uma saída sem tocar nos pontos, entregas ou pagamentos. */
+    public synchronized void renameTrip(long id,String name){
+        String clean=name==null?"":name.trim();
+        if(clean.isEmpty())throw new IllegalArgumentException("Informe um nome");
+        exec("UPDATE trips SET name=? WHERE id=?",clean,id);
+    }
+    /** Apaga a saída e tudo que pertence a ela: rastro, paradas e movimentações ligadas. */
+    public synchronized void deleteTrip(long id){
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{
+            String key=""+id;
+            db.delete("movements","trip=?",new String[]{key});
+            db.delete("stops","trip=?",new String[]{key});
+            db.delete("points","trip=?",new String[]{key});
+            db.delete("trips","id=?",new String[]{key});
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+    /** Renomeia a rota habitual (modelo). O nome é único entre as rotas. */
+    public synchronized void renameRoute(long id,String name){
+        String clean=name==null?"":name.trim();
+        if(clean.isEmpty())throw new IllegalArgumentException("Informe um nome");
+        List<JSONObject> same=rows("SELECT id FROM routes WHERE name=? AND id!=?",""+clean,""+id);
+        if(!same.isEmpty())throw new IllegalArgumentException("Já existe uma rota com esse nome");
+        exec("UPDATE routes SET name=? WHERE id=?",clean,id);
+    }
+    /** Apaga a rota habitual e a lista de clientes dela. As saídas já feitas continuam no histórico. */
+    public synchronized void deleteRoute(long id){
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{
+            String key=""+id;
+            db.delete("route_clients","route=?",new String[]{key});
+            db.delete("routes","id=?",new String[]{key});
+            db.execSQL("UPDATE trips SET route=0 WHERE route=?",new Object[]{id});
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }    /** Cria ou substitui a conferência da nota deste cliente nesta saída. */
+    public synchronized long saveInvoice(long trip,long client,String number,java.util.List<InvoiceParser.Item> items){
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{
+            List<JSONObject> found=rows("SELECT id FROM invoices WHERE trip=? AND client=?",""+trip,""+client);
+            long invoice;
+            if(found.isEmpty()){
+                invoice=insert("invoices",values("trip",trip,"client",client,"number",number==null?"":number.trim(),"signature","","signed_at",0,"created_at",System.currentTimeMillis()));
+            }else{
+                invoice=found.get(0).optLong("id");
+                db.update("invoices",values("number",number==null?"":number.trim()),"id=?",new String[]{""+invoice});
+                db.delete("invoice_items","invoice=?",new String[]{""+invoice});
+            }
+            for(int i=0;i<items.size();i++){
+                InvoiceParser.Item item=items.get(i);
+                db.insert("invoice_items",null,values("invoice",invoice,"position",i+1,"description",item.description(),"qty",item.qty(),"unit_cents",item.unitCents(),"delivered",item.qty()));
+                registerProduct(item.description());
+            }
+            db.setTransactionSuccessful();
+            return invoice;
+        }finally{db.endTransaction();}
+    }
+    /** Cadastra o produto da nota se ele ainda não existe no catálogo. */
+    public void registerProduct(String name){
+        String clean=name==null?"":name.trim().replaceAll("\\s+"," ");
+        if(clean.isEmpty())return;
+        String key=productKey(clean);
+        for(JSONObject existing:productCatalog())if(productKey(existing.optString("name")).equals(key))return;
+        exec("INSERT OR IGNORE INTO products(name) VALUES(?)",clean);
+    }
+    /** Compara produtos sem diferenciar acento nem maiúscula. */
+    static String productKey(String name){
+        String plain=java.text.Normalizer.normalize(name==null?"":name,java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}","").trim().replaceAll("\\s+"," ");
+        return plain.toLowerCase(new Locale("pt","BR"));
+    }
+    /** Catálogo de produtos que já apareceram em alguma nota. */
+    public List<JSONObject> productCatalog(){return rows("SELECT * FROM products ORDER BY name COLLATE NOCASE");}
+    public void setInvoiceConference(long invoice,long at){exec("UPDATE invoices SET conference_at=? WHERE id=?",at,invoice);}
+    /** Resumo da conferência para o relatório do cliente; vazio quando ainda não foi conferida. */
+    public String invoiceSummary(long trip,long client){
+        JSONObject invoice=invoice(trip,client);
+        if(invoice==null||invoice.optLong("conference_at")==0)return "";
+        int missing=0;long missingCents=0;
+        for(JSONObject row:invoiceItems(invoice.optLong("id"))){
+            int delivered=row.optInt("delivered");
+            int qty=row.optInt("qty");
+            if(delivered<qty){missing+=qty-delivered;missingCents+=(long)(qty-delivered)*row.optLong("unit_cents");}
+        }
+        if(missing==0)return "Conferência: tudo entregue";
+        return "Conferência: "+(missing==1?"1 item a menos":missing+" itens a menos")+" • "+InvoiceParser.money(missingCents)+" a menos";
+    }
+    public JSONObject invoice(long trip,long client){List<JSONObject> a=rows("SELECT * FROM invoices WHERE trip=? AND client=?",""+trip,""+client);return a.isEmpty()?null:a.get(0);}
+    public List<JSONObject> invoiceItems(long invoice){return rows("SELECT * FROM invoice_items WHERE invoice=? ORDER BY position,id",""+invoice);}
+    public void setInvoiceItemDelivered(long id,int delivered){exec("UPDATE invoice_items SET delivered=? WHERE id=?",Math.max(0,delivered),id);}
+    public void setInvoiceSignature(long invoice,String file,long signedAt){exec("UPDATE invoices SET signature=?,signed_at=? WHERE id=?",file==null?"":file,signedAt,invoice);}
+    public synchronized void deleteInvoice(long trip,long client){
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{
+            for(JSONObject o:rows("SELECT id FROM invoices WHERE trip=? AND client=?",""+trip,""+client))db.delete("invoice_items","invoice=?",new String[]{""+o.optLong("id")});
+            db.delete("invoices","trip=? AND client=?",new String[]{""+trip,""+client});
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
     public synchronized String backup() throws JSONException{
         JSONObject o=new JSONObject().put("format","rota-em-maos").put("version",6);
         SQLiteDatabase db=getReadableDatabase();db.beginTransaction();
@@ -280,7 +417,9 @@ public final class Store extends SQLiteOpenHelper {
     public synchronized JSONObject validated(String json) throws JSONException{
         JSONObject o=new JSONObject(json);
         int version=o.optInt("version");
-        if(!"rota-em-maos".equals(o.optString("format"))||version<1||version>6)throw new JSONException("Formato de backup inválido");
+        if(!"rota-em-maos".equals(o.optString("format"))||version<1||version>8)throw new JSONException("Formato de backup inválido");
+        // tabelas criadas depois da versão do arquivo vêm vazias, nunca como erro de importação
+        for(String t:new String[]{"routes","route_clients","movements","invoices","invoice_items","products"})if(!o.has(t))o.put(t,new JSONArray());
         if(version<4){
             o.put("routes",new JSONArray()).put("route_clients",new JSONArray()).put("movements",new JSONArray());
             for(int i=0;i<o.getJSONArray("trips").length();i++)o.getJSONArray("trips").getJSONObject(i).put("route",0);
@@ -291,10 +430,13 @@ public final class Store extends SQLiteOpenHelper {
             if(!o.has("routes"))o.put("routes",new JSONArray());
             if(!o.has("route_clients"))o.put("route_clients",new JSONArray());
             if(!o.has("movements"))o.put("movements",new JSONArray());
+            if(!o.has("invoices"))o.put("invoices",new JSONArray());
+            if(!o.has("invoice_items"))o.put("invoice_items",new JSONArray());
         }
         for(String t:BACKUP){JSONArray a=o.getJSONArray(t);for(int i=0;i<a.length();i++){
             JSONObject r=a.getJSONObject(i);
             if(t.equals("clients")&&version<6){r.put("address","");}
+            if(t.equals("invoices")&&version<8){r.put("conference_at",0);}
             if(t.equals("stops")&&version<2){r.put("delivery_note","").put("payment_method","").put("paid_at",0);}            if(t.equals("stops")&&version<3){r.put("stopped_at",0);}
             for(String k:SCHEMA.get(t))if(!r.has(k)||r.isNull(k))throw new JSONException("Campo ausente: "+k);
             if(t.equals("stops")){
@@ -321,7 +463,7 @@ public final class Store extends SQLiteOpenHelper {
     public synchronized void replace(JSONObject o) throws JSONException{
         SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
         try{
-            for(String t:new String[]{"movements","route_clients","stops","points","routes","clients","trips"})db.delete(t,null,null);
+            for(String t:new String[]{"invoice_items","invoices","movements","route_clients","stops","points","routes","clients","trips","products"})db.delete(t,null,null);
             for(String t:BACKUP){JSONArray a=o.getJSONArray(t);for(int i=0;i<a.length();i++){
                 JSONObject r=a.getJSONObject(i); ContentValues v=new ContentValues();
                 for(String k:SCHEMA.get(t)){Object x=r.get(k);if(x instanceof Number n){if(k.equals("lat")||k.equals("lon")||k.equals("accuracy"))v.put(k,n.doubleValue());else v.put(k,n.longValue());}else v.put(k,x.toString());}
@@ -340,5 +482,8 @@ public final class Store extends SQLiteOpenHelper {
         "stops",new String[]{"id","trip","client","position","delivered","delivery_note","payment_method","paid_at","stopped_at","invoice","status"},
         "routes",new String[]{"id","name","note","containers"},
         "route_clients",new String[]{"id","route","client","position","caixa","tela25","tela30"},
-        "movements",new String[]{"id","trip","client","container","kind","qty","time","note"});
+        "movements",new String[]{"id","trip","client","container","kind","qty","time","note"},
+        "invoices",new String[]{"id","trip","client","number","signature","signed_at","created_at","conference_at"},
+        "invoice_items",new String[]{"id","invoice","position","description","qty","unit_cents","delivered"},
+        "products",new String[]{"id","name"});
 }

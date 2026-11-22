@@ -1,4 +1,4 @@
-# Validação da versão 0.7
+# Validação da versão 0.19
 
 12/11/2026. Compilação Android aprovada com Gradle 8.9, AGP 8.7.3, JDK 17, SDK 35 e Android mínimo 8.
 
@@ -32,7 +32,7 @@
 - Testes confirmam que a quantidade ajustada na saída do dia **não** altera o pedido habitual da rota, que a segunda confirmação da mesma parada não duplica movimentações e que um cliente sem nenhuma movimentação aparece como **a conferir** (não como zero).
 - Android Lint: **0 erros e 9 avisos** — 2 de versão de dependência, 3 sobre métodos TLS vazios de `org.bouncycastle` (dependência, não usada pelo código) e 4 de texto fixo em `setText` (SetTextI18n). A interface é em português.
 
-APK de teste assinado (`versionCode 4`, `versionName 0.4.0`, rótulo `Rota em Mãos 0.4`), com a mesma chave das compilações anteriores: instala por cima, sem desinstalar e sem perder os dados.
+APK de teste assinado (`versionCode 4`, `versionName 0.4.0`, rótulo `SaintDeni Rotas 0.4`), com a mesma chave das compilações anteriores: instala por cima, sem desinstalar e sem perder os dados.
 
 ## Falta confirmar no celular
 
@@ -95,3 +95,269 @@ Em aparelhos sem serviço de localização do Google o `Geocoder` pode estar aus
 
 ### Testes
 45 testes, 0 falhas. Novos: 4 de formação do endereço.
+## Relatório do dia e horário de chegada (0.8)
+
+**Formato igual ao modelo.** `Relatório do dia (PDF)` (Histórico) e `Relatório do dia em PDF` (Mais) geram um único PDF com todas as saídas do dia, no layout do `Roteiro_18-11_Relatorio_Compacto.pdf`:
+
+- Cabeçalho `SAINTDENI ROTAS` e `RELATÓRIO CONSOLIDADO DE ENTREGAS   dd/MM/yyyy`.
+- Uma seção por saída, com o nome em maiúsculas e `dd/MM/yyyy   Saída HH:mm`.
+- Clientes numerados dentro de cada saída, em cartão com borda, contendo `Chegada`, `Entrega`, `Pagamento`, `Observação do cliente` e `Observação desta entrega`.
+- Rodapé com `SaintDeni Rotas <data>` e `Página N` em todas as páginas.
+
+**Horário de chegada por cliente.** Era o problema dos PDFs antigos, que mostravam só um horário (o `Gerado em`). Agora cada cliente traz `Chegada: HH:mm`, vindo de `stops.stopped_at`, gravado quando a entrega é registrada. Quando a visita não foi registrada aparece `—`. O relatório por itinerário também passou a mostrar `Chegada`.
+
+**Observação fecha a entrega.** Ao salvar a observação de uma visita (`Anotação da visita`), o app grava o horário (`stopped_at`), marca a entrega como concluída (`delivered` e `status='done'`) e na sequência pergunta a forma de pagamento (Dinheiro/PIX/Boleto) e se já recebeu. Quem não quiser responder usa `Pular` — a entrega continua concluída.
+
+### Testes
+47 testes, 0 falhas. Novos em `DeliveryPdfTest`: relatório do dia com duas seções e horários de chegada; relatório por itinerário contendo `Chegada:`.
+
+Amostra gerada pelo próprio app: `amostra-relatorio-dia.pdf` em Downloads, para comparar com o modelo.
+## Formato do modelo e aviso na fábrica (0.9)
+
+**PDF no formato de `pdf/DOC-20261119-*.pdf`.** O layout foi refeito seguindo os operadores do próprio modelo:
+
+- Cabeçalho: `SAINTDENI ROTAS` (16 pt negrito) e `Relatório consolidado de entregas • <escopo> • <data>` (9 pt cinza).
+- Cartão do cliente: faixa cinza `#F1F1F1` de 18 pt com `1. Nome` (11 pt negrito) e, à direita, `Pago` (verde) ou `Pendente` (cinza) seguido de `• Dinheiro/PIX/Boleto/Não informada`.
+- Linhas: `Entrega: concluída às HH:mm`, `Obs. do cliente: …`, `Obs. da entrega: …` (9,5 pt, rótulo em negrito, quebra automática dentro do cartão).
+- Rodapé em todas as páginas: `SaintDeni Rotas • Relatório consolidado de entregas • <data>` e `Página N`.
+- Quando a chegada (`stopped_at`) difere em mais de um minuto da entrega, a mesma linha mostra `Chegada: HH:mm` — sem mudar o formato quando não há diferença.
+- Relatório do dia: cabeçalho uma vez, depois uma seção por saída (`CONFEITARIA`, `1ª SAÍDA — MASSAS`) com `dd/MM/yyyy   Saída HH:mm` e os cartões numerados de 1 em cada saída.
+
+**Ao finalizar o roteiro** o app pergunta: `Relatório do dia • todas as saídas (PDF)` ou `Somente esta saída (PDF)`; nos dois casos abre o compartilhamento com o arquivo pronto.
+
+**Na fábrica.** O cliente marcado como ponto de partida (na ficha: `Marcar como ponto de partida`) é detectado pelo GPS a até 150 m. Parado ali, o app mostra `Ponto de partida` com o endereço e:
+
+- Sem roteiro aberto: `Iniciar roteiro` → lista as rotas habituais (Confeitaria, 1ª Massa, 2ª Massa) para começar.
+- Com roteiro aberto: `Finalizar e exportar PDF` (ou `Continuar a rota`).
+
+Sem marcação manual, o app procura um cliente cujo nome contenha “fábrica” ou cujo endereço contenha “José Moreira”. O aviso aparece uma vez por saída, sem repetir a cada ponto de GPS.
+
+### Testes
+47 testes, 0 falhas. `DeliveryPdfTest` cobre o relatório do dia em duas seções, os rótulos `Obs. do cliente` / `Obs. da entrega`, e a presença de `Chegada:` quando os horários diferem.
+
+Amostras geradas pelo app: `amostra-relatorio-dia.pdf` e `amostra-relatorio-cliente.pdf`.
+## Teste do fim do roteiro (0.9.2)
+
+`FinishRouteReportTest` percorre o caminho real, sem simular o PDF:
+
+1. Monta uma saída **Confeitaria** com três clientes: Medalhão (PIX, pago, chegada 3 min antes da entrega), Dona Lurdes (Dinheiro, pendente) e Boa Sorte (forma não informada), cada um com sua observação de entrega.
+2. Abre a `MainActivity` e chama `finishTrip()` como o botão do app faz.
+3. Clica em **Finalizar** no diálogo de confirmação.
+4. Verifica que a saída passou para `done`.
+5. Confere o diálogo seguinte: título `Percurso finalizado!` e duas opções (`Relatório do dia • todas as saídas (PDF)` e `Somente esta saída (PDF)`).
+6. Escolhe a primeira e espera o arquivo aparecer em `cache/reports`.
+7. Abre o PDF gerado e confere o texto: os três nomes numerados (`1. Medalhão`, `2. Dona Lurdes`, `3. Boa Sorte`), uma seção `CONFEITARIA`, `Pago` e `Pendente`, `PIX` e `Dinheiro`, `Obs. do cliente:`, `Obs. da entrega:` e `Chegada:` (presente porque a chegada difere da entrega em mais de um minuto).
+8. Confere que o app abriu o seletor de compartilhamento (`ACTION_CHOOSER` com `EXTRA_INTENT`) — é o que permite mandar no WhatsApp.
+
+Total: **48 testes, 0 falhas**. Também removi um botão `Compartilhar PDF` duplicado que sobrou no diálogo de fim de roteiro (o diálogo usa lista de opções, então ele aparecia sem efeito).
+## Precisão do GPS (0.10)
+
+**Por que caía.** O app usava só o provedor `gps`. Em galpão, rua estreita ou embaixo de telhado o fix de GPS desaparece; sem nenhum outro provedor, o mapa congelava, a sugestão de cliente parava e o botão `Cheguei` respondia “aguardando localização precisa”. Contribuíam três filtros:
+
+1. `TrackRules.fresh` exigia precisão de até 60 m — fixes de 60 a 150 m, comuns em cidade, eram jogados fora.
+2. A tela usava o mesmo filtro do rastro, então qualquer fix pior que 60 m sumia da interface.
+3. `onProviderEnabled` não re-registrava nada: quando o GPS era desligado e religado (economia de bateria), o app ficava sem atualizações.
+
+**O que mudou.**
+
+- Registro em `gps`, `network` e `passive` (quem existir), com `minDistance` de 5 m no GPS e 10 m na rede; a rede é reserva, não substitui o GPS.
+- Três regras separadas: `fresh` (rastro de GPS, 60 m/1 min), `usable` (tela: até 500 m/3 min, inclui rede) e `recordable` (GPS estrito; rede só com até 100 m, para não sujar o traçado).
+- `getLastKnownLocation` preenche o mapa na abertura, antes do primeiro fix novo.
+- `onProviderEnabled` volta a registrar as atualizações, no app e no serviço.
+- Status mostra a fonte: `GPS ativo` ou `Rede (GPS sem sinal)` com a precisão em metros.
+
+### Testes
+51 testes, 0 falhas. `TrackRulesTest` passou de 4 para 7: `usable` aceita rede até 500 m e rejeita fix velho; `recordable` mantém o rastro limpo (GPS até 60 m, rede até 100 m) e rejeita rede de 150 m; nomes de provedor reconhecidos.
+
+### O que ainda depende do aparelho
+O ganho real precisa ser medido na rua: a rede dá posições de 30 a 300 m, o que basta para o mapa e para sugerir o cliente no raio de 100 m, mas não para registrar o rastro com precisão. Se a queda acontece com a **tela apagada**, a causa é outra — o serviço em background é encerrado pelo Android (decisão de bateria da versão 0.3) — e a solução é voltar ao serviço em primeiro plano com notificação.
+### Decisão sobre o botão Iniciar/retomar
+
+Mantido manual (opção C, 20/11/2026): a gravação do rastro só começa quando você toca em **Iniciar / retomar** e para quando toca em **Pausar GPS** ou finaliza a saída. Não há início automático ao abrir um itinerário.
+## Editar e excluir no histórico (0.11)
+
+**Histórico → cada saída** ganhou dois botões: `Renomear` e `Excluir`.
+
+- `Renomear` abre um campo com o nome atual; nome vazio é recusado.
+- `Excluir` pede confirmação e apaga o rastro (`points`), as paradas (`stops`), as movimentações (`movements`) e a própria saída, numa transação. Se for a saída aberta, a gravação é parada antes. Os clientes cadastrados **não** são apagados.
+
+**Rotas habituais** ganharam uma tela própria (`Histórico → Rotas habituais`, também em `Mais`): lista cada modelo com a quantidade de clientes e os botões `Iniciar`, `Renomear` e `Excluir rota`.
+
+- `Renomear` recusa nome repetido (o nome da rota é único).
+- `Excluir rota` apaga o modelo e a lista de clientes dele; as saídas já feitas continuam no histórico (a coluna `trips.route` das saídas antigas vira 0).
+
+### Testes
+54 testes, 0 falhas. Novos em `StoreTest`: renomear e excluir saída apagando rastro/paradas/movimentações e preservando o cliente; renomear e excluir rota habitual preservando o histórico; recusa de nome vazio e de nome repetido.
+## Conferência de nota fiscal (0.12)
+
+O que entrou, e o que **não** entrou.
+
+**Entrou** — o fluxo de conferência de verdade, no lugar da conta à mão:
+
+1. **Itens da nota** — `Conferir nota fiscal` (em `Mais opções` da parada). Você cola ou digita as linhas no formato `Produto;quantidade;preço` (também aceita `Produto 10 12,50` e `10 x 12,50 Produto`) e digita o número da nota.
+2. **Tela de conferência** — cada item mostra `faturado N x preço` e um contador `−`/`+`/digitação para o que foi entregue. O rodapé recalcula na hora: `Faturado • Entregue • Diferença`.
+3. **Assinatura** — área para o cliente assinar com o dedo; a imagem vira PNG e entra no comprovante, com data e hora.
+4. **Comprovante em PDF** — cabeçalho, cliente, número da nota, tabela `ITEM / FATURADO / ENTREGUE / VALOR`, totais `Faturado`, `Entregue` e `Diferença` (destacada quando falta algo), imagem da assinatura e o aviso de que não tem valor fiscal. Sai pelo seletor de compartilhamento.
+5. **Banco v7** — tabelas `invoices` e `invoice_items`, incluídas no backup (aceita v1 a v7).
+
+**Não entrou — a foto da nota (OCR).** O projeto não usa Google Play Services e funciona sem internet; OCR de nota impressa é justamente a parte que erra mais (fonte pequena, papel amassado, coluna torta, produto repetido). Adicionar ML Kit significa dependência nova e, na prática, uma revisão manual item por item de qualquer forma. Se quiser, o caminho com menos risco é importar CSV/JSON do ERP; a foto entra depois, como pré-preenchimento com revisão obrigatória.
+
+### Testes
+65 testes, 0 falhas. Novos:
+
+- `InvoiceParserTest` (6): leitura nos três formatos, preço com milhar e vírgula, linhas ilegíveis ignoradas, total e valor a pagar com entrega parcial.
+- `InvoiceStoreTest` (3): salvar/reabrir a nota do mesmo cliente substituindo itens, ajustar entregue, assinatura e data, e nota sobrevivendo a backup/restauração.
+- `InvoicePdfTest` (2): comprovante com totais e diferença, e comprovante sem assinatura.
+
+Amostra: `amostra-conferencia-nota.pdf`.
+## Foto da nota com a API Gemini (0.13)
+
+Entrou o caminho online que você pediu, com uma regra de ouro: **a IA pré-preenche, você confirma**. O texto lido cai no mesmo campo da conferência, que você revisa antes de carregar — nenhum item entra no comprovante sem passar pelo parser e pela sua revisão.
+
+**Como usar**
+1. `Configurações → Foto da nota (IA Gemini) • chave` → cole a chave da API (fica nas preferências do aparelho, **não** vai no backup).
+2. `Configurações → Modelo do Gemini` se quiser trocar o padrão (`gemini-2.5-flash`).
+3. Na parada: `Mais opções → Conferir nota fiscal → Foto da nota (IA)` → tira a foto.
+4. A foto é reduzida para até 1400 px em JPEG antes de subir; a resposta vem em JSON (modelo → `responseSchema`, `temperature 0`).
+5. O app abre de novo a tela de itens com as linhas `Produto;quantidade;preço` já preenchidas; revise, ajuste e toque em `Carregar itens`.
+
+**O que está garantido no código**
+- Erro da API vira mensagem legível (`Gemini respondeu 400 • API key not valid`), não tela em branco.
+- Item sem descrição, sem quantidade ou sem preço é descartado; resposta vazia não gera conferência.
+- Aceita resposta em bloco de código (```json … ```), que é o que a IA às vezes devolve.
+- Sem chave configurada, o app explica onde configurar em vez de falhar.
+
+**Custo e privacidade**: a foto da nota sai do aparelho e vai para o Google. Não há chave embutida no APK — quem usa precisa colar a própria chave.
+
+### Testes
+72 testes, 0 falhas. Novos em `InvoiceAiTest` (7): leitura do JSON estruturado, resposta em bloco de código, descarte de linhas inválidas, imagem sem itens, erro da API, texto gerado pronto para colar (e de volta pelo parser), e o corpo da requisição exigindo JSON e carregando a imagem.
+
+**Não testado**: a chamada real ao Gemini (sem chave aqui) e a câmera no aparelho. O primeiro teste de verdade é tirar uma foto de uma nota sua.
+## LGPD e a foto da nota (0.13.1)
+
+Você está certo: enviar a foto para o Gemini é **tratamento de dado pessoal por terceiro** e cai na LGPD (Lei 13.709/2018). A nota impressa costuma trazer nome/razão social, endereço, produtos e valores do cliente; a foto é o dado, e o Google passa a ser operador desse tratamento, com transferência internacional (art. 33).
+
+O que dá para fazer no aplicativo (e foi feito):
+
+- **Consentimento explícito e específico antes do primeiro envio**, dizendo o que sai, para quem, por quê, e que a alternativa manual existe. Sem autorizar, nada é enviado. Base legal indicada: art. 7º, I (consentimento).
+- **Desligar a leitura por IA** em `Configurações → Privacidade da leitura por IA`, com opção de **apagar o consentimento** (o próximo envio pede autorização de novo).
+- **Minimização**: a foto vai reduzida a 1400 px, e apenas quando você toca no botão daquela conferência. Não há envio em lote nem em segundo plano.
+- **Retenção**: a foto original é apagada do aparelho logo após a leitura.
+- **Transparência no aparelho**: a chave da API fica só nas preferências locais e não entra no backup exportado.
+
+O que continua sendo sua responsabilidade, e o app não resolve:
+
+1. **Informar o cliente** de que a nota é lida por um serviço de IA (aviso no balcão/contrato), quando a nota identificar pessoa natural.
+2. **Escolher a conta certa**: no nível gratuito o Google pode usar o conteúdo para melhorar modelos; em conta paga, não. Isso muda a avaliação de risco.
+3. **Definir retenção e descarte** do que fica no seu aparelho: o backup JSON contém notas, valores e localizações — dado pessoal também.
+4. **Registro de operações** (art. 37) se a escala crescer.
+
+Resumo prático: consentimento + opção de desligar + apagar a foto já reduzem bastante a exposição; o que sobra é contratual e de comunicação com o cliente. Não sou advogado — para o seu caso concreto vale uma consulta rápida.
+
+### Testes
+72 testes, 0 falhas (o fluxo de consentimento é de interface; não tem teste automatizado).
+## Importação de backup antigo (0.13.2)
+
+**O erro**: `No value for invoices` ao restaurar o `rota-em-maos-backup-19-11.json`.
+
+**Causa**: o arquivo é da versão 6 e não tem as tabelas `invoices`/`invoice_items` (criadas na v7). A conversão que preenche tabelas ausentes com lista vazia estava dentro do bloco `if(version<5)`, então nunca rodava para arquivos v5 e v6. O `validated` então chamava `getJSONArray("invoices")` e estourava.
+
+**Correção**: a lista de tabelas que podem faltar (`routes`, `route_clients`, `movements`, `invoices`, `invoice_items`) é completada com `[]` logo depois da checagem de versão, antes de qualquer validação. Arquivo antigo passa a importar sem erro; tabela ausente nunca vira exceção.
+
+**Verificado com o seu arquivo**: `rota-em-maos-backup-19-11.json` foi restaurado no teste com **27 clientes, 16 percursos, 98 paradas e 3 movimentações**, exatamente o conteúdo do arquivo, e sem nenhuma nota fiscal (não existia na v6). O teste era temporário e foi removido; o caso ficou coberto por um teste sintético de backup v6 sem as tabelas de nota (`versionSixBackupWithoutInvoiceTablesStillRestores`).
+
+73 testes, 0 falhas.
+## Iniciar roteiro em um toque, com sentido (0.14)
+
+A tela inicial deixou de ter um seletor genérico e passou a mostrar **um botão grande por rota habitual**, com o nome que você deu ao modelo:
+
+- `Iniciar roteiro Confeitaria`
+- `Iniciar roteiro 1ª Massa`
+- `Iniciar roteiro 2ª Massa`
+
+Ao tocar, uma pergunta com duas opções define a ordem das paradas:
+
+- **Fábrica → última parada** — segue a sequência gravada na rota habitual;
+- **Última parada → fábrica** — inverte a sequência, começando pelo último cliente.
+
+Depois de criar, o app mostra no aviso o primeiro e o último cliente da saída (`Roteiro “Massas” criado • Tarcisio → Fábrica`), para você confirmar o sentido sem abrir a lista.
+
+Também corrigi o caminho de `Iniciar rota habitual` (Histórico e Rotas habituais), que agora passa pela mesma pergunta de sentido.
+
+**Sem rota cadastrada** a tela inicial continua com `Começar uma saída`; com rota, ficam `Nova saída em branco` e `Colar nomes` como opções secundárias.
+
+### Testes
+74 testes, 0 falhas. Novo em `StoreTest`: iniciar pela fábrica mantém a ordem, iniciar pela última inverte, e `tripEnds` devolve primeiro e último cliente.
+## Produtos das notas e conferência no relatório (0.15)
+
+**Catálogo de produtos automático.** Toda descrição lida na nota (pela IA ou digitada) entra em `products` — tabela nova na v8. A comparação ignora acento e maiúscula: `Pão francês`, `PÃO FRANCÊS` e `pao frances` são o mesmo produto. O catálogo aparece em **Mais → Produtos das notas** e vai no backup (v8, aceita v1 a v8).
+
+**Conferência fica registrada.** Ao tocar em `Assinar e gerar PDF`, a nota é marcada com data e hora de conferência (`invoices.conference_at`). A partir daí o cliente carrega o resumo:
+
+- `Conferência: 2 itens a menos • R$ 25,00 a menos`, ou
+- `Conferência: tudo entregue`.
+
+Esse resumo entra no **relatório do dia** e no **relatório da saída**, ao lado de `Entrega` e `Pagamento`, em laranja quando há falta. Era o elo que faltava entre a conferência do cliente e o PDF final.
+
+**Leitura da nota: erro explicado.** Quando a leitura falha, aparece um diálogo com a mensagem real da API (chave inválida, modelo inexistente, cota, rede) e três saídas: `Tentar outra foto`, `Digitar itens` e `Ver chave da API`. Antes a mensagem era só um aviso passageiro.
+
+**Sobre "não funcionou"**: como não tenho o aparelho nem sua chave, o que consigo garantir é que o erro agora é legível. As causas mais comuns, na ordem: chave não configurada; modelo do Gemini inexistente na sua conta (`gemini-2.5-flash` pode não estar liberada — troque em `Configurações → Modelo do Gemini`); cota gratuita esgotada; câmera devolvendo arquivo vazio. A mensagem do diálogo diz qual foi.
+
+### Testes
+77 testes, 0 falhas. Novos: produtos de duas notas sem duplicar por maiúscula, resumo da conferência contando itens e valor em falta, e catálogo sobrevivendo a backup/restauração.
+## Início do roteiro a partir da fábrica (0.16)
+
+A pergunta do início ficou com três opções, e a fábrica é sempre o ponto de partida:
+
+- **Fábrica → mais perto** — ordena os clientes por proximidade a partir da fábrica (vizinho mais próximo + 2-opt).
+- **Fábrica → mais longe** — começa pelo cliente mais distante da fábrica e vai voltando.
+- **Começar por um cliente** — lista os clientes da rota; o escolhido vira o ponto de partida e o resto é ordenado a partir dele.
+
+O ponto da fábrica vem do cliente marcado como ponto de partida (`Ficha do cliente → Marcar como ponto de partida`); sem marcação, o app usa a sua posição atual. O aviso depois de criar mostra as pontas (`Roteiro “Massas” • Tarcisio → Fábrica`).
+
+A ordem vale só para aquela saída: o modelo da rota não muda, e `Outras ações → Ordenar por proximidade` continua disponível.
+
+### Testes
+78 testes, 0 falhas. Novo: `setStopOrder` grava a ordem escolhida e `tripEnds` devolve as pontas.
+## Finalizar sozinho ao chegar na fábrica (0.17)
+
+O aviso da fábrica existia, mas só disparava com a aba **Mapa** aberta — na prática quase nunca aparecia. Agora a checagem roda em **qualquer aba** enquanto o app está na frente e o GPS está ativo.
+
+Com roteiro aberto, ao chegar a até 150 m do cliente marcado como fábrica aparece:
+
+**Chegou na fábrica • Confeitaria**
+> Você está na Fábrica (42 m) • Avenida José Moreira 196
+> Roteiro “Confeitaria”: 10 de 10 clientes atendidos.
+> Finalizar este roteiro?
+
+- **Finalizar e exportar PDF** — encerra a saída na hora e abre a escolha do relatório (do dia ou só desta saída), sem passar pela confirmação do mapa.
+- **Continuar o roteiro** — fecha e não pergunta de novo nesta saída.
+
+Se houver pendentes, a mensagem mostra `• 3 pendente(s)` em vez de esconder. Sem roteiro aberto, o mesmo ponto oferece `Iniciar roteiro`.
+
+O aviso aparece **uma vez por saída** (a chave é o número da saída), então não fica repetindo se você ficar parado ali.
+
+### Limites
+- Precisa do GPS ativo: sem tocar em `Iniciar` na gravação, a checagem usa a posição do mapa, que só atualiza com o app aberto.
+- Raio de 150 m; se a fábrica ficar em galpão com GPS ruim, aumente a marcação de onde o fix costuma chegar — me diga o valor que preferir.
+- A pergunta é uma decisão sua: nada é finalizado sem toque.
+## Reordenar o que falta (0.18)
+
+Botão `Reordenar daqui` na tela de Entregas e em `Outras ações`: as paradas **já atendidas ficam no começo** (na ordem em que foram feitas) e só as **pendentes** são reordenadas pelo caminho mais curto a partir da sua posição atual. O aviso diz quantas foram reordenadas e qual é a próxima.
+
+Reusa o otimizador já testado (vizinho mais próximo + 2-opt) e a gravação de ordem por posição (`setStopOrder`). Não altera o modelo da rota habitual.
+
+Cinco mudanças, nenhuma função removida.
+
+**1. Tamanho da letra.** `Configurações → Tamanho da letra` (também em Mais): Normal / Grande (+15%) / Muito grande (+30%). Aplicado por `Configuration.fontScale`, então escala **toda** a interface de uma vez, sem tocar em cada `setTextSize`. A escolha fica no aparelho.
+
+**3. Menu inferior com 3 itens.** Era `Mapa · Clientes · Entregas · Histórico` em 11 sp. Agora `Mapa · Entregas · Mais` em 15 sp e 60 dp de altura. Clientes e Histórico continuam existindo, dentro de Mais.
+
+**4. Faixa de estado.** Cada cliente mostra uma faixa colorida com uma palavra grande em vez de uma linha cinza pequena: `PENDENTE` (cinza), `ENTREGUE • 22/11 09:14` (verde), `CLIENTE FECHADO`/`ENTREGA PARCIAL`/`VOLTAR DEPOIS` (laranja). O nome do cliente subiu para 20 sp.
+
+**5. Som e vibração ao confirmar.** Ao confirmar a entrega, o app vibra 70 ms e toca um tique curto. Permissão `VIBRATE` adicionada ao manifesto. Serve para quem confirma sem olhar a tela.
+
+**7. Ajuda em 3 passos.** `Mais → Como usar`: Iniciar / Atender / Terminar, em texto 18 sp.
+
+### Testes
+78 testes, 0 falhas. Estas cinco mudanças são de interface: compilam e o app abre nos testes de `MainActivityTest`, mas o efeito visual (tamanho, faixa, som) só se confirma no aparelho.

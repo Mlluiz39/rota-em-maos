@@ -53,6 +53,7 @@ public class StoreTest {
   db.setRouteClient(route,a,1,3,0,0);db.setRouteClient(route,b,2,2,0,0);
   db.exec("UPDATE trips SET state='done' WHERE id=?",t);
   long next=db.startTripFromRoute(route,"Pães frescos • Mauá • nova saída");
+  assertEquals("caixa,tela25,tela30",db.trip(next).optString("containers"));
   assertEquals(2,db.stops(next).size());
   for(JSONObject s:db.stops(next)){assertEquals(0,s.optLong("paid_at"));assertEquals("",s.optString("payment_method"));assertEquals("",s.optString("delivery_note"));assertEquals("pending",s.optString("status"));}
   assertEquals(3,db.routeClients(route).get(0).optInt("caixa"));
@@ -120,5 +121,78 @@ public class StoreTest {
   long c=client("Cliente"),t=db.createTrip("Rota");db.addStop(t,c);
   String json=db.backup().replaceAll("\"version\": \\d+","\"version\": 2").replaceAll(",\\s*\"stopped_at\": 0","");
   db.restore(json);assertEquals(1,db.stops(t).size());assertEquals("Cliente",db.rows("SELECT * FROM clients").get(0).optString("name"));
+ }
+ @Test public void renamesAndDeletesItineraryWithItsChildren() throws Exception {
+  long c=client("Cliente da saída"),t=db.createTrip("Confeitaria");db.addStop(t,c);
+  db.insert("points",Store.values("trip",t,"lat",-23.6,"lon",-46.4,"time",100,"accuracy",5,"segment",1));
+  db.saveVisit(t,c,2,0,0,0,0,0,0,0,0,"Deixando 2 caixas",false,"done");
+  db.renameTrip(t,"Confeitaria renomeada");
+  assertEquals("Confeitaria renomeada",db.trip(t).optString("name"));
+  db.deleteTrip(t);
+  assertNull("saída apagada",db.trip(t));
+  assertEquals("sem paradas",0,db.stops(t).size());
+  assertEquals("sem pontos",0,db.rows("SELECT * FROM points WHERE trip=?",""+t).size());
+  assertEquals("sem movimentações",0,db.rows("SELECT * FROM movements WHERE trip=?",""+t).size());
+  assertEquals("cliente preservado",1,db.rows("SELECT * FROM clients").size());
+ }
+ @Test public void renamesAndDeletesHabitualRouteKeepingHistory() throws Exception {
+  long c=client("Cliente do modelo"),t=db.createTrip("Massas");db.addStop(t,c);
+  long route=db.saveTripAsRoute(t,"Massas");
+  db.renameRoute(route,"Massas • Ribeirão");
+  assertEquals("Massas • Ribeirão",db.routes().get(0).optString("name"));
+  db.deleteRoute(route);
+  assertEquals("rota apagada",0,db.routes().size());
+  assertEquals("sem clientes no modelo",0,db.rows("SELECT * FROM route_clients").size());
+  assertNotNull("saída do histórico preservada",db.trip(t));
+ }
+ @Test public void renameRejectsEmptyAndDuplicateNames() throws Exception {
+  long a=client("A"),b=client("B"),t1=db.createTrip("Rota A");db.addStop(t1,a);
+  long t2=db.createTrip("Rota B");db.addStop(t2,b);
+  try{db.renameTrip(t1,"  ");fail("nome vazio deveria falhar");}catch(IllegalArgumentException expected){}
+  long r1=db.saveTripAsRoute(t1,"Modelo A"),r2=db.saveTripAsRoute(t2,"Modelo B");
+  try{db.renameRoute(r2,"Modelo A");fail("nome repetido deveria falhar");}catch(IllegalArgumentException expected){}
+  assertEquals("Modelo B",db.routes().get(1).optString("name"));
+ }
+
+ @Test public void versionSixBackupWithoutInvoiceTablesStillRestores() throws Exception {
+  long c=client("Cliente do backup antigo"),t=db.createTrip("Confeitaria 19/11");db.addStop(t,c);
+  db.saveVisit(t,c,2,0,0,0,0,0,0,0,0,"Deixando 2 caixas",false,"done");
+  JSONObject old=new JSONObject(db.backup()).put("version",6);
+  old.remove("invoices");old.remove("invoice_items");
+  db.restore(old.toString());
+  assertEquals(1,db.rows("SELECT * FROM clients").size());
+  assertEquals(1,db.stops(t).size());
+  assertEquals(0,db.rows("SELECT * FROM invoices").size());
+ }
+
+ @Test public void startingRouteFromTheFactoryKeepsOrder() throws Exception {
+  long a=client("Primeiro"),b=client("Meio"),c=client("Último");
+  long trip=db.createTrip("Confeitaria");db.addStop(trip,a);db.addStop(trip,b);db.addStop(trip,c);
+  long route=db.saveTripAsRoute(trip,"Confeitaria");
+  db.exec("UPDATE trips SET state='done' WHERE id=?",trip);
+  long forward=db.startTripFromRoute(route,"Confeitaria",false);
+  List<JSONObject> stops=db.stops(forward);
+  assertEquals("Primeiro",stops.get(0).optString("name"));
+  assertEquals("Último",stops.get(2).optString("name"));
+  db.exec("UPDATE trips SET state='done' WHERE id=?",forward);
+  long backward=db.startTripFromRoute(route,"Confeitaria",true);
+  List<JSONObject> reversed=db.stops(backward);
+  assertEquals("Último",reversed.get(0).optString("name"));
+  assertEquals("Primeiro",reversed.get(2).optString("name"));
+  String[] ends=db.tripEnds(backward);
+  assertEquals("Último",ends[0]);
+  assertEquals("Primeiro",ends[1]);
+ }
+
+ @Test public void stopOrderFollowsTheChosenStart() throws Exception {
+  long a=client("Perto da fábrica"),b=client("Meio"),c=client("Longe da fábrica");
+  long trip=db.createTrip("Massas");db.addStop(trip,a);db.addStop(trip,b);db.addStop(trip,c);
+  db.setStopOrder(trip,List.of(c,b,a));
+  List<JSONObject> stops=db.stops(trip);
+  assertEquals("Longe da fábrica",stops.get(0).optString("name"));
+  assertEquals("Perto da fábrica",stops.get(2).optString("name"));
+  String[] ends=db.tripEnds(trip);
+  assertEquals("Longe da fábrica",ends[0]);
+  assertEquals("Perto da fábrica",ends[1]);
  }
 }

@@ -17,5 +17,5 @@ public final class NavigationLinks {
   String url="https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination="+encode(coordinate(destinations.get(destinations.size()-1)));
   if(destinations.size()>1)url+="&waypoints="+encode(via.toString());return url;
  }
- public static String waze(double lat,double lon){return "https://waze.com/ul?ll="+encode(coordinate(new double[]{lat,lon}))+"&navigate=yes&utm_source=rota_em_maos";}
+ public static String waze(double lat,double lon){return "https://waze.com/ul?ll="+encode(coordinate(new double[]{lat,lon}))+"&navigate=yes&utm_source=saintdeni_rotas";}
 }

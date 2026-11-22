@@ -30,6 +30,7 @@ public final class MainActivity extends Activity implements LocationListener {
     private LinearLayout root,body,nav;private TextView subtitle;private MapView map;private Button gpsButton;
     private long trip;private int tab;private long clientDetail;private boolean resumed=false, busy=false;private long routeGeneration=0,paintedVersion=-1;private final Set<String> prompted=new HashSet<>();
     private List<GeoPoint> suggested=new ArrayList<>();private String routeSummary="";
+    private String invoicePrefill="";private long invoiceClient=0;private java.io.File captureFile=null;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Runnable tick=new Runnable(){public void run(){if(resumed){if(tab==0)tickMap();handler.postDelayed(this,5000);}}};
@@ -41,7 +42,7 @@ public final class MainActivity extends Activity implements LocationListener {
         if(b!=null){double[] lat=b.getDoubleArray("routeLat"),lon=b.getDoubleArray("routeLon");
             if(lat!=null&&lon!=null&&lat.length==lon.length)for(int i=0;i<lat.length;i++)suggested.add(new GeoPoint(lat[i],lon[i]));
             routeSummary=b.getString("routeSummary",routeSummary);}
-        Configuration.getInstance().setUserAgentValue("RotaEmMaos/0.2 (br.com.mlluiz.rota.v2)");
+        Configuration.getInstance().setUserAgentValue("SaintDeniRotas/0.2 (br.com.mlluiz.rota.v2)");
         Configuration.getInstance().setOsmdroidBasePath(new java.io.File(getCacheDir(),"osm"));
         Configuration.getInstance().setOsmdroidTileCache(new java.io.File(getCacheDir(),"osm/tiles"));
         show(b!=null?b.getInt("tab",-1):-1);
@@ -57,6 +58,31 @@ public final class MainActivity extends Activity implements LocationListener {
     private void error(Exception e){toast("Não foi possível concluir: "+e.getMessage());}
     private String date(long time){return new SimpleDateFormat("dd/MM HH:mm",new Locale("pt","BR")).format(new Date(time));}
     private String time(long time){return new SimpleDateFormat("HH:mm",new Locale("pt","BR")).format(new Date(time));}
+    /** Aplica o tamanho de letra escolhido (1,0 / 1,15 / 1,3) a toda a interface. */
+    @Override protected void attachBaseContext(Context base){
+        super.attachBaseContext(scaled(base));
+    }
+    private Context scaled(Context base){
+        float scale=base.getSharedPreferences("rota",MODE_PRIVATE).getFloat("font_scale",1f);
+        if(scale==1f)return base;
+        android.content.res.Configuration configuration=new android.content.res.Configuration(base.getResources().getConfiguration());
+        configuration.fontScale=scale;
+        return base.createConfigurationContext(configuration);
+    }
+    private float fontScale(){return getSharedPreferences("rota",MODE_PRIVATE).getFloat("font_scale",1f);}
+    private void fontSizeDialog(){
+        String[] options={"Normal","Grande","Muito grande"};
+        float[] values={1f,1.15f,1.3f};
+        int current=0;
+        for(int i=0;i<values.length;i++)if(Math.abs(values[i]-fontScale())<0.01f)current=i;
+        new AlertDialog.Builder(this).setTitle("Tamanho da letra")
+            .setSingleChoiceItems(options,current,(d,w)->{
+                getSharedPreferences("rota",MODE_PRIVATE).edit().putFloat("font_scale",values[w]).apply();
+                d.dismiss();
+                recreate();
+            })
+            .setNegativeButton("Voltar",null).show();
+    }
     private boolean precise(){return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
     private void permissions(){
         ArrayList<String> p=new ArrayList<>();p.add(Manifest.permission.ACCESS_COARSE_LOCATION);p.add(Manifest.permission.ACCESS_FINE_LOCATION);
@@ -65,19 +91,38 @@ public final class MainActivity extends Activity implements LocationListener {
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(precise()){listen();toast("Localização liberada. Aguarde o GPS e toque em iniciar.");}else new AlertDialog.Builder(this).setMessage("É necessária a localização precisa para registrar o rastro.").setPositiveButton("Configurações",(d,w)->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))).setNegativeButton("Voltar",null).show();}
     @SuppressWarnings("MissingPermission") private void listen(){
         if(!precise())return;
-        try{lm.requestLocationUpdates(LocationManager.GPS_PROVIDER,TrackingService.running?30000:10000,0,this);}
-        catch(SecurityException|IllegalArgumentException e){error(e);}
+        long interval=TrackingService.running?30000:10000;
+        requestProvider(LocationManager.GPS_PROVIDER,interval,5);
+        requestProvider(LocationManager.NETWORK_PROVIDER,interval,10);
+        if(fix==null){
+            Location known=null;
+            try{known=lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);if(known==null)known=lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);}
+            catch(SecurityException|IllegalArgumentException ignored){}
+            long now=SystemClock.elapsedRealtimeNanos()/1_000_000;
+            if(known!=null&&known.hasAccuracy()&&TrackRules.usable(now,known.getElapsedRealtimeNanos()/1_000_000,known.getAccuracy()))fix=known;
+        }
+    }
+    @SuppressWarnings("MissingPermission") private void requestProvider(String provider,long interval,float distance){
+        try{if(lm.isProviderEnabled(provider))lm.requestLocationUpdates(provider,interval,distance,this);}
+        catch(SecurityException|IllegalArgumentException ignored){}
     }
     @Override protected void onResume(){super.onResume();resumed=true;listen();if(map!=null)map.onResume();handler.post(tick);}
     @Override protected void onPause(){resumed=false;handler.removeCallbacks(tick);lm.removeUpdates(this);if(map!=null)map.onPause();super.onPause();}
     @Override protected void onDestroy(){if(isFinishing())stopService(new Intent(this,TrackingService.class));handler.removeCallbacksAndMessages(null);worker.execute(db::close);worker.shutdown();if(map!=null)map.onDetach();super.onDestroy();}
     @Override public void onBackPressed(){if(tab<0)super.onBackPressed();else show(-1);}
-    @Override public void onLocationChanged(Location l){if(l.hasAccuracy()&&TrackRules.fresh(SystemClock.elapsedRealtimeNanos()/1_000_000,l.getElapsedRealtimeNanos()/1_000_000,l.getAccuracy())){boolean first=fix==null;fix=l;if(tab==0){updateMap(first);if(!first)suggestVisit(l);}}}
-    @Override public void onProviderEnabled(String p){}
+    @Override public void onLocationChanged(Location l){
+        if(!l.hasAccuracy()||!TrackRules.usable(SystemClock.elapsedRealtimeNanos()/1_000_000,l.getElapsedRealtimeNanos()/1_000_000,l.getAccuracy()))return;
+        boolean first=fix==null;fix=l;
+        if(tab==0)updateMap(first);
+        if(first)return;
+        if(factoryPromptIfNear(l))return;
+        if(tab==0)suggestVisit(l);
+    }
+    @Override public void onProviderEnabled(String p){listen();}
     @Override public void onProviderDisabled(String p){fix=null;toast("GPS desligado. Ative a localização.");}
     @Override public void onStatusChanged(String p,int s,Bundle b){}
     private Location current(){
-        if(fix!=null&&TrackRules.fresh(SystemClock.elapsedRealtimeNanos()/1_000_000,fix.getElapsedRealtimeNanos()/1_000_000,fix.getAccuracy()))return fix;
+        if(fix!=null&&TrackRules.usable(SystemClock.elapsedRealtimeNanos()/1_000_000,fix.getElapsedRealtimeNanos()/1_000_000,fix.getAccuracy()))return fix;
         toast("Aguardando uma localização precisa. Ative o GPS e vá a um local aberto.");if(!precise())permissions();return null;
     }
     private GeoPoint point(JSONObject o){return new GeoPoint(o.optDouble("lat"),o.optDouble("lon"));}
@@ -85,17 +130,50 @@ public final class MainActivity extends Activity implements LocationListener {
         tab=which;gpsButton=null;paintedVersion=-1;if(map!=null){map.onPause();map.onDetach();map=null;}
         root=column();root.setBackgroundColor(0xfff4f7f6);root.setPadding(dp(16),dp(8),dp(16),0);
         root.setOnApplyWindowInsetsListener((v,in)->{v.setPadding(dp(16),in.getSystemWindowInsetTop()+dp(8),dp(16),in.getSystemWindowInsetBottom());return in;});
-        TextView title=text("Rota em Mãos",27,INK);title.setTypeface(null,Typeface.BOLD);root.addView(title);
+        TextView title=text("SaintDeni Rotas",27,INK);title.setTypeface(null,Typeface.BOLD);root.addView(title);
         subtitle=text("Suas entregas, um caminho de cada vez",13,MUTED);root.addView(subtitle);
         body=column();root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         nav=new LinearLayout(this);
-        String[] labels={"Mapa","Clientes","Entregas","Histórico"};
-        for(int i=0;i<labels.length;i++){final int n=i;Button b=button(labels[i],()->{if(n==1)clientDetail=0;show(n);});b.setTextSize(11);b.setPadding(0,0,0,0);nav.addView(b,new LinearLayout.LayoutParams(0,dp(52),1));}
+        String[] labels={"Mapa","Entregas","Mais"};
+        int[] tabs={0,2,8};
+        for(int i=0;i<labels.length;i++){final int n=tabs[i];Button b=button(labels[i],()->{if(n==1)clientDetail=0;show(n);});b.setTextSize(15);b.setPadding(0,0,0,0);nav.addView(b,new LinearLayout.LayoutParams(0,dp(60),1));}
         root.addView(nav);setContentView(root);
-        if(which==0)mapScreen();else if(which==1)clientsScreen();else if(which==2)planScreen();else if(which==4)notesScreen();else if(which==5)settingsScreen();else if(which==6)loadScreen();else if(which==7)returnsScreen();else if(which==8)moreScreen();else if(which<0)homeScreen();else historyScreen();
+        if(which==0)mapScreen();else if(which==1)clientsScreen();else if(which==2)planScreen();else if(which==4)notesScreen();else if(which==5)settingsScreen();else if(which==6)loadScreen();else if(which==7)returnsScreen();else if(which==8)moreScreen();else if(which==9)routesScreen();else if(which==10)productsScreen();else if(which==11)helpScreen();else if(which<0)homeScreen();else historyScreen();
     }
     private LinearLayout list(){ScrollView s=new ScrollView(this);LinearLayout l=column();s.addView(l);body.addView(s,new LinearLayout.LayoutParams(-1,0,1));return l;}
     private LinearLayout card(LinearLayout parent){LinearLayout c=column();c.setPadding(dp(12),dp(10),dp(12),dp(10));GradientDrawable bg=new GradientDrawable();bg.setColor(Color.WHITE);bg.setCornerRadius(dp(14));c.setBackground(bg);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(10);parent.addView(c,p);return c;}
+    /** Faixa colorida com uma palavra grande, legível de longe. */
+    private void statusBand(LinearLayout box,String label,int background){
+        TextView band=new TextView(this);
+        band.setText(label);
+        band.setTextSize(16);
+        band.setTypeface(null,Typeface.BOLD);
+        band.setTextColor(Color.WHITE);
+        band.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable shape=new GradientDrawable();
+        shape.setColor(background);
+        shape.setCornerRadius(dp(8));
+        band.setBackground(shape);
+        band.setPadding(dp(12),dp(8),dp(12),dp(8));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+        params.bottomMargin=dp(6);
+        box.addView(band,params);
+    }
+    /** Vibração curta e um tique para confirmar sem precisar olhar a tela. */
+    private void confirmFeedback(){
+        try{
+            android.os.Vibrator vibrator=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);
+            if(vibrator!=null){
+                if(android.os.Build.VERSION.SDK_INT>=26)vibrator.vibrate(android.os.VibrationEffect.createOneShot(70,android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+                else vibrator.vibrate(70);
+            }
+        }catch(Exception ignored){}
+        try{
+            final android.media.ToneGenerator tone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION,80);
+            tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK,140);
+            handler.postDelayed(tone::release,400);
+        }catch(Exception ignored){}
+    }
     private void row(LinearLayout parent,Button... buttons){LinearLayout l=new LinearLayout(this);for(Button b:buttons){b.setTextSize(12);l.addView(b,new LinearLayout.LayoutParams(0,-2,1));}parent.addView(l);}
     private boolean editable(){JSONObject t=db.trip(trip);return t!=null&&!t.optString("state").equals("done");}
     private boolean ensureTrip(){
@@ -166,9 +244,8 @@ public final class MainActivity extends Activity implements LocationListener {
     private void askShareAndNextTrip(long tripId){
         List<JSONObject> stops=db.stops(tripId);
         new AlertDialog.Builder(this).setTitle("Percurso finalizado!")
-            .setMessage("Deseja enviar o relatório consolidado das entregas agora?")
-            .setPositiveButton("Enviar no WhatsApp",(d,w)->shareDeliveryPdf(stops,true,this::askNextTrip))
-            .setNeutralButton("Outros apps",(d,w)->shareDeliveryPdf(stops,false,this::askNextTrip))
+            .setMessage("Exportar no formato consolidado?")
+            .setItems(new String[]{"Relatório do dia • todas as saídas (PDF)","Somente esta saída (PDF)"},(d,w)->{if(w==0)shareDayPdf(this::askNextTrip);else shareDeliveryPdf(stops,false,this::askNextTrip);})
             .setNegativeButton("Agora não",(d,w)->askNextTrip()).show();
     }
     private void askNextTrip(){
@@ -189,13 +266,92 @@ public final class MainActivity extends Activity implements LocationListener {
         for(int i=0;i<routes.size();i++)labels[i]=routes.get(i).optString("name")+" • "+routes.get(i).optLong("clients")+" clientes";
         new AlertDialog.Builder(this).setTitle("Iniciar rota habitual").setItems(labels,(d,w)->startFromRoute(routes.get(w))).setNegativeButton("Cancelar",null).show();
     }
-    private void startFromRoute(JSONObject route){
+    private void startFromRoute(JSONObject route){askDirection(route);}
+    /** Como começar o roteiro: a fábrica é sempre o ponto de partida. */
+    private void askDirection(JSONObject route){
+        if(db.openTrip()!=0){toast("Finalize o percurso aberto antes de iniciar outro.");return;}
+        if(route.optLong("clients")==0){toast("Esta rota habitual ainda não tem clientes.");return;}
+        double[] factory=basePoint();
+        String from=factory==null?"Sua localização atual":"Fábrica";
+        String[] order={from+" → mais perto",from+" → mais longe","Começar por um cliente"};
+        new AlertDialog.Builder(this).setTitle("Iniciar "+route.optString("name"))
+            .setMessage("Sai da "+from.toLowerCase()+" e segue em qual ordem?")
+            .setItems(order,(d,w)->{
+                if(w==2)pickStartClient(route);
+                else startRoute(route,w==1,null);
+            })
+            .setNegativeButton("Cancelar",null).show();
+    }
+    /** Escolhe o cliente onde o roteiro começa, quando ele não sai da fábrica. */
+    private void pickStartClient(JSONObject route){
+        List<JSONObject> clients=db.routeClients(route.optLong("id"));
+        if(clients.isEmpty()){toast("Esta rota não tem clientes.");return;}
+        String[] names=new String[clients.size()];
+        for(int i=0;i<clients.size();i++)names[i]=clients.get(i).optString("name");
+        new AlertDialog.Builder(this).setTitle("Começar por qual cliente?")
+            .setItems(names,(d,w)->startRoute(route,false,clients.get(w).optLong("client")))
+            .setNegativeButton("Cancelar",null).show();
+    }
+    /** Ponto de partida: o cliente marcado como fábrica ou, sem ele, a posição atual. */
+    private double[] basePoint(){
+        long base=baseClient();
+        if(base>0){
+            List<JSONObject> found=db.rows("SELECT lat,lon FROM clients WHERE id=?",""+base);
+            if(!found.isEmpty())return new double[]{found.get(0).optDouble("lat"),found.get(0).optDouble("lon")};
+        }
+        Location fix=current();
+        return fix==null?null:new double[]{fix.getLatitude(),fix.getLongitude()};
+    }
+    private void startRoute(JSONObject route,boolean farthest,Long anchorClient){
         try{
             if(db.openTrip()!=0){toast("Finalize o percurso aberto antes de iniciar outro.");return;}
-            if(route.optLong("clients")==0){toast("Esta rota habitual ainda não tem clientes.");return;}
-            trip=db.startTripFromRoute(route.optLong("id"),route.optString("name"));clientDetail=0;clearRoute();show(2);
-            toast("Itinerário criado com "+route.optLong("clients")+" clientes. Pagamentos e observações antigas não foram copiados.");
+            String name=route.optString("name");
+            trip=db.startTripFromRoute(route.optLong("id"),name,false);
+            clientDetail=0;clearRoute();
+            applyStartOrder(farthest,anchorClient);
+            String[] ends=db.tripEnds(trip);
+            show(2);
+            toast("Roteiro “"+name+"” • "+ends[0]+" → "+ends[1]);
         }catch(Exception e){error(e);}
+    }
+    /**
+     * Ordena a saída a partir do ponto escolhido: fábrica até o mais perto,
+     * fábrica até o mais longe, ou a partir de um cliente específico.
+     */
+    private void applyStartOrder(boolean farthest,Long anchorClient){
+        List<JSONObject> stops=db.stops(trip);
+        if(stops.size()<2)return;
+        List<JSONObject> pool=new ArrayList<>(stops);
+        List<Long> ordered=new ArrayList<>();
+        double[] origin=basePoint();
+        if(anchorClient!=null){
+            JSONObject chosen=null;
+            for(JSONObject stop:pool)if(stop.optLong("client")==anchorClient)chosen=stop;
+            if(chosen!=null){
+                ordered.add(chosen.optLong("client"));
+                pool.remove(chosen);
+                origin=new double[]{chosen.optDouble("lat"),chosen.optDouble("lon")};
+            }
+        }else if(farthest&&origin!=null){
+            JSONObject chosen=null;double best=-1;
+            for(JSONObject stop:pool){
+                double distance=RoutePlanner.km(origin[0],origin[1],stop.optDouble("lat"),stop.optDouble("lon"));
+                if(distance>best){best=distance;chosen=stop;}
+            }
+            if(chosen!=null){
+                ordered.add(chosen.optLong("client"));
+                pool.remove(chosen);
+                origin=new double[]{chosen.optDouble("lat"),chosen.optDouble("lon")};
+            }
+        }
+        List<double[]> points=new ArrayList<>();
+        List<Long> ids=new ArrayList<>();
+        for(JSONObject stop:pool){
+            points.add(new double[]{stop.optDouble("lat"),stop.optDouble("lon")});
+            ids.add(stop.optLong("client"));
+        }
+        for(int index:RoutePlanner.order(origin,points))ordered.add(ids.get(index));
+        db.setStopOrder(trip,ordered);
     }
     private void saveAsRoute(long id){
         if(db.stops(id).isEmpty()){toast("Este itinerário não tem clientes para salvar.");return;}
@@ -392,9 +548,17 @@ public final class MainActivity extends Activity implements LocationListener {
             row(l,button("Mapa",()->show(0)),button("Finalizar saída",this::finishTrip));
             row(l,button("Carga do dia",()->show(6)),button(returns==0?"Retornos":"Retornos ("+returns+")",()->show(7)));
         }else{
-            Button start=button("Começar uma saída",this::newTrip);start.setTextSize(18);l.addView(start);
-            if(!db.routes().isEmpty())l.addView(button("Usar uma rota habitual",this::routePicker));
-            l.addView(button("Colar lista de clientes",this::addClientsByName));
+            List<JSONObject> routes=db.routes();
+            if(routes.isEmpty()){
+                Button start=button("Começar uma saída",this::newTrip);start.setTextSize(18);l.addView(start);
+            }else{
+                l.addView(text("Iniciar um roteiro",15,MUTED));
+                for(JSONObject r:routes){
+                    Button go=button("Iniciar roteiro "+r.optString("name"),()->askDirection(r));
+                    go.setTextSize(18);l.addView(go);
+                }
+            }
+            row(l,button("Nova saída em branco",this::newTrip),button("Colar nomes",this::addClientsByName));
             l.addView(button("Mapa",()->show(0)));
         }
         l.addView(button("Mais",()->show(8)));
@@ -405,13 +569,44 @@ public final class MainActivity extends Activity implements LocationListener {
         for(JSONObject x:s){String st=x.optString("status").isEmpty()?"pending":x.optString("status");if(!st.equals("pending"))done++;}
         return new int[]{done,s.size()};
     }
+    private void helpScreen(){
+        LinearLayout l=list();
+        l.addView(text("Como usar",24,INK));
+        String[] steps={
+            "1. Iniciar\nToque no botão com o nome da rota, por exemplo “Iniciar roteiro Confeitaria”. Escolha por onde começa.",
+            "2. Atender\nAo chegar no cliente, toque em Atender. Confira as quantidades e toque em Confirmar.",
+            "3. Terminar\nDe volta à fábrica, o app pergunta se o roteiro terminou. Toque em Finalizar e exportar PDF."};
+        for(String step:steps){
+            LinearLayout box=card(l);
+            box.addView(text(step,18,INK));
+        }
+        l.addView(button("Voltar",()->show(8)));
+    }
+    private void productsScreen(){
+        LinearLayout l=list();
+        l.addView(text("Produtos das notas",18,INK));
+        l.addView(text("Todo produto lido em uma nota entra aqui automaticamente. Serve para conferir se o que veio na nota é o que você entrega.",13,MUTED));
+        List<JSONObject> products=db.productCatalog();
+        if(products.isEmpty())l.addView(text("Nenhum produto ainda. Leia uma nota ou digite os itens na conferência.",15,MUTED));
+        for(JSONObject product:products)l.addView(text("• "+product.optString("name"),15,INK));
+        l.addView(button("Voltar",()->show(8)));
+    }
     private void moreScreen(){
         LinearLayout l=list();
         l.addView(text("Mais",18,INK));
+        l.addView(button("Clientes",()->{clientDetail=0;show(1);}));
         l.addView(button("Histórico e resumo do dia",()->show(3)));
+        l.addView(button("Rotas habituais",()->show(9)));
+        l.addView(button("Como usar",()->show(11)));
+        l.addView(button("Tamanho da letra",this::fontSizeDialog));
+        l.addView(button("Relatório do dia em PDF",this::shareDayPdf));
         l.addView(button("Anotações",()->show(4)));
         row(l,button("Exportar backup",this::exportBackup),button("Restaurar",this::importBackup));
         l.addView(button("Preencher endereços pelo GPS",this::geocodeAllClients));
+        l.addView(button("Produtos das notas",()->show(10)));
+        l.addView(button("Foto da nota (IA Gemini) • chave",this::geminiKeyDialog));
+        l.addView(button("Modelo do Gemini",this::geminiModelDialog));
+        l.addView(button("Privacidade da leitura por IA",this::aiToggle));
         l.addView(button("Configurações",()->show(5)));
         l.addView(button("Sair do aplicativo",this::exitApp));
         l.addView(text("A gravação do GPS só acontece com o aplicativo aberto.",12,MUTED));
@@ -425,6 +620,7 @@ public final class MainActivity extends Activity implements LocationListener {
     private void settingsScreen(){
         LinearLayout l=list();
         l.addView(text("Configurações",18,INK));
+        l.addView(button("Tamanho da letra",this::fontSizeDialog));
         l.addView(button("Permissões e localização",this::permissions));
         l.addView(button("Ajustar bateria do aplicativo",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))));
         l.addView(button("Localização do aparelho",()->startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))));
@@ -433,7 +629,7 @@ public final class MainActivity extends Activity implements LocationListener {
         l.addView(button("Buscar endereços dos clientes",this::geocodeAllClients));
         l.addView(text("A gravação só acontece com o aplicativo aberto. Com o app em segundo plano o Android interrompe o serviço para economizar bateria; o percurso fica marcado como interrompido e pode ser retomado ao abrir o aplicativo.",13,MUTED));
     }
-    private void exportBackup(){startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"rota-em-maos-backup.json"),10);}
+    private void exportBackup(){startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"saintdeni-rotas-backup.json"),10);}
     private void importBackup(){
         if(TrackingService.running){toast("Pause a gravação antes de restaurar.");return;}
         new AlertDialog.Builder(this).setTitle("Restaurar backup").setMessage("O arquivo escolhido substituirá todos os dados atuais. Exporte um backup antes de continuar.").setPositiveButton("Escolher arquivo",(d,w)->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"),11)).setNegativeButton("Cancelar",null).show();
@@ -519,6 +715,7 @@ public final class MainActivity extends Activity implements LocationListener {
     }
     private void suggestVisit(Location l){
         if(tab!=0||busy)return;
+        if(factoryPromptIfNear(l))return;
         List<JSONObject> near=nearest(l,100);if(near.isEmpty())return;
         JSONObject c=near.get(0);String key=trip+":"+c.optLong("id");
         if(prompted.contains(key))return;prompted.add(key);
@@ -527,6 +724,67 @@ public final class MainActivity extends Activity implements LocationListener {
                 :"Há "+near.size()+" clientes por perto. Quer registrar uma anotação de visita?")
             .setPositiveButton(near.size()==1?"Anotar":"Ver clientes",(d,w)->{if(near.size()==1)noteDialog(c,c.optDouble("distance"));else arrived();})
             .setNegativeButton("Não agora",null).show();
+    }
+    /** Cliente marcado como ponto de partida (fábrica). Fica nas preferências, sem migração de banco. */
+    private long baseClient(){
+        long id=getSharedPreferences("rota",MODE_PRIVATE).getLong("base_client",0);
+        if(id>0)return id;
+        for(JSONObject c:db.rows("SELECT * FROM clients")){
+            String name=c.optString("name").toLowerCase(new Locale("pt","BR"));
+            String addr=(c.optString("address")+" "+c.optString("note")).toLowerCase(new Locale("pt","BR"));
+            if(name.contains("fábrica")||name.contains("fabrica")||addr.contains("josé moreira")||addr.contains("jose moreira"))return c.optLong("id");
+        }
+        return 0;
+    }
+    private void markBaseClient(long id){getSharedPreferences("rota",MODE_PRIVATE).edit().putLong("base_client",id).apply();}
+    /** Na fábrica: oferece iniciar o roteiro do dia ou finalizar o que está aberto. */
+    private boolean factoryPromptIfNear(Location l){
+        if(!editable())return false;
+        long base=baseClient();if(base<=0)return false;
+        List<JSONObject> found=db.rows("SELECT * FROM clients WHERE id=?",""+base);
+        if(found.isEmpty())return false;
+        JSONObject b=found.get(0);
+        float[] d=new float[1];
+        Location.distanceBetween(l.getLatitude(),l.getLongitude(),b.optDouble("lat"),b.optDouble("lon"),d);
+        if(d[0]>150)return false;
+        String key="fabrica:"+trip;
+        if(prompted.contains(key))return false;
+        prompted.add(key);
+        factoryPrompt(b,Math.round(d[0]));
+        return true;
+    }
+    private void factoryPrompt(JSONObject base,long meters){
+        String address=base.optString("address");if(address.isEmpty())address=base.optString("note");
+        if(!editable()){
+            new AlertDialog.Builder(this).setTitle("Chegou na fábrica")
+                .setMessage("Você está na "+base.optString("name")+(address.isEmpty()?"":"\n"+address)
+                    +"\n\nNenhum roteiro aberto. Quer iniciar um?")
+                .setPositiveButton("Iniciar roteiro",(d,w)->routePicker())
+                .setNegativeButton("Agora não",null).show();
+            return;
+        }
+        JSONObject current=db.trip(trip);
+        String name=current==null?"roteiro":current.optString("name");
+        int[] progress=progress(trip);
+        int pending=progress[1]-progress[0];
+        String message="Você está na "+base.optString("name")+" ("+meters+" m)"
+            +(address.isEmpty()?"":" • "+address)
+            +"\n\nRoteiro “"+name+"”: "+progress[0]+" de "+progress[1]+" clientes atendidos"
+            +(pending==0?".":" • "+pending+" pendente(s).")
+            +"\n\nFinalizar este roteiro?";
+        new AlertDialog.Builder(this).setTitle("Chegou na fábrica • "+name)
+            .setMessage(message)
+            .setPositiveButton("Finalizar e exportar PDF",(d,w)->finishTripNow())
+            .setNegativeButton("Continuar o roteiro",null)
+            .show();
+    }
+    /** Finaliza na hora, sem passar pela confirmação do mapa, e já oferece o relatório. */
+    private void finishTripNow(){
+        long id=trip;
+        stopService(new Intent(this,TrackingService.class));
+        db.exec("UPDATE trips SET state='done',ended=? WHERE id=?",System.currentTimeMillis(),id);
+        show(3);
+        askShareAndNextTrip(id);
     }
     private void clientsScreen(){
         LinearLayout l=list();
@@ -553,6 +811,7 @@ public final class MainActivity extends Activity implements LocationListener {
         row(l,button("Buscar endereço pelo GPS",()->lookupAddress(c.optLong("id"),c.optDouble("lat"),c.optDouble("lon"))),button("Navegar",()->chooseNavigation(c)));
         row(l,button("Adicionar à saída",()->{boolean created=ensureTrip();db.addStop(trip,c.optLong("id"));clearRoute();show(1);toast(created?"Saída criada. Dê um nome.":c.optString("name")+" na saída.");if(created)editTripName();}),button("Calcular caminho até aqui",()->calculate(List.of(point(c)))));
         row(l,button("Editar",()->clientDialog(c,point(c))),button("Ficha no mapa",()->{trip=db.openTrip();clearRoute();show(0);}));
+        row(l,button(baseClient()==c.optLong("id")?"✓ Ponto de partida":"Marcar como ponto de partida",()->{markBaseClient(baseClient()==c.optLong("id")?0:c.optLong("id"));show(1);toast(baseClient()==c.optLong("id")?"Este cliente inicia os roteiros.":"Ponto de partida removido.");}),button("Relatório do dia (PDF)",this::shareDayPdf));
         l.addView(text("Embalagens com este cliente",18,INK));
         l.addView(text(balanceSummary(clientDetail),15,INK));
         row(l,button("Conferir saldo",()->countDialog(clientDetail)),button("Saldo inicial",()->openingDialog(clientDetail)));
@@ -611,12 +870,17 @@ public final class MainActivity extends Activity implements LocationListener {
         l.addView(text(t.optString("name"),18,INK));
         int[] p=progress(trip);
         l.addView(text(p[0]+" de "+p[1]+" clientes atendidos",14,MUTED));
-        if(editable())row(l,button("Próximo cliente",this::navigateNext),button("Outras ações",()->itineraryOptions(t)));
+        if(editable())row(l,button("Próximo cliente",this::navigateNext),button("Reordenar daqui",this::reorderPendingFromHere),button("Outras ações",()->itineraryOptions(t)));
         else l.addView(button("+ Nova saída",this::newTrip));
         List<JSONObject> stops=db.stops(trip);
         row(l,button("Adicionar clientes",()->show(1)),button("Colar lista de nomes",this::addClientsByName));
         for(int i=0;i<stops.size();i++){JSONObject s=stops.get(i);LinearLayout box=card(l);boolean done=s.optLong("delivered")>0;
-            box.addView(text((i+1)+". "+s.optString("name"),18,INK));String st=s.optString("status").isEmpty()?"pending":s.optString("status");box.addView(text(done?"✓ Entregue • "+date(s.optLong("delivered")):(st.equals("pending")?"Pendente":Containers.statusLabel(st)),14,done?GREEN:st.equals("pending")?MUTED:0xffb26a00));if(s.optLong("invoice")>0)box.addView(text("Nota fiscal deixada",13,MUTED));if(Containers.needsReturn(st))box.addView(text("Precisa de retorno",13,MUTED));
+            box.addView(text((i+1)+". "+s.optString("name"),20,INK));
+            String st=s.optString("status").isEmpty()?"pending":s.optString("status");
+            if(done)statusBand(box,"ENTREGUE • "+date(s.optLong("delivered")),GREEN);
+            else if(st.equals("pending"))statusBand(box,"PENDENTE",0xff6b7a75);
+            else statusBand(box,Containers.statusLabel(st).toUpperCase(new Locale("pt","BR")),0xffb26a00);
+            if(s.optLong("invoice")>0)box.addView(text("Nota fiscal deixada",13,MUTED));
             if(!s.optString("note").isEmpty())box.addView(text("Cliente: "+s.optString("note"),13,MUTED));
             if(!s.optString("delivery_note").isEmpty())box.addView(text("Nesta entrega: "+s.optString("delivery_note"),14,INK));
             box.addView(text(paymentSummary(s),14,s.optLong("paid_at")>0?GREEN:MUTED));
@@ -646,13 +910,13 @@ public final class MainActivity extends Activity implements LocationListener {
         }catch(Exception e){error(e);}
     }
     private void itineraryOptions(JSONObject t){
-        String[] options={"Renomear a saída","Carga do dia","Retornos","Resumo e PDF","Ordenar por proximidade","Calcular a rota azul","Enviar ao Google Maps","Salvar como rota habitual","Embalagens desta saída","Colar lista de clientes"};
+        String[] options={"Renomear a saída","Carga do dia","Retornos","Resumo e PDF","Reordenar o que falta daqui","Calcular a rota azul","Enviar ao Google Maps","Salvar como rota habitual","Embalagens desta saída","Colar lista de clientes"};
         new AlertDialog.Builder(this).setTitle("Outras ações").setItems(options,(d,w)->{try{switch(w){
             case 0->renameTrip();
             case 1->show(6);
             case 2->show(7);
             case 3->new AlertDialog.Builder(this).setTitle(t.optString("name")).setMessage(tripSummary(trip)).setPositiveButton("Fechar",null).setNeutralButton("Compartilhar PDF",(x,y)->shareDeliveryPdf(db.stops(trip))).show();
-            case 4->orderDialog();
+            case 4->reorderPendingFromHere();
             case 5->{List<GeoPoint> pts=new ArrayList<>();for(JSONObject s:db.stops(trip))if(s.optLong("delivered")==0)pts.add(point(s));calculate(pts);}
             case 6->exportGoogleItinerary();
             case 8->containersDialog();
@@ -724,6 +988,31 @@ public final class MainActivity extends Activity implements LocationListener {
                 db.setContainers(trip,next);clearRoute();show(2);toast("Esta saída agora controla: "+Containers.summary(map("caixa",next.contains(Containers.CAIXA)?1:0,"tela25",next.contains(Containers.TELA25)?1:0,"tela30",next.contains(Containers.TELA30)?1:0)));
             }).setNegativeButton("Cancelar",null).show();
     }
+    /**
+     * Reordena apenas o que falta, a partir de onde você está agora.
+     * As paradas já atendidas ficam no começo da lista, na ordem em que foram feitas.
+     */
+    private void reorderPendingFromHere(){
+        if(!editable()){toast("Nenhum roteiro aberto.");return;}
+        List<JSONObject> done=new ArrayList<>(),pending=new ArrayList<>();
+        for(JSONObject stop:db.stops(trip)){
+            String status=stop.optString("status").isEmpty()?"pending":stop.optString("status");
+            if(status.equals("pending")&&stop.optLong("delivered")==0)pending.add(stop);
+            else done.add(stop);
+        }
+        if(pending.size()<2){toast("Não há duas paradas pendentes para reordenar.");return;}
+        Location fix=current();
+        if(fix==null)return;
+        List<double[]> points=new ArrayList<>();
+        for(JSONObject stop:pending)points.add(new double[]{stop.optDouble("lat"),stop.optDouble("lon")});
+        int[] order=RoutePlanner.order(new double[]{fix.getLatitude(),fix.getLongitude()},points);
+        List<Long> ids=new ArrayList<>();
+        for(JSONObject stop:done)ids.add(stop.optLong("client"));
+        for(int index:order)ids.add(pending.get(index).optLong("client"));
+        db.setStopOrder(trip,ids);
+        clearRoute();show(2);
+        toast(pending.size()+" paradas reordenadas a partir de você • próxima: "+pending.get(order[0]).optString("name"));
+    }
     private void reorderDialog(){
         List<JSONObject> stops=db.stops(trip);
         String[] labels=new String[stops.size()];
@@ -734,7 +1023,7 @@ public final class MainActivity extends Activity implements LocationListener {
         }).setNegativeButton("Cancelar",null).show();
     }
     private void moreStopOptions(JSONObject s){
-        String[] options={"Editar observação","Situação do cliente","Ficha do cliente","Enviar PDF deste cliente","Pagamento","Remover da saída"};
+        String[] options={"Editar observação","Situação do cliente","Ficha do cliente","Enviar PDF deste cliente","Pagamento","Conferir nota fiscal","Remover da saída"};
         new AlertDialog.Builder(this).setTitle(s.optString("name")).setItems(options,(d,w)->{
             switch(w){
                 case 0->noteOnlyDialog(s);
@@ -742,6 +1031,7 @@ public final class MainActivity extends Activity implements LocationListener {
                 case 2->{clientDetail=s.optLong("client");show(1);}
                 case 3->shareDeliveryPdf(List.of(s));
                 case 4->paymentDialog(s);
+                case 5->invoiceDialog(s);
                 default->new AlertDialog.Builder(this).setMessage("Remover esta parada da saída?").setPositiveButton("Remover",(x,y)->{db.exec("DELETE FROM stops WHERE id=?",s.optLong("id"));clearRoute();show(2);}).setNegativeButton("Voltar",null).show();
             }}).show();
     }
@@ -874,16 +1164,62 @@ public final class MainActivity extends Activity implements LocationListener {
                     String status=shortfall>0?"partial":"done";
                     long id=db.saveVisit(trip,clientId,out[0],out[1],out[2],back[0],back[1],back[2],0,0,0,note.getText().toString(),invoice.isChecked(),status);
                     db.saveStopDetails(id,note.getText().toString(),choice,paid.isChecked());
+                    confirmFeedback();
                     dialog.dismiss();clearRoute();show(2);
                     toast(shortfall>0?"Entrega parcial registrada.":"Entrega registrada: "+Containers.summary(map("caixa",out[0],"tela25",out[1],"tela30",out[2])));
                 }catch(Exception e){error(e);}
             });
         }catch(Exception e){error(e);}
     }
+    /** Relatório do dia: todas as saídas de hoje em um único PDF, com horário de chegada por cliente. */
+    private void shareDayPdf(){shareDayPdf(null);}
+    private void shareDayPdf(Runnable after){
+        Calendar c=Calendar.getInstance();c.set(Calendar.HOUR_OF_DAY,0);c.set(Calendar.MINUTE,0);c.set(Calendar.SECOND,0);c.set(Calendar.MILLISECOND,0);
+        long start=c.getTimeInMillis();
+        List<JSONObject> sections=new ArrayList<>();
+        try{
+            for(JSONObject t:db.rows("SELECT * FROM trips WHERE started>=? ORDER BY started,id",""+start)){
+                JSONObject section=new JSONObject().put("name",t.optString("name")).put("started",t.optLong("started"));
+                List<JSONObject> sectionStops=db.stops(t.optLong("id"));
+                attachConference(sectionStops);
+                section.put("stops",new org.json.JSONArray(sectionStops));
+                sections.add(section);
+            }
+        }catch(Exception e){error(e);return;}
+        if(sections.isEmpty()){toast("Nenhuma saída registrada hoje.");return;}
+        String dayLabel=new SimpleDateFormat("dd/MM/yyyy",new Locale("pt","BR")).format(new Date(start));
+        ProgressDialog progress=new ProgressDialog(this);progress.setMessage("Preparando relatório do dia...");progress.setCancelable(false);progress.show();
+        worker.execute(()->{
+            try{
+                java.io.File file=DeliveryPdf.createDay(getApplicationContext(),dayLabel,sections);
+                handler.post(()->{if(isDestroyed())return;progress.dismiss();sharePdfFile(file,"Relatório do dia • "+dayLabel);if(after!=null)after.run();});
+            }catch(Exception e){handler.post(()->{if(!isDestroyed()){progress.dismiss();error(e);}});}
+        });
+    }
+    private void sharePdfFile(java.io.File file,String subject){
+        try{
+            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".files",file);
+            Intent send=new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM,uri)
+                .putExtra(Intent.EXTRA_SUBJECT,subject).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri(subject,uri));
+            startActivity(Intent.createChooser(send,"Compartilhar PDF • WhatsApp, e-mail ou outro app"));
+        }catch(Exception e){error(e);}
+    }
     private void shareDeliveryPdf(List<JSONObject> stops){
         shareDeliveryPdf(stops, false, null);
     }
+    private void attachConference(List<JSONObject> stops){
+        for(JSONObject stop:stops){
+            try{
+                long client=stop.optLong("client");
+                long tripId=stop.optLong("trip",trip);
+                String summary=db.invoiceSummary(tripId,client);
+                if(!summary.isEmpty())stop.put("conference",summary);
+            }catch(Exception ignored){}
+        }
+    }
     private void shareDeliveryPdf(List<JSONObject> stops, boolean directWhatsApp, Runnable onComplete){
+        attachConference(stops);
         long tripId = stops.isEmpty() ? trip : stops.get(0).optLong("trip");
         JSONObject currentTrip=db.trip(tripId > 0 ? tripId : trip);
         String reportTitle=currentTrip==null?"Observações dos clientes":currentTrip.optString("name");
@@ -950,25 +1286,330 @@ public final class MainActivity extends Activity implements LocationListener {
             catch(Exception e){handler.post(()->{if(isDestroyed()||generation!=routeGeneration)return;busy=false;error(e);});}});};
         if(getPreferences(0).getBoolean("routingConsent",false))go.run();else new AlertDialog.Builder(this).setTitle("Calcular caminho online").setMessage("Sua posição e os destinos selecionados serão enviados ao serviço público OSRM. Nomes e observações não são enviados. O serviço de demonstração pode ficar indisponível.").setPositiveButton("Calcular",(d,w)->{getPreferences(0).edit().putBoolean("routingConsent",true).apply();go.run();}).setNegativeButton("Cancelar",null).show();
     }
+    private void renameDialog(String title,String current,long id,boolean route){
+        EditText field=new EditText(this);
+        field.setText(current);field.setSingleLine();field.setSelectAllOnFocus(true);
+        new AlertDialog.Builder(this).setTitle(title).setView(field)
+            .setPositiveButton("Salvar",(d,w)->{
+                try{
+                    String name=field.getText().toString().trim();
+                    if(name.isEmpty()){toast("Informe um nome.");return;}
+                    if(route)db.renameRoute(id,name);else db.renameTrip(id,name);
+                    clearRoute();show(tab);toast("Nome atualizado para “"+name+"”.");
+                }catch(Exception e){error(e);}
+            }).setNegativeButton("Cancelar",null).show();
+    }
+    private void confirmDeleteTrip(JSONObject t){
+        long id=t.optLong("id");
+        new AlertDialog.Builder(this).setTitle("Excluir “"+t.optString("name")+"”?")
+            .setMessage("Serão apagados o rastro, as paradas, as observações e as movimentações desta saída. Não tem como desfazer.")
+            .setPositiveButton("Excluir",(d,w)->{
+                try{
+                    if(TrackingService.running&&trip==id)stopService(new Intent(this,TrackingService.class));
+                    db.deleteTrip(id);
+                    if(trip==id)trip=db.openTrip();
+                    clearRoute();show(3);toast("Saída excluída.");
+                }catch(Exception e){error(e);}
+            }).setNegativeButton("Cancelar",null).show();
+    }
+    private void confirmDeleteRoute(JSONObject r){
+        new AlertDialog.Builder(this).setTitle("Excluir “"+r.optString("name")+"”?")
+            .setMessage("A rota habitual e a lista de clientes dela serão apagadas. As saídas já feitas continuam no histórico.")
+            .setPositiveButton("Excluir",(d,w)->{
+                try{db.deleteRoute(r.optLong("id"));show(9);toast("Rota habitual excluída.");}catch(Exception e){error(e);}
+            }).setNegativeButton("Cancelar",null).show();
+    }
+    private void routesScreen(){
+        LinearLayout l=list();
+        l.addView(text("Rotas habituais",18,INK));
+        l.addView(text("O modelo guarda nome, clientes e sequência. Editar ou apagar aqui não mexe nas saídas já registradas no histórico.",13,MUTED));
+        List<JSONObject> routes=db.routes();
+        if(routes.isEmpty())l.addView(text("Nenhuma rota habitual salva. Finalize uma saída e use Salvar como rota habitual.",15,MUTED));
+        for(JSONObject r:routes){
+            LinearLayout box=card(l);
+            box.addView(text(r.optString("name"),17,INK));
+            box.addView(text(r.optLong("clients")+" cliente(s)"+(r.optString("note").isEmpty()?"":" • "+r.optString("note")),13,MUTED));
+            row(box,button("Iniciar",()->startFromRoute(r)),button("Renomear",()->renameDialog("Renomear rota habitual",r.optString("name"),r.optLong("id"),true)));
+            box.addView(button("Excluir rota",()->confirmDeleteRoute(r)));
+        }
+        l.addView(button("Ver histórico",()->show(3)));
+    }    private void invoiceDialog(JSONObject stop){
+        long client=stop.optLong("client");
+        JSONObject invoice=db.invoice(trip,client);
+        if(invoice==null)pasteInvoice(stop);
+        else conferenceDialog(stop,invoice);
+    }
+    private void pasteInvoice(JSONObject stop){
+        long client=stop.optLong("client");
+        EditText number=new EditText(this);
+        number.setHint("Número da nota (opcional)");number.setSingleLine();
+        EditText box=new EditText(this);
+        if(!invoicePrefill.isEmpty()){box.setText(invoicePrefill);invoicePrefill="";}
+        box.setHint("Produto;quantidade;preço");
+        box.setMinLines(6);box.setMaxLines(12);box.setGravity(Gravity.TOP);
+        LinearLayout container=column();container.setPadding(dp(20),dp(8),dp(20),dp(8));
+        container.addView(text("Cole os itens da nota impressa, um por linha. Depois você ajusta o que foi entregue.",13,MUTED));
+        container.addView(number);container.addView(box);
+        ScrollView scroll=new ScrollView(this);scroll.addView(container);
+        new AlertDialog.Builder(this).setTitle("Conferir nota • "+stop.optString("name")).setView(scroll)
+            .setPositiveButton("Carregar itens",(d,w)->{
+                try{
+                    List<InvoiceParser.Item> items=InvoiceParser.parse(box.getText().toString());
+                    if(items.isEmpty()){toast("Não consegui ler nenhum item. Use Produto;quantidade;preço.");return;}
+                    long id=db.saveInvoice(trip,client,number.getText().toString(),items);
+                    toast(items.size()+" item(ns) carregados.");
+                    conferenceDialog(stop,db.rows("SELECT * FROM invoices WHERE id=?",""+id).get(0));
+                }catch(Exception e){error(e);}
+            }).setNegativeButton("Cancelar",null)
+            .setNeutralButton("Foto da nota (IA)",(d,w)->captureInvoice(stop)).show();
+    }
+    private void captureInvoice(JSONObject stop){
+        invoiceClient=stop.optLong("client");
+        android.content.SharedPreferences prefs=getSharedPreferences("rota",MODE_PRIVATE);
+        if(!prefs.getBoolean("ai_enabled",true)){toast("A leitura por IA está desligada em Configurações.");return;}
+        String key=prefs.getString("gemini_key","");
+        if(key.isBlank()){
+            new AlertDialog.Builder(this).setTitle("Foto da nota com IA")
+                .setMessage("Para ler a foto, informe a chave da API Gemini em Configurações → Foto da nota (IA). A chave fica só neste aparelho.")
+                .setPositiveButton("Configurar",(d,w)->geminiKeyDialog()).setNegativeButton("Voltar",null).show();
+            return;
+        }
+        if(!prefs.getBoolean("ai_consent",false)){askAiConsent();return;}
+        try{
+            java.io.File dir=new java.io.File(getCacheDir(),"captures");
+            if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException("Sem espaço para a foto");
+            captureFile=new java.io.File(dir,"nota-"+System.currentTimeMillis()+".jpg");
+            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".files",captureFile);
+            Intent take=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT,uri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            startActivityForResult(take,12);
+        }catch(Exception e){error(e);}
+    }
+    private void readInvoicePhoto(java.io.File file){
+        ProgressDialog progress=new ProgressDialog(this);progress.setMessage("Lendo a nota com IA...");progress.setCancelable(false);progress.show();
+        worker.execute(()->{
+            try{
+                byte[] jpeg=jpegFromFile(file,1400);
+                if(!file.delete())file.deleteOnExit();
+                String key=getSharedPreferences("rota",MODE_PRIVATE).getString("gemini_key","");
+                String model=getSharedPreferences("rota",MODE_PRIVATE).getString("gemini_model",InvoiceAi.DEFAULT_MODEL);
+                List<InvoiceParser.Item> items=InvoiceAi.recognize(key,model,jpeg);
+                handler.post(()->{
+                    if(isDestroyed())return;
+                    progress.dismiss();
+                    if(items.isEmpty()){toast("A IA não encontrou itens nesta foto. Tente de novo ou digite os itens.");openInvoiceDialog();return;}
+                    invoicePrefill=InvoiceAi.asText(items);
+                    toast(items.size()+" item(ns) lidos da foto. Confira antes de carregar.");
+                    openInvoiceDialog();
+                });
+            }catch(Exception e){
+                handler.post(()->{
+                    if(isDestroyed())return;
+                    progress.dismiss();
+                    readInvoiceFailed(e);
+                });
+            }
+        });
+    }
+    private void readInvoiceFailed(Exception e){
+        String message=e.getMessage()==null?"falha desconhecida":e.getMessage();
+        new AlertDialog.Builder(this).setTitle("Não consegui ler a nota")
+            .setMessage(message+"\n\nVocê pode tentar outra foto (de frente, sem sombra, com a tabela ocupando a tela) "
+                +"ou digitar os itens no formato Produto;quantidade;preço.")
+            .setPositiveButton("Tentar outra foto",(d,w)->openInvoiceDialog())
+            .setNegativeButton("Digitar itens",(d,w)->openInvoiceDialog())
+            .setNeutralButton("Ver chave da API",(d,w)->geminiKeyDialog())
+            .show();
+    }
+    private void openInvoiceDialog(){
+        JSONObject stop=db.stop(trip,invoiceClient);
+        if(stop==null){toast("Parada não encontrada nesta saída.");return;}
+        pasteInvoice(stop);
+    }
+    private static byte[] jpegFromFile(java.io.File file,int maxSide) throws Exception {
+        android.graphics.BitmapFactory.Options bounds=new android.graphics.BitmapFactory.Options();
+        bounds.inJustDecodeBounds=true;
+        android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(),bounds);
+        if(bounds.outWidth<=0||bounds.outHeight<=0)throw new java.io.IOException("Foto ilegível");
+        int sample=1;
+        int bigger=Math.max(bounds.outWidth,bounds.outHeight);
+        while(bigger/sample>maxSide*2)sample*=2;
+        android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+        options.inSampleSize=sample;
+        android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(),options);
+        if(bitmap==null)throw new java.io.IOException("Foto ilegível");
+        int side=Math.max(bitmap.getWidth(),bitmap.getHeight());
+        if(side>maxSide){
+            float scale=(float)maxSide/side;
+            android.graphics.Bitmap scaled=android.graphics.Bitmap.createScaledBitmap(bitmap,
+                Math.max(1,Math.round(bitmap.getWidth()*scale)),Math.max(1,Math.round(bitmap.getHeight()*scale)),true);
+            bitmap.recycle();bitmap=scaled;
+        }
+        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,85,out);
+        bitmap.recycle();
+        return out.toByteArray();
+    }
+    private void askAiConsent(){
+        new AlertDialog.Builder(this).setTitle("Enviar a foto da nota para leitura?")
+            .setMessage("Para ler a nota, a foto desta conferência é enviada ao serviço Gemini, do Google. "
+                +"A imagem pode conter nome, endereço e valores do seu cliente.\n\n"
+                +"O envio é opcional: você pode digitar os itens manualmente em vez de usar a foto. "
+                +"A foto original é apagada deste aparelho logo depois da leitura; a chave da API fica só aqui e não entra no backup.\n\n"
+                +"Base legal: consentimento para este envio (LGPD, art. 7º, I). Você pode desligar a leitura por IA em Configurações.")
+            .setPositiveButton("Autorizo o envio",(d,w)->{
+                getSharedPreferences("rota",MODE_PRIVATE).edit().putBoolean("ai_consent",true).apply();
+                toast("Consentimento registrado. Toque em Foto da nota (IA) de novo.");
+            })
+            .setNegativeButton("Não enviar",(d,w)->toast("Nada foi enviado. Você pode digitar os itens da nota."))
+            .show();
+    }
+    private void aiToggle(){
+        android.content.SharedPreferences prefs=getSharedPreferences("rota",MODE_PRIVATE);
+        boolean enabled=prefs.getBoolean("ai_enabled",true);
+        new AlertDialog.Builder(this).setTitle("Leitura de nota por IA")
+            .setMessage(enabled?"A leitura por IA está ligada: a foto da nota é enviada ao Gemini quando você usa o botão. Desligar impede qualquer envio."
+                :"A leitura por IA está desligada: nenhuma foto sai do aparelho. A conferência manual continua funcionando.")
+            .setPositiveButton(enabled?"Desligar":"Ligar",(d,w)->{
+                prefs.edit().putBoolean("ai_enabled",!enabled).apply();
+                if(enabled)prefs.edit().putBoolean("ai_consent",false).apply();
+                toast(enabled?"Leitura por IA desligada. Nada será enviado.":"Leitura por IA ligada.");
+            })
+            .setNeutralButton("Apagar consentimento",(d,w)->{
+                prefs.edit().putBoolean("ai_consent",false).apply();
+                toast("Consentimento apagado. O próximo envio pedirá autorização de novo.");
+            })
+            .setNegativeButton("Voltar",null).show();
+    }
+    private void geminiKeyDialog(){
+        EditText key=new EditText(this);
+        key.setText(getSharedPreferences("rota",MODE_PRIVATE).getString("gemini_key",""));
+        key.setHint("AIza...");
+        LinearLayout box=column();box.setPadding(dp(20),dp(8),dp(20),dp(8));
+        box.addView(text("A chave fica só neste aparelho e não entra no backup.",13,MUTED));
+        box.addView(key);
+        ScrollView scroll=new ScrollView(this);scroll.addView(box);
+        new AlertDialog.Builder(this).setTitle("Chave da API Gemini").setView(scroll)
+            .setPositiveButton("Salvar",(d,w)->{
+                getSharedPreferences("rota",MODE_PRIVATE).edit().putString("gemini_key",key.getText().toString().trim()).apply();
+                toast("Chave salva.");
+            }).setNegativeButton("Cancelar",null).show();
+    }
+    private void geminiModelDialog(){
+        EditText model=new EditText(this);
+        model.setText(getSharedPreferences("rota",MODE_PRIVATE).getString("gemini_model",InvoiceAi.DEFAULT_MODEL));
+        model.setSingleLine();
+        new AlertDialog.Builder(this).setTitle("Modelo do Gemini").setView(model)
+            .setPositiveButton("Salvar",(d,w)->{
+                String value=model.getText().toString().trim();
+                getSharedPreferences("rota",MODE_PRIVATE).edit().putString("gemini_model",value.isEmpty()?InvoiceAi.DEFAULT_MODEL:value).apply();
+                toast("Modelo salvo.");
+            }).setNegativeButton("Cancelar",null).show();
+    }
+    private void conferenceDialog(JSONObject stop,JSONObject invoice){
+        List<JSONObject> rows=db.invoiceItems(invoice.optLong("id"));
+        if(rows.isEmpty()){pasteInvoice(stop);return;}
+        int[] delivered=new int[rows.size()];
+        List<InvoiceParser.Item> items=new ArrayList<>();
+        for(int i=0;i<rows.size();i++){
+            JSONObject r=rows.get(i);
+            delivered[i]=r.optInt("delivered");
+            items.add(new InvoiceParser.Item(r.optString("description"),r.optInt("qty"),r.optLong("unit_cents")));
+        }
+        LinearLayout container=column();container.setPadding(dp(20),dp(6),dp(20),dp(6));
+        TextView total=text("",14,INK);
+        Runnable refresh=()->{
+            List<Integer> list=new ArrayList<>();
+            for(int value:delivered)list.add(value);
+            long invoiced=InvoiceParser.total(items);
+            long due=InvoiceParser.payable(items,list);
+            total.setText("Faturado "+InvoiceParser.money(invoiced)+"  •  Entregue "+InvoiceParser.money(due)+"  •  Diferença "+InvoiceParser.money(invoiced-due));
+        };
+        container.addView(text(stop.optString("name"),17,INK));
+        container.addView(text("Ajuste a quantidade entregue de cada item. O total recalcula na hora.",13,MUTED));
+        for(int i=0;i<rows.size();i++){
+            JSONObject r=rows.get(i);
+            container.addView(text(r.optString("description")+" — faturado "+r.optInt("qty")+" x "+InvoiceParser.money(r.optLong("unit_cents")),13,INK));
+            EditText field=counterRow(container,"Entregue",delivered,i);
+            field.addTextChangedListener(new android.text.TextWatcher(){
+                public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+                public void onTextChanged(CharSequence s,int a,int b,int c){}
+                public void afterTextChanged(android.text.Editable e){refresh.run();}
+            });
+        }
+        container.addView(total);
+        refresh.run();
+        ScrollView scroll=new ScrollView(this);scroll.addView(container);
+        new AlertDialog.Builder(this).setTitle("Conferência da nota").setView(scroll)
+            .setPositiveButton("Assinar e gerar PDF",(d,w)->signatureDialog(stop,invoice,rows,delivered,items))
+            .setNeutralButton("Trocar itens",(d,w)->pasteInvoice(stop))
+            .setNegativeButton("Fechar",null).show();
+    }
+    private void signatureDialog(JSONObject stop,JSONObject invoice,List<JSONObject> rows,int[] delivered,List<InvoiceParser.Item> items){
+        SignatureView signature=new SignatureView(this);
+        LinearLayout container=column();container.setPadding(dp(20),dp(8),dp(20),dp(8));
+        container.addView(text("Peça para o cliente assinar com o dedo. A data e a hora entram no comprovante.",13,MUTED));
+        container.addView(signature,new LinearLayout.LayoutParams(-1,dp(200)));
+        container.addView(button("Limpar assinatura",signature::clear));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Assinatura do cliente").setView(container)
+            .setPositiveButton("Salvar e gerar PDF",null)
+            .setNegativeButton("Sem assinatura",(d,w)->{try{finishInvoice(stop,invoice,items,delivered,null);}catch(Exception e){error(e);}})
+            .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            try{
+                java.io.File dir=new java.io.File(getCacheDir(),"reports");
+                if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException("Sem espaço para o comprovante");
+                String path=signature.savePng(dir,"assinatura-"+invoice.optLong("id")+"-"+System.currentTimeMillis()+".png");
+                if(path==null){toast("Assine antes de salvar, ou use Sem assinatura.");return;}
+                dialog.dismiss();
+                finishInvoice(stop,invoice,items,delivered,path);
+            }catch(Exception e){error(e);}
+        });
+    }
+    private void finishInvoice(JSONObject stop,JSONObject invoice,List<InvoiceParser.Item> items,int[] delivered,String signaturePath) throws Exception {
+        long invoiceId=invoice.optLong("id");
+        List<JSONObject> rows=db.invoiceItems(invoiceId);
+        List<Integer> list=new ArrayList<>();
+        for(int i=0;i<items.size();i++)list.add(i<delivered.length?Math.max(0,delivered[i]):items.get(i).qty());
+        for(int i=0;i<rows.size();i++)db.setInvoiceItemDelivered(rows.get(i).optLong("id"),list.get(i));
+        long signedAt=System.currentTimeMillis();
+        db.setInvoiceSignature(invoiceId,signaturePath,signedAt);
+        db.setInvoiceConference(invoiceId,signedAt);
+        String clientName=stop.optString("name");
+        String number=invoice.optString("number");
+        ProgressDialog progress=new ProgressDialog(this);progress.setMessage("Gerando comprovante...");progress.setCancelable(false);progress.show();
+        worker.execute(()->{
+            try{
+                java.io.File file=InvoicePdf.create(getApplicationContext(),clientName,number,items,list,signaturePath,signedAt);
+                handler.post(()->{if(isDestroyed())return;progress.dismiss();sharePdfFile(file,"Conferência de nota • "+clientName);});
+            }catch(Exception e){handler.post(()->{if(!isDestroyed()){progress.dismiss();error(e);}});}
+        });
+    }
     private void historyScreen(){
         LinearLayout l=list();
         row(l,button("Exportar backup",this::exportBackup),button("Restaurar",this::importBackup));
         row(l,button("+ Novo itinerário",this::newTrip),button("Iniciar rota habitual",this::routePicker));
-        l.addView(button("Resumo do dia (todos os itinerários)",this::daySummary));
+        row(l,button("Relatório do dia (PDF)",this::shareDayPdf),button("Resumo do dia",this::daySummary));
+        l.addView(button("Rotas habituais",()->show(9)));
         for(JSONObject t:db.rows("SELECT * FROM trips ORDER BY id DESC")){
             LinearLayout box=card(l);
             box.addView(text(t.optString("name"),18,INK));box.addView(text(stateLabel(t.optString("state"))+" • "+date(t.optLong("started")),13,MUTED));
             row(box,button("Ver mapa",()->{trip=t.optLong("id");clearRoute();show(0);}),button("Ver paradas",()->{trip=t.optLong("id");clearRoute();show(2);}));
             row(box,button("Resumo",()->new AlertDialog.Builder(this).setTitle(t.optString("name")).setMessage(tripSummary(t.optLong("id"))).setPositiveButton("Fechar",null).setNeutralButton("PDF / WhatsApp",(x,y)->shareDeliveryPdf(db.stops(t.optLong("id")))).show()),button("Salvar como rota habitual",()->saveAsRoute(t.optLong("id"))));
+            row(box,button("Renomear",()->renameDialog("Renomear saída",t.optString("name"),t.optLong("id"),false)),button("Excluir",()->confirmDeleteTrip(t)));
             if(t.optString("state").equals("done"))box.addView(button("Reutilizar itinerário",()->{
                 if(db.openTrip()!=0){toast("Finalize o percurso aberto antes de criar outro.");return;}
                 trip=db.createTrip(t.optString("name"));for(JSONObject s:db.stops(t.optLong("id")))db.addStop(trip,s.optLong("client"));clearRoute();show(2);toast("Itinerário reutilizado como “"+t.optString("name")+"”.");
             }));
         }
         l.addView(button("Ajustar bateria do aplicativo",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))));
-        l.addView(text("A gravação acontece enquanto o aplicativo está aberto. Com a tela apagada ou o app em segundo plano, o Android interrompe o serviço e o percurso fica marcado como interrompido; abra o app e use Iniciar para continuar.\n\nVersão 0.7 • endereço completo a partir do GPS (Geocoder + OpenStreetMap) • mapa online OpenStreetMap e rotas OSRM. Sem orientação por voz ou trânsito ao vivo. Os backups contêm suas localizações.",13,MUTED));
+        l.addView(text("A gravação acontece enquanto o aplicativo está aberto. Com a tela apagada ou o app em segundo plano, o Android interrompe o serviço e o percurso fica marcado como interrompido; abra o app e use Iniciar para continuar.\n\nSaintDeni Rotas 0.19 • letra ajustável, menu com 3 itens, faixa de estado, som e ajuda • mapa online OpenStreetMap e rotas OSRM. Sem orientação por voz ou trânsito ao vivo. Os backups contêm suas localizações.",13,MUTED));
     }
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
+        if(request==12){if(result==RESULT_OK&&captureFile!=null&&captureFile.exists())readInvoicePhoto(captureFile);return;}
+        if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();
         if(request==11&&TrackingService.running){toast("Pause a gravação primeiro.");return;}
         if(request!=10&&request!=11)return;
         ProgressDialog progress=new ProgressDialog(this);progress.setMessage(request==10?"Exportando backup...":"Restaurando backup...");progress.setCancelable(false);progress.show();
