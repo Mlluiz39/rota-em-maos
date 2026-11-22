@@ -140,6 +140,6 @@ A exportação usa PDFBox Android e fontes DejaVu incorporadas, com licenças in
 
 Consulte VALIDACAO.md para o resultado real dos testes realizados nesta entrega.
 
-## Privilégio de dados
+## Privacidade de dados
 
-Este repositório é **público**. Notas fiscais, relatórios de clientes e backups JSON contêm dados pessoais (nome, endereço, valores) e **não devem ser versionados**. O `.gitignore` já bloqueia `pdf/`, `rota-em-maos-backup*.json`, `Roteiro_*.pdf` e `*.apk`. Os arquivos que ainda existirem no histórico precisam ser removidos com reescrita de histórico.
+Este repositório é **público**. Notas fiscais, relatórios de clientes e backups JSON contêm dados pessoais (nome, endereço, valores) e **não devem ser versionados**. O `.gitignore` já bloqueia `pdf/`, `rota-em-maos-backup*.json`, `Roteiro_*.pdf` e `*.apk`. Os arquivos que ainda existirem no histórico precisam ser removidos com reescrita de histórico; até lá, mantenha o repositório privado.
