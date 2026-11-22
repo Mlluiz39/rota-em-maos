@@ -1,6 +1,6 @@
-# SaintDeni Rotas 0.4 — embalagens, carga do dia e rotas habituais
+# SaintDeni Rotas 0.19 — roteiros, conferência de nota e relatório em PDF
 
-Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro real com tela apagada, itinerário e cálculo do caminho na ordem escolhida. Sem conta, servidor próprio ou chave de API.
+Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário, carga do dia, conferência de nota com assinatura e relatório em PDF. Sem conta e sem servidor próprio. A única chamada externa opcional é a leitura de nota por foto, que usa a chave Gemini informada por você em Configurações e pode ser desligada.
 
 
 ## Novidades da versão 0.2
@@ -32,11 +32,11 @@ Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro real com tel
 
 ## Instalar sem perder os dados anteriores
 
-Esta versão instala separadamente como **SaintDeni Rotas 0.4**. A chave de teste da primeira versão não estava mais disponível; uma instalação independente evita exigir a remoção do aplicativo antigo.
+Esta versão instala separadamente como **SaintDeni Rotas 0.19**. A chave de teste da primeira versão não estava mais disponível; uma instalação independente evita exigir a remoção do aplicativo antigo.
 
 1. No app antigo, pause o GPS e abra **Histórico → Exportar backup**.
 2. Instale o novo APK.
-3. No **SaintDeni Rotas 0.4**, use **Histórico → Restaurar** e escolha o JSON exportado.
+3. No **SaintDeni Rotas 0.19**, use **Histórico → Restaurar** e escolha o JSON exportado.
 4. Confira seus clientes e rastros. Não remova o antigo antes de conferir. Grave novos percursos em apenas um deles.
 
 Para próximas compilações pessoais, a chave de teste desta versão está incluída em `signing/test-debug.keystore` (senha padrão `android`), ignorada pelo Git. Guarde este ZIP. Para produção, crie e proteja uma chave de release própria. O backup v4 não deve ser importado nas versões v1 e v2 (elas não conhecem anotações de visita nem movimentações de embalagens).
@@ -139,3 +139,7 @@ Saída: `app/build/outputs/apk/debug/app-debug.apk`. Não há dependência de No
 A exportação usa PDFBox Android e fontes DejaVu incorporadas, com licenças incluídas. Caracteres sem glifo são representados pelo código Unicode. O PDF é criado offline no celular; o envio pelo aplicativo escolhido pode exigir internet.
 
 Consulte VALIDACAO.md para o resultado real dos testes realizados nesta entrega.
+
+## Privilégio de dados
+
+Este repositório é **público**. Notas fiscais, relatórios de clientes e backups JSON contêm dados pessoais (nome, endereço, valores) e **não devem ser versionados**. O `.gitignore` já bloqueia `pdf/`, `rota-em-maos-backup*.json`, `Roteiro_*.pdf` e `*.apk`. Os arquivos que ainda existirem no histórico precisam ser removidos com reescrita de histórico.
