@@ -361,3 +361,11 @@ Cinco mudanças, nenhuma função removida.
 
 ### Testes
 78 testes, 0 falhas. Estas cinco mudanças são de interface: compilam e o app abre nos testes de `MainActivityTest`, mas o efeito visual (tamanho, faixa, som) só se confirma no aparelho.
+## Desfazer entrega (0.20)
+
+Ao confirmar uma entrega, aparece uma janela com **Desfazer** por 5 segundos (fecha sozinha). Desfazer devolve a parada ao estado anterior e **estorna as embalagens**: `stops.delivered`, `status`, `invoice`, `stopped_at`, `delivery_note` e os campos de pagamento voltam ao que eram, e as movimentações `left`/`collected`/`loaded` daquela visita são apagadas — as anteriores, se existiam, são regravadas.
+
+Fluxo interno: `Store.visitState(trip, client)` fotografa a parada e as movimentações **antes** de gravar; `Store.undoVisit(trip, client, estado)` restaura tudo dentro de uma transação. Se você confirmar a mesma parada duas vezes, desfazer volta para a entrega anterior, não para vazio.
+
+### Testes
+80 testes, 0 falhas. Novos em `InvoiceStoreTest`: desfazer devolve a parada a pendente, zera a entrega, limpa observação/nota e estorna o saldo das embalagens (volta a "a conferir"); e desfazer duas confirmações retorna ao primeiro registro, com o saldo de 3 telas.

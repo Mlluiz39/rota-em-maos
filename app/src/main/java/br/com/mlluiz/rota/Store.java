@@ -344,7 +344,50 @@ public final class Store extends SQLiteOpenHelper {
             db.execSQL("UPDATE trips SET route=0 WHERE route=?",new Object[]{id});
             db.setTransactionSuccessful();
         }finally{db.endTransaction();}
-    }    /** Cria ou substitui a conferência da nota deste cliente nesta saída. */
+    }    /** Fotografia da parada e das movimentações desta visita, para poder desfazer. */
+    public JSONObject visitState(long trip,long client){
+        JSONObject state=new JSONObject();
+        try{
+            JSONObject stop=stop(trip,client);
+            state.put("stop",stop==null?new JSONObject():stop);
+            state.put("movements",new JSONArray(rows("SELECT * FROM movements WHERE trip=? AND client=? AND kind IN ('left','collected','loaded')",""+trip,""+client)));
+        }catch(JSONException e){
+            throw new IllegalStateException(e);
+        }
+        return state;
+    }
+    /** Volta a parada e as embalagens ao estado anterior, apagando o que a confirmação gravou. */
+    public synchronized void undoVisit(long trip,long client,JSONObject state){
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{
+            String[] key=new String[]{""+trip,""+client};
+            db.delete("movements","trip=? AND client=? AND kind IN ('left','collected','loaded')",key);
+            JSONArray movements=state.optJSONArray("movements");
+            for(int i=0;movements!=null&&i<movements.length();i++){
+                JSONObject movement=movements.getJSONObject(i);
+                db.insertOrThrow("movements",null,values("trip",trip,"client",client,
+                    "container",movement.optString("container"),"kind",movement.optString("kind"),
+                    "qty",movement.optInt("qty"),"time",movement.optLong("time"),"note",movement.optString("note")));
+            }
+            JSONObject stop=state.optJSONObject("stop");
+            if(stop!=null&&stop.has("id")&&stop.optLong("id")>0){
+                db.update("stops",values(
+                    "delivered",stop.optLong("delivered"),
+                    "status",stop.optString("status","pending"),
+                    "invoice",stop.optLong("invoice"),
+                    "stopped_at",stop.optLong("stopped_at"),
+                    "delivery_note",stop.optString("delivery_note",""),
+                    "payment_method",stop.optString("payment_method",""),
+                    "paid_at",stop.optLong("paid_at")),"id=?",new String[]{""+stop.optLong("id")});
+            }
+            db.setTransactionSuccessful();
+        }catch(JSONException e){
+            throw new IllegalStateException(e);
+        }finally{
+            db.endTransaction();
+        }
+    }
+    /** Cria ou substitui a conferência da nota deste cliente nesta saída. */
     public synchronized long saveInvoice(long trip,long client,String number,java.util.List<InvoiceParser.Item> items){
         SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
         try{

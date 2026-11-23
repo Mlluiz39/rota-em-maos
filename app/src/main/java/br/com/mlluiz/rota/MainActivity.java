@@ -1162,14 +1162,36 @@ public final class MainActivity extends Activity implements LocationListener {
                     int shortfall=0;
                     for(String k:kinds)if(out[Containers.ALL.indexOf(k)]<expected2[Containers.ALL.indexOf(k)])shortfall++;
                     String status=shortfall>0?"partial":"done";
+                    JSONObject previousState=db.visitState(trip,clientId);
                     long id=db.saveVisit(trip,clientId,out[0],out[1],out[2],back[0],back[1],back[2],0,0,0,note.getText().toString(),invoice.isChecked(),status);
                     db.saveStopDetails(id,note.getText().toString(),choice,paid.isChecked());
                     confirmFeedback();
                     dialog.dismiss();clearRoute();show(2);
-                    toast(shortfall>0?"Entrega parcial registrada.":"Entrega registrada: "+Containers.summary(map("caixa",out[0],"tela25",out[1],"tela30",out[2])));
+                    offerUndo(stop.optString("name"),clientId,previousState);
                 }catch(Exception e){error(e);}
             });
         }catch(Exception e){error(e);}
+    }
+    /** Janela de 5 segundos para desfazer uma entrega registrada por engano. */
+    private void offerUndo(String clientName,long clientId,JSONObject before){
+        AlertDialog dialog=new AlertDialog.Builder(this)
+            .setTitle("Entrega registrada")
+            .setMessage(clientName+"\n\nSe foi engano, toque em Desfazer. Esta janela fecha sozinha em 5 segundos.")
+            .setPositiveButton("Desfazer",(d,w)->{
+                try{
+                    db.undoVisit(trip,clientId,before);
+                    clearRoute();show(2);
+                    toast("Entrega desfeita em "+clientName+".");
+                }catch(Exception e){error(e);}
+            })
+            .setNegativeButton("Está certo",null)
+            .create();
+        dialog.show();
+        handler.postDelayed(()->{
+            try{
+                if(dialog.isShowing())dialog.dismiss();
+            }catch(Exception ignored){}
+        },5000);
     }
     /** Relatório do dia: todas as saídas de hoje em um único PDF, com horário de chegada por cliente. */
     private void shareDayPdf(){shareDayPdf(null);}
@@ -1605,7 +1627,7 @@ public final class MainActivity extends Activity implements LocationListener {
             }));
         }
         l.addView(button("Ajustar bateria do aplicativo",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))));
-        l.addView(text("A gravação acontece enquanto o aplicativo está aberto. Com a tela apagada ou o app em segundo plano, o Android interrompe o serviço e o percurso fica marcado como interrompido; abra o app e use Iniciar para continuar.\n\nSaintDeni Rotas 0.19 • letra ajustável, menu com 3 itens, faixa de estado, som e ajuda • mapa online OpenStreetMap e rotas OSRM. Sem orientação por voz ou trânsito ao vivo. Os backups contêm suas localizações.",13,MUTED));
+        l.addView(text("A gravação acontece enquanto o aplicativo está aberto. Com a tela apagada ou o app em segundo plano, o Android interrompe o serviço e o percurso fica marcado como interrompido; abra o app e use Iniciar para continuar.\n\nSaintDeni Rotas 0.20 • desfazer entrega em 5 segundos • mapa online OpenStreetMap e rotas OSRM. Sem orientação por voz ou trânsito ao vivo. Os backups contêm suas localizações.",13,MUTED));
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
         if(request==12){if(result==RESULT_OK&&captureFile!=null&&captureFile.exists())readInvoicePhoto(captureFile);return;}

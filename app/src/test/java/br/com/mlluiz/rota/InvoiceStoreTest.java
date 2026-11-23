@@ -108,4 +108,41 @@ public class InvoiceStoreTest {
         assertEquals(1,db.productCatalog().size());
         assertEquals("Broa de milho",db.productCatalog().get(0).optString("name"));
     }
+
+    @Test public void undoingADeliveryRestoresStopAndPackaging(){
+        long c=client("Medalhão"),t=db.createTrip("Confeitaria");
+        db.addStop(t,c);
+        JSONObject before=db.visitState(t,c);
+        db.saveVisit(t,c,0,5,0,0,3,0,0,0,0,"Deixando 5 e recolhendo 3",false,"done");
+        assertEquals(5,db.balances(c).get(1).optInt("left"));
+        assertEquals(2,db.balances(c).get(1).optInt("balance"));
+        assertTrue(db.stop(t,c).optLong("delivered")>0);
+        assertEquals("done",db.stop(t,c).optString("status"));
+
+        db.undoVisit(t,c,before);
+
+        JSONObject stop=db.stop(t,c);
+        assertEquals("entrega desfeita",0,stop.optLong("delivered"));
+        assertEquals("volta a pendente","pending",stop.optString("status"));
+        assertEquals("sem nota",0,stop.optLong("invoice"));
+        assertEquals("observação limpa","",stop.optString("delivery_note"));
+        assertEquals("embalagens sem movimentação",0,db.balances(c).get(1).optInt("left"));
+        assertEquals("saldo volta a desconhecido",false,db.balances(c).get(1).optBoolean("known"));
+        assertEquals(0,db.tripTotals(t).size());
+    }
+
+    @Test public void undoingReturnsToThePreviousDeliveryNotToEmpty(){
+        long c=client("Boa Sorte"),t=db.createTrip("Confeitaria");
+        db.addStop(t,c);
+        db.saveVisit(t,c,0,4,0,0,1,0,0,0,0,"Primeira",false,"done");
+        JSONObject before=db.visitState(t,c);
+        db.saveVisit(t,c,0,9,0,0,0,0,0,0,0,"Segunda",false,"done");
+        assertEquals(9,db.balances(c).get(1).optInt("balance"));
+
+        db.undoVisit(t,c,before);
+
+        assertEquals("volta para a primeira entrega",3,db.balances(c).get(1).optInt("balance"));
+        assertEquals("Primeira",db.stop(t,c).optString("delivery_note"));
+        assertEquals("done",db.stop(t,c).optString("status"));
+    }
 }
