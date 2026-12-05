@@ -18,6 +18,72 @@ public class StoreTest {
   for(JSONObject m:db.tripTotals(trip))if(m.optString("container").equals(container))return m.optLong(column);
   return 0;
  }
+ @Test public void operationSnapshotContainsOnlySelectedTrip() throws Exception {
+  long client=client("Padaria"),trip=db.createTrip("Rota"),other=db.createTrip("Outra");
+  db.addStop(trip,client);db.addStop(other,client);
+  db.saveDriverVisit(trip,client,new int[]{4,3,1},new int[]{2,0,0},new int[3],"",false,"partial","Dinheiro",true,"2 broas",2850,1);
+  android.location.Location gps=new android.location.Location("gps");
+  gps.setLatitude(-23.5);gps.setLongitude(-46.5);gps.setTime(12345);
+  JSONObject route=OperationSync.snapshot(db,db.trip(trip),gps);
+  assertEquals(12345,route.getJSONObject("location").getLong("time"));
+  assertEquals(1,route.getJSONArray("stops").length());
+  JSONObject stop=route.getJSONArray("stops").getJSONObject(0);
+  assertEquals("partial",stop.getString("status"));
+  assertEquals("2 broas",stop.getString("missing"));
+  assertEquals(2850,stop.getInt("cash"));
+  assertEquals(4,stop.getInt("boxesLeft"));
+  assertEquals(2,stop.getInt("boxesBack"));
+  assertEquals(3,stop.getInt("tray25"));
+  assertEquals(1,stop.getInt("tray30"));
+  assertEquals(1,stop.getInt("night"));
+ }
+ @Test public void customerPdfsReadPartialVisitFromDatabase() throws Exception {
+  long c=client("Padaria de exemplo"),t=db.createTrip("Teste");
+  db.addStop(t,c);
+  db.saveDriverVisit(t,c,new int[]{4,0,0},new int[]{2,0,0},new int[3],
+      "",false,"partial","",false,"1 bauruzinho",0,-1);
+  var items=List.of(new InvoiceParser.Item("Pão doce",3,250));
+  long invoice=db.saveInvoice(t,c,"123",items);
+  db.setInvoiceItemDelivered(db.invoiceItems(invoice).get(0).getLong("id"),2);
+  db.setInvoiceConference(invoice,123456);
+  JSONObject visit=db.visitReport(t,c);
+  var report=DeliveryPdf.create(context,"Visita",List.of(visit));
+  var receipt=InvoicePdf.create(context,"Padaria de exemplo","123",items,List.of(2),null,123456,visit);
+  for(var file:List.of(report,receipt)){
+   try(var doc=com.tom_roush.pdfbox.pdmodel.PDDocument.load(file)){
+    String text=new com.tom_roush.pdfbox.text.PDFTextStripper().getText(doc);
+    assertFalse(text.matches("(?s).*Obs\\. da entrega:\\s*Sem observações.*"));
+    for(String expected:List.of("Entrega parcial","1 bauruzinho","1 × Pão doce","Deixei 4 caixas","Recolhi 2 caixas"))
+     assertTrue(expected,text.contains(expected));
+   }
+  }
+  var sample=new java.io.File("build/reports/pdf-samples/visita-parcial.pdf");
+  sample.getParentFile().mkdirs();
+  java.nio.file.Files.copy(report.toPath(),sample.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+ }
+ @Test public void driverVisitSurvivesBackupAndUndo() throws Exception {
+  long c=client("Padaria"),t=db.createTrip("Entrega");
+  db.addStop(t,c);
+  db.saveLoad(t,c,5,6,0);
+  JSONObject before=db.visitState(t,c);
+  db.saveDriverVisit(t,c,new int[]{4,6,0},new int[]{2,0,0},new int[]{5,6,0},
+      "",false,"partial","Dinheiro",true,"2 pães",12550,1);
+  db.restore(db.backup());
+  JSONObject stop=db.stop(t,c);
+  assertEquals("2 pães",stop.getString("missing_items"));
+  assertEquals(12550,stop.getLong("cash_cents"));
+  assertEquals(1,stop.getInt("night_trays"));
+  assertEquals(4,containerTotal(t,"caixa","delivered"));
+  assertEquals(2,containerTotal(t,"caixa","collected"));
+  assertEquals(6,containerTotal(t,"tela25","delivered"));
+  db.undoVisit(t,c,before);
+  JSONObject restored=db.stop(t,c);
+  assertEquals(0,restored.getLong("cash_cents"));
+  assertEquals("",restored.getString("missing_items"));
+  assertEquals(-1,restored.getInt("night_trays"));
+  assertEquals(0,containerTotal(t,"caixa","collected"));
+  assertEquals(5,containerTotal(t,"caixa","loaded"));
+ }
  @Test public void visitLedgerKeepsBalanceAndDoesNotDuplicate() throws Exception {
   long c=client("Padaria Central"),t=db.createTrip("Confeitaria");db.addStop(t,c);
   assertFalse(db.balances(c).get(1).optBoolean("known"));

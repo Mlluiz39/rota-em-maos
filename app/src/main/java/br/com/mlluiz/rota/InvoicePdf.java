@@ -25,11 +25,14 @@ public final class InvoicePdf {
      * @param signature  caminho do PNG da assinatura, ou null
      */
     public static File create(Context context,String clientName,String number,List<InvoiceParser.Item> items,List<Integer> delivered,String signaturePath,long signedAt) throws IOException {
+        return create(context,clientName,number,items,delivered,signaturePath,signedAt,null);
+    }
+    static File create(Context context,String clientName,String number,List<InvoiceParser.Item> items,List<Integer> delivered,String signaturePath,long signedAt,org.json.JSONObject visit) throws IOException {
         File dir=new File(context.getCacheDir(),"reports");
         if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Não foi possível criar o comprovante");
         File out=File.createTempFile("conferencia-",".pdf",dir);
         try{
-            write(context,out,clientName,number,items,delivered,signaturePath,signedAt);
+            write(context,out,clientName,number,items,delivered,signaturePath,signedAt,visit);
             return out;
         }catch(IOException|RuntimeException e){
             out.delete();
@@ -38,6 +41,9 @@ public final class InvoicePdf {
     }
 
     public static void write(Context context,File file,String clientName,String number,List<InvoiceParser.Item> items,List<Integer> delivered,String signaturePath,long signedAt) throws IOException {
+        write(context,file,clientName,number,items,delivered,signaturePath,signedAt,null);
+    }
+    private static void write(Context context,File file,String clientName,String number,List<InvoiceParser.Item> items,List<Integer> delivered,String signaturePath,long signedAt,org.json.JSONObject visit) throws IOException {
         PDFBoxResourceLoader.init(context.getApplicationContext());
         try(PDDocument doc=new PDDocument()){
             PDType0Font normal,bold;
@@ -92,6 +98,7 @@ public final class InvoicePdf {
                 }
                 paint.text(when+"    Assinatura registrada no aplicativo, sem valor fiscal.",MARGIN,signatureTop+118,8,false,0xff7f7f7f);
             }
+            if(visit!=null)DeliveryPdf.appendVisit(doc,normal,bold,visit);
             doc.save(file);
         }
     }

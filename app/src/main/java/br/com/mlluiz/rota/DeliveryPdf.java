@@ -81,6 +81,13 @@ public final class DeliveryPdf {
   }
  }
 
+ static void appendVisit(PDDocument doc,PDFont normal,PDFont bold,JSONObject visit) throws IOException{
+  try(Layout layout=new Layout(doc,normal,bold,shortDate(System.currentTimeMillis()))){
+   layout.header("Visita do cliente");
+   layout.card(1,visit);
+  }
+ }
+
  private static String time(long time){return new SimpleDateFormat("HH:mm",new Locale("pt","BR")).format(new Date(time));}
  private static String shortDate(long time){return new SimpleDateFormat("dd/MM/yyyy",new Locale("pt","BR")).format(new Date(time));}
 
@@ -131,12 +138,39 @@ public final class DeliveryPdf {
    String status=paid?"Pago":"Pendente";
    String methodText=method.isEmpty()?"Não informada":method;
    String entrega=s.optLong("delivered")>0?"concluída às "+time(s.optLong("delivered")):"pendente";
+   String recorded=s.optString("status");
+   if(!recorded.isEmpty()&&!recorded.equals("pending")&&!recorded.equals("done")){
+    entrega=Containers.statusLabel(recorded);
+    if(recorded.equals("partial")&&s.optLong("delivered")>0)entrega+=" às "+time(s.optLong("delivered"));
+   }
    long stopped=s.optLong("stopped_at");
    String arrival=(stopped>0&&Math.abs(stopped-s.optLong("delivered"))>60000)?"   Chegada: "+time(stopped):"";
    List<String> clientLines=wrap("Obs. do cliente: ",s.optString("note"),size);
-   List<String> deliveryLines=wrap("Obs. da entrega: ",s.optString("delivery_note"),size);
+   List<String> observations=new ArrayList<>();
+   String note=s.optString("delivery_note").trim();
+   if(!note.isEmpty())observations.add(note);
+   if(!s.optString("missing_items").isBlank())
+    observations.add("Itens faltantes: "+s.optString("missing_items"));
+   org.json.JSONArray shortages=s.optJSONArray("faltas_nota");
+   for(int i=0;shortages!=null&&i<shortages.length();i++){
+    JSONObject item=shortages.optJSONObject(i);
+    observations.add("Faltou na nota: "+item.optInt("missing")+" × "+item.optString("description"));
+   }
+   if(s.optLong("cash_cents")>0)observations.add("Dinheiro recebido: "+InvoiceParser.money(s.optLong("cash_cents")));
+   org.json.JSONArray movements=s.optJSONArray("embalagens");
+   for(int i=0;movements!=null&&i<movements.length();i++){
+    JSONObject m=movements.optJSONObject(i);
+    if(m==null)continue;
+    String action="left".equals(m.optString("kind"))?"Deixei":"Recolhi";
+    observations.add(action+" "+m.optLong("qty")+" "+Containers.shortLabel(m.optString("container")));
+   }
+   if(s.optInt("night_trays",-1)>=0)observations.add("Recolheu telas da noite? "+(s.optInt("night_trays")==1?"Sim":"Não"));
+   List<String> details=wrap("Obs. da entrega: ",String.join("\n",observations),size);
+   String firstObservation=details.remove(0);
    float extra=s.optString("conference","").isEmpty()?0f:14f;
-   float cardHeight=72f+extra+(clientLines.size()-1)*LINE_GAP+(deliveryLines.size()-1)*LINE_GAP;
+   float cardHeight=72f+extra+(clientLines.size()-1)*LINE_GAP;
+   boolean fits=cardHeight+details.size()*LINE_GAP+CARD_GAP<=CONTENT_BOTTOM-42;
+   if(fits)cardHeight+=details.size()*LINE_GAP;
    ensure(cardHeight+CARD_GAP);
    float top=y;
    stream.setNonStrokingColor(241,241,241);
@@ -169,12 +203,10 @@ public final class DeliveryPdf {
     lineTop+=LINE_GAP;
    }
    lineTop+=6f;
-   for(int i=0;i<deliveryLines.size();i++){
-    if(i==0){draw("Obs. da entrega:",MARGIN+CARD_INSET,lineTop,size,true,Color.BLACK);
-     draw(" "+deliveryLines.get(0),MARGIN+CARD_INSET+width("Obs. da entrega:",size,true),lineTop,size,false,Color.BLACK);}
-    else draw(deliveryLines.get(i),MARGIN+CARD_INSET+width("Obs. da entrega:",size,true),lineTop,size,false,Color.BLACK);
-    lineTop+=LINE_GAP;
-   }
+   draw("Obs. da entrega:",MARGIN+CARD_INSET,lineTop,size,true,Color.BLACK);
+   draw(" "+firstObservation,MARGIN+CARD_INSET+width("Obs. da entrega:",size,true),lineTop,size,false,Color.BLACK);
+   lineTop+=LINE_GAP;
+   if(fits)for(String detail:details){draw(detail,MARGIN+CARD_INSET,lineTop,size,false,Color.BLACK);lineTop+=LINE_GAP;}
    float left=MARGIN,right=MARGIN+CARD_W;
    float topY=PDRectangle.A4.getHeight()-top,bottom=PDRectangle.A4.getHeight()-top-cardHeight;
    stream.setStrokingColor(187,187,187);stream.setLineWidth(0.6f);
@@ -183,6 +215,7 @@ public final class DeliveryPdf {
    stream.moveTo(left,bottom);stream.lineTo(left,topY);stream.stroke();
    stream.moveTo(right,bottom);stream.lineTo(right,topY);stream.stroke();
    y=top+cardHeight+CARD_GAP;
+   if(!fits)for(String detail:details)text(detail,size,false,Color.BLACK);
   }
   void disclaimer() throws IOException {
    ensure(30);y+=6;
@@ -195,10 +228,10 @@ public final class DeliveryPdf {
    List<String> out=new ArrayList<>();
    float firstMax=CARD_W-2*CARD_INSET-width(label,size,true);
    float otherMax=CARD_W-2*CARD_INSET-width("m",size,false)*3;
-   String rest=supported(body,normal).replace("\r","");
+   String rest=body.replace("\r","");
    boolean first=true;
    for(String paragraph:rest.split("\n",-1)){
-    String pending=paragraph.trim();
+    String pending=supported(paragraph.trim(),normal);
     if(pending.isEmpty()){if(first){out.add("");first=false;}continue;}
     while(!pending.isEmpty()){
      float allowed=first?firstMax:otherMax;

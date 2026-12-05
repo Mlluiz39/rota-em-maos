@@ -1,7 +1,13 @@
-# SaintDeni Rotas 0.19 — roteiros, conferência de nota e relatório em PDF
+# SaintDeni Rotas 0.21 — rotas, chegada automática e conferência de nota
 
 Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário, carga do dia, conferência de nota com assinatura e relatório em PDF. Sem conta e sem servidor próprio. A única chamada externa opcional é a leitura de nota por foto, que usa a chave Gemini informada por você em Configurações e pode ser desligada.
 
+
+## Novidades da versão 0.21
+
+- **Iniciar rota em um campo**: a tela inicial mostra **Iniciar rota ▾**. Ao tocar, aparecem as rotas salvas (Confeitaria, Massas • Mauá, Massas • Ribeirão) com a quantidade de clientes; um toque inicia. O sentido padrão é fábrica → mais perto, e há a opção de escolher o sentido antes.
+- **Chegada automática**: com a rota aberta, se o motorista ficar cerca de **5 segundos parado a até 50 metros** de um cliente da rota, aparece um aviso **“Você chegou na …?”** com **Atender**, **Só anotar** e **Agora não**. O aviso exige GPS com precisão de até 40 m, não repete por 10 minutos e não aparece para cliente já entregue. O botão **Cheguei** continua funcionando quando o GPS não ajuda.
+- **Recolhimento sem contagem**: no atendimento, o motorista só marca **Recolhi as telas/caixas vazias** (sim/não). O app assume a quantidade entregue + o saldo do cliente e o gestor corrige com contagem periódica. As telas de pão não são contadas uma a uma.
 
 ## Novidades da versão 0.2
 

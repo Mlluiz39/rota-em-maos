@@ -24,6 +24,20 @@ public class DeliveryPdfTest {
   assertEquals("content",uri.getScheme());assertEquals("application/pdf",context.getContentResolver().getType(uri));
   Files.copy(file.toPath(),sample("cliente-exemplo.pdf").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
  }
+ @Test public void partialReportIncludesOldNoteAndDriverFields() throws Exception {
+  JSONObject legacy=stop("Cliente A","Deixando e retirando 2 caixas, faltou 1 bauruzinho").put("status","partial");
+  JSONObject current=stop("Cliente B","").put("status","partial").put("missing_items","2 broas")
+      .put("cash_cents",2850).put("night_trays",1).put("embalagens",new org.json.JSONArray()
+          .put(new JSONObject().put("container","caixa").put("kind","left").put("qty",4))
+          .put(new JSONObject().put("container","caixa").put("kind","collected").put("qty",2)));
+  File pdf=DeliveryPdf.create(RuntimeEnvironment.getApplication(),"Teste",List.of(legacy,current));
+  try(var document=com.tom_roush.pdfbox.pdmodel.PDDocument.load(pdf)){
+   String text=new com.tom_roush.pdfbox.text.PDFTextStripper().getText(document);
+   for(String expected:List.of("Entrega parcial","faltou 1 bauruzinho","Itens faltantes: 2 broas","28,50",
+       "Deixei 4 caixas","Recolhi 2 caixas","Recolheu telas da noite? Sim"))assertTrue(expected,text.contains(expected));
+   assertFalse(text.contains("concluída às"));
+  }
+ }
  @Test public void generatesLongReportWithoutDroppingLastClient() throws Exception {
   List<JSONObject> stops=new ArrayList<>();
   for(int i=1;i<=6;i++)stops.add(stop("Cliente de exemplo "+i,"Observação detalhada: confirmar quantidade e conferir a embalagem antes de sair. ".repeat(12)+"\nIdentificação: "+"X".repeat(200)));
