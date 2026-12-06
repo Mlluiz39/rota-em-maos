@@ -1251,11 +1251,29 @@ public final class MainActivity extends Activity implements LocationListener {
         field.setContentDescription(label);
         return field;
     }
-    private CheckBox collectionBox(String label,boolean checked){
-        CheckBox box=new CheckBox(this);
-        box.setText(label);
-        box.setChecked(checked);
-        return box;
+    private LinearLayout quantityStepper(EditText field){
+        LinearLayout row=new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        Button minus=button("−",()->adjustQuantity(field,-1));
+        Button plus=button("+",()->adjustQuantity(field,1));
+        minus.setTextSize(24);plus.setTextSize(24);
+        field.setTextSize(20);
+        field.setGravity(android.view.Gravity.CENTER);
+        row.addView(minus,new LinearLayout.LayoutParams(dp(58),dp(54)));
+        row.addView(field,new LinearLayout.LayoutParams(0,dp(54),1));
+        row.addView(plus,new LinearLayout.LayoutParams(dp(58),dp(54)));
+        return row;
+    }
+    private void adjustQuantity(EditText field,int delta){
+        int value=0;
+        try{
+            String text=field.getText().toString().trim();
+            if(!text.isEmpty())value=Integer.parseInt(text);
+        }catch(NumberFormatException ignored){}
+        value=Math.max(0,value+delta);
+        field.setText(String.valueOf(value));
+        field.setSelection(field.length());
     }
     private void stopDetailsDialog(JSONObject s){
         long clientId=s.optLong("client")>0?s.optLong("client"):s.optLong("id");
@@ -1288,33 +1306,55 @@ public final class MainActivity extends Activity implements LocationListener {
             if(!address.isEmpty())fields.addView(text(address,14,MUTED));
             if(!stop.optString("note").isEmpty())fields.addView(text(stop.optString("note"),14,MUTED));
             EditText[] leftFields=new EditText[3];
-            CheckBox[] collected=new CheckBox[3];
-            int[] balance=new int[3];
-            for(JSONObject b:db.balances(clientId)){int i=Containers.ALL.indexOf(b.optString("container"));if(i>=0)balance[i]=b.optInt("balance");}
-            boolean hasCollection=false;
-            if(kinds.contains(Containers.CAIXA)){
-                fields.addView(text("Caixas",16,INK));
-                fields.addView(text("Deixei",14,MUTED));
-                leftFields[0]=driverQuantity(out[0],"Caixas deixadas");
-                fields.addView(leftFields[0]);
-                collected[0]=collectionBox("Recolhi as caixas vazias",back[0]>0);
-                fields.addView(collected[0]);hasCollection=true;
-            }
+            EditText[] backFields=new EditText[3];
+            boolean hasTrays=kinds.contains(Containers.TELA25)||kinds.contains(Containers.TELA30);
+            boolean hasNight=hasTrays||stop.optInt("night_trays",-1)>=0;
+
+            LinearLayout leftPanel=column(),backPanel=column();
+            Button leftTab=button("Deixei",()->{});
+            Button backTab=button("Recolhi",()->{});
+            LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);
+            tabs.addView(leftTab,new LinearLayout.LayoutParams(0,dp(52),1));
+            tabs.addView(backTab,new LinearLayout.LayoutParams(0,dp(52),1));
+            leftTab.setTextSize(17);backTab.setTextSize(17);
+            Runnable showLeft=()->{
+                leftPanel.setVisibility(View.VISIBLE);backPanel.setVisibility(View.GONE);
+                leftTab.setTextColor(GREEN);leftTab.setTypeface(null,android.graphics.Typeface.BOLD);
+                backTab.setTextColor(MUTED);backTab.setTypeface(null,android.graphics.Typeface.NORMAL);
+            };
+            Runnable showBack=()->{
+                leftPanel.setVisibility(View.GONE);backPanel.setVisibility(View.VISIBLE);
+                backTab.setTextColor(GREEN);backTab.setTypeface(null,android.graphics.Typeface.BOLD);
+                leftTab.setTextColor(MUTED);leftTab.setTypeface(null,android.graphics.Typeface.NORMAL);
+            };
+            leftTab.setOnClickListener(v->showLeft.run());
+            backTab.setOnClickListener(v->showBack.run());
+            fields.addView(tabs);
+
+            leftPanel.addView(text("O que você deixou no cliente",16,INK));
+            leftPanel.addView(text("Use + e − ou digite a quantidade.",12,MUTED));
             for(String k:kinds){
-                int i=Containers.ALL.indexOf(k);
-                if(i==0)continue;
-                String label=Containers.shortLabel(k);
-                fields.addView(text("Deixei "+label,15,INK));
+                int i=Containers.ALL.indexOf(k);if(i<0)continue;
+                String label=Containers.label(k);
+                leftPanel.addView(text(label+" deixadas",14,MUTED));
                 leftFields[i]=driverQuantity(out[i],label+" deixadas");
-                fields.addView(leftFields[i]);
-                collected[i]=collectionBox("Recolhi as "+label+" vazias",back[i]>0);
-                fields.addView(collected[i]);hasCollection=true;
+                leftPanel.addView(quantityStepper(leftFields[i]));
             }
-            if(hasCollection)fields.addView(text("Sem contagem: o app assume a quantidade entregue + o saldo do cliente.",12,MUTED));
+
+            backPanel.addView(text("O que você recolheu",16,INK));
+            if(kinds.contains(Containers.CAIXA)){
+                backPanel.addView(text("Caixas recolhidas",14,MUTED));
+                backFields[0]=driverQuantity(back[0],"Caixas recolhidas");
+                backPanel.addView(quantityStepper(backFields[0]));
+            }
+            if(hasTrays){
+                backPanel.addView(text("Telas recolhidas",16,INK));
+                backPanel.addView(text("Não precisa contar as telas recolhidas.",13,MUTED));
+            }
             RadioGroup night=new RadioGroup(this);
             int yes=View.generateViewId(),no=View.generateViewId();
-            if(kinds.contains(Containers.TELA25)||kinds.contains(Containers.TELA30)||stop.optInt("night_trays",-1)>=0){
-                fields.addView(text("Recolheu as telas da noite?",16,INK));
+            if(hasNight){
+                backPanel.addView(text("Recolheu as telas da noite?",16,INK));
                 night.setOrientation(RadioGroup.HORIZONTAL);
                 RadioButton yesButton=new RadioButton(this),noButton=new RadioButton(this);
                 yesButton.setId(yes);yesButton.setText("Sim");
@@ -1323,7 +1363,13 @@ public final class MainActivity extends Activity implements LocationListener {
                 night.addView(noButton,new RadioGroup.LayoutParams(0,dp(48),1));
                 int saved=stop.optInt("night_trays",-1);
                 if(saved>=0)night.check(saved==1?yes:no);
-                fields.addView(night);
+                backPanel.addView(night);
+            }
+            fields.addView(leftPanel);
+            fields.addView(backPanel);
+            showLeft.run();
+            if(hasTrays){
+                fields.addView(text("As telas recolhidas não entram na conta: o gestor só precisa saber quantas foram deixadas e se as telas da noite voltaram.",12,MUTED));
             }
             EditText cash=new EditText(this);
             cash.setSingleLine(true);
@@ -1363,7 +1409,7 @@ public final class MainActivity extends Activity implements LocationListener {
                         if(leftFields[i]!=null&&!readDriverQuantity(leftFields[i],out,i))return;
                     }
                     int[] backFinal=new int[3];
-                    for(int i=0;i<3;i++)if(collected[i]!=null&&collected[i].isChecked())backFinal[i]=out[i]+Math.max(0,balance[i]);
+                    if(backFields[0]!=null&&!readDriverQuantity(backFields[0],backFinal,0))return;
                     String missingItems=missing.getText().toString().trim();
                     boolean partial=!missingItems.isEmpty();
                     for(String k:kinds){int i=Containers.ALL.indexOf(k);partial|=out[i]<expected[i];}

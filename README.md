@@ -1,4 +1,4 @@
-# SaintDeni Rotas 0.23.5 — GPS em segundo plano, rotas e relatórios
+# SaintDeni Rotas 0.23.6 — GPS em segundo plano, rotas e relatórios
 
 Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário, carga do dia, conferência de nota com assinatura e relatório em PDF. O app funciona sozinho; opcionalmente envia a operação para o painel do gestor em Go (`backend/`). A única chamada externa opcional do app é a leitura de nota por foto, que usa a chave Gemini informada por você em Configurações e pode ser desligada.
 
@@ -16,14 +16,14 @@ Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário
 
 - **Iniciar rota em um campo**: a tela inicial tem **Iniciar rota ▾** com as rotas salvas; um toque começa e o app destaca o cliente mais próximo.
 - **Chegada automática**: após ~5 s parado a até 50 m de um cliente da rota, aparece **“Você chegou na …?”** com **Atender**, **Só anotar** e **Agora não**. Exige GPS com precisão de até 40 m, não repete por 10 minutos e não marca entrega sozinho.
-- **Recolhimento sem contagem**: no atendimento, o motorista marca **Recolhi as caixas/telas vazias** (sim/não), informa o que faltou e quanto recebeu em dinheiro; o gestor corrige o saldo com contagem periódica.
+- **Caixas e telas em duas abas**: no atendimento, **Deixei** mostra as caixas e telas deixadas com botões +/−; **Recolhi** mostra quantas caixas voltaram e o sim/não de telas da noite. As telas recolhidas não são contadas; o gestor corrige o saldo com contagem periódica.
 - **Painel do gestor em Go**: servidor com SQLite em WAL, painel e acompanhamento ao vivo por SSE (sem recarregar a página). Veja [`backend/README.md`](backend/README.md).
 
 ## Novidades da versão 0.21
 
 - **Iniciar rota em um campo**: a tela inicial mostra **Iniciar rota ▾**. Ao tocar, aparecem as rotas salvas (Confeitaria, Massas • Mauá, Massas • Ribeirão) com a quantidade de clientes; um toque inicia. O sentido padrão é fábrica → mais perto, e há a opção de escolher o sentido antes.
 - **Chegada automática**: com a rota aberta, se o motorista ficar cerca de **5 segundos parado a até 50 metros** de um cliente da rota, aparece um aviso **“Você chegou na …?”** com **Atender**, **Só anotar** e **Agora não**. O aviso exige GPS com precisão de até 40 m, não repete por 10 minutos e não aparece para cliente já entregue. O botão **Cheguei** continua funcionando quando o GPS não ajuda.
-- **Recolhimento sem contagem**: no atendimento, o motorista só marca **Recolhi as telas/caixas vazias** (sim/não). O app assume a quantidade entregue + o saldo do cliente e o gestor corrige com contagem periódica. As telas de pão não são contadas uma a uma.
+- **Recolhimento simples**: no atendimento, o motorista informa quantas caixas deixou e quantas recolheu; nas telas informa só quantas deixou e se recolheu as telas da noite. O gestor vê esses números no PDF e corrige o saldo com contagem periódica.
 
 ## Novidades da versão 0.2
 
