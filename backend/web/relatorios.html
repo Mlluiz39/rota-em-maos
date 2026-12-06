@@ -203,6 +203,45 @@
           {{end}}
         </aside>
       </div>
+
+      <section class="print-report" aria-hidden="true">
+        <header class="print-head">
+          <p class="print-logo">SAINTDENI ROTAS</p>
+          <p class="print-sub">Relatório consolidado de entregas • {{.PrintDate}}</p>
+        </header>
+        {{range .Rows}}
+        <section class="print-route">
+          <h2>{{upper .Route.Name}}</h2>
+          <p class="print-route-meta">{{routeDate .Route .Updated}} <span>Saída {{routeClock .Route .Updated}}</span></p>
+          <ol class="print-stops">
+            {{range $i, $s := .Route.Stops}}
+            <li class="print-stop">
+              <header class="print-stop-head">
+                <span class="print-num">{{inc $i}}.</span>
+                <strong>{{$s.Name}}</strong>
+                <span class="print-pay {{paymentClass $s}}">{{paymentStatus $s}}</span>
+                <span class="print-sep">•</span>
+                <span class="print-method">{{paymentMethod $s}}</span>
+              </header>
+              <div class="print-stop-body">
+                <p class="print-line"><b>Entrega:</b> {{deliveryLine $s}}{{with arrivalClock $s}} <span class="print-arrival"><b>Chegada:</b> {{.}}</span>{{end}}</p>
+                <p class="print-line"><b>Obs. do cliente:</b> {{clientObs $s}}</p>
+                {{$lines := deliveryLines $s}}
+                <p class="print-line"><b>Obs. da entrega:</b> {{index $lines 0}}</p>
+                {{range $j, $line := $lines}}{{if $j}}<p class="print-block-line">{{$line}}</p>{{end}}{{end}}
+                <p class="print-line">Recolheu telas da noite? {{night $s.Night}}</p>
+              </div>
+            </li>
+            {{else}}
+            <li class="print-empty">Nenhuma parada nesta viagem.</li>
+            {{end}}
+          </ol>
+        </section>
+        {{else}}
+        <p class="print-empty">Nenhuma entrega registrada.</p>
+        {{end}}
+        <footer class="print-footer">SaintDeni Rotas • Relatório consolidado de entregas • {{.PrintDate}}</footer>
+      </section>
     </main>
   </div>
 </div>

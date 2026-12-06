@@ -30,18 +30,22 @@ type Location struct {
 
 // Stop é uma parada do roteiro, no formato enviado pelo aplicativo Android.
 type Stop struct {
-	Client    int64  `json:"client,omitempty"`
-	Name      string `json:"name"`
-	Address   string `json:"address,omitempty"`
-	Payment   string `json:"payment,omitempty"`
-	Status    string `json:"status"`
-	Missing   string `json:"missing"`
-	Cash      int64  `json:"cash"`
-	BoxesLeft int64  `json:"boxesLeft"`
-	BoxesBack int64  `json:"boxesBack"`
-	Tray25    int64  `json:"tray25"`
-	Tray30    int64  `json:"tray30"`
-	Night     int    `json:"night"`
+	Client     int64  `json:"client,omitempty"`
+	Name       string `json:"name"`
+	Address    string `json:"address,omitempty"`
+	ClientNote string `json:"clientNote,omitempty"`
+	Payment    string `json:"payment,omitempty"`
+	Status     string `json:"status"`
+	Missing    string `json:"missing"`
+	Note       string `json:"note,omitempty"`
+	Cash       int64  `json:"cash"`
+	BoxesLeft  int64  `json:"boxesLeft"`
+	BoxesBack  int64  `json:"boxesBack"`
+	Tray25     int64  `json:"tray25"`
+	Tray30     int64  `json:"tray30"`
+	Night      int    `json:"night"`
+	Delivered  int64  `json:"delivered,omitempty"`
+	Stopped    int64  `json:"stopped,omitempty"`
 }
 
 // Route é o snapshot enviado pelo aplicativo.
@@ -49,6 +53,8 @@ type Route struct {
 	ID       int64     `json:"id"`
 	Name     string    `json:"name"`
 	State    string    `json:"state"`
+	Started  int64     `json:"started,omitempty"`
+	Ended    int64     `json:"ended,omitempty"`
 	Location *Location `json:"location,omitempty"`
 	Stops    []Stop    `json:"stops"`
 }
@@ -77,6 +83,9 @@ func (r Route) validate() error {
 	if r.ID < 0 {
 		return errRouteID
 	}
+	if !validMillis(r.Started) || !validMillis(r.Ended) {
+		return errRouteTime
+	}
 	if r.Name == "" {
 		return errRouteName
 	}
@@ -102,6 +111,10 @@ func (r Route) validate() error {
 	return nil
 }
 
+func validMillis(value int64) bool {
+	return value >= 0 && value <= 32_503_680_000_000
+}
+
 func (l *Location) validate() error {
 	if l == nil {
 		return nil
@@ -118,6 +131,9 @@ func (l *Location) validate() error {
 func (s Stop) validate() error {
 	if s.Name == "" {
 		return errRouteStop
+	}
+	if !validMillis(s.Delivered) || !validMillis(s.Stopped) {
+		return errRouteTime
 	}
 	switch s.Status {
 	case "pending", "done", "partial", "failed", "closed", "later":

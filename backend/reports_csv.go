@@ -61,30 +61,23 @@ func (s *Server) handleReportCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	out.Write([]string{"Viagem", "ID", "Motorista", "Atualizado", "Cliente", "Endereço", "Situação", "Pagamento", "Dinheiro (R$)", "Caixas deixadas", "Caixas recolhidas", "Telas 25", "Telas 30", "Faltou", "Telas à noite", "Pontos GPS"})
+	out.Write([]string{"Data", "Rota", "Saída", "Nº", "Cliente", "Situação", "Pagamento", "Entrega", "Chegada", "Obs. do cliente", "Obs. da entrega", "Telas à noite"})
 	for _, row := range data.Rows {
-		for _, stop := range row.Route.Stops {
-			payment := strings.TrimSpace(stop.Payment)
-			if payment == "" {
-				payment = "Não informado"
-			}
+		started := routeStarted(row.Route, row.Updated)
+		for i, stop := range row.Route.Stops {
 			out.Write([]string{
+				reportDate(started),
 				row.Route.Name,
-				fmt.Sprintf("%d", row.Route.ID),
-				row.Device,
-				time.Unix(row.Updated, 0).Local().Format("02/01/2006 15:04"),
+				reportClock(started),
+				fmt.Sprintf("%d", i+1),
 				stop.Name,
-				stop.Address,
-				statusLabel(stop.Status),
-				payment,
-				moneyCSV(stop.Cash),
-				fmt.Sprintf("%d", stop.BoxesLeft),
-				fmt.Sprintf("%d", stop.BoxesBack),
-				fmt.Sprintf("%d", stop.Tray25),
-				fmt.Sprintf("%d", stop.Tray30),
-				stop.Missing,
+				paymentState(stop),
+				paymentMethodLabel(stop),
+				deliveryLine(stop),
+				arrivalClock(stop),
+				clientObservation(stop),
+				strings.Join(deliveryLines(stop), " · "),
 				nightLabel(stop.Night),
-				fmt.Sprintf("%d", row.Points),
 			})
 		}
 	}

@@ -312,7 +312,7 @@ func TestReportsCSV(t *testing.T) {
 	if !strings.Contains(resp.Header.Get("Content-Disposition"), ".csv") {
 		t.Fatalf("disposition: %s", resp.Header.Get("Content-Disposition"))
 	}
-	for _, want := range []string{"Viagem;ID;Motorista", "Padaria Central", "Rua A, 10", "Dinheiro", "R$"} {
+	for _, want := range []string{"Data;Rota;Saída", "Padaria Central", "Confeitaria", "Pago;PIX", "concluída às 07:41", "Dinheiro", "R$"} {
 		if !bytes.Contains(body, []byte(want)) {
 			t.Fatalf("CSV sem %q", want)
 		}
@@ -625,5 +625,22 @@ func TestPanelMarksStaleRouteOffline(t *testing.T) {
 	}
 	if panel.ActiveDrivers != 0 {
 		t.Fatalf("rota antiga não deveria estar online: %d", panel.ActiveDrivers)
+	}
+}
+
+func TestReportPrintLayout(t *testing.T) {
+	srv, _ := testServer(t)
+	post := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	post.Body.Close()
+	resp := doBasic(t, "GET", srv.URL+"/relatorios", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("relatórios: %d", resp.StatusCode)
+	}
+	for _, want := range []string{"print-report", "SAINTDENI ROTAS", "Confeitaria", "concluída às 07:41", "Obs. do cliente", "Recolhi 2 caixas"} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Fatalf("impressão sem %q", want)
+		}
 	}
 }

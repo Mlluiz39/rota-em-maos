@@ -2,7 +2,7 @@
 
 Para publicar em uma VPS com HTTPS, systemd, Caddy e backup, siga [`DEPLOY.md`](DEPLOY.md).
 
-Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesmos endpoints, as mesmas credenciais e o mesmo banco SQLite — o aplicativo Android **0.23.4** é compatível com a mesma API.
+Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesmos endpoints, as mesmas credenciais e o mesmo banco SQLite — o aplicativo Android **0.23.5** é compatível com a mesma API.
 
 ## O que muda em relação ao Python
 
@@ -86,12 +86,12 @@ A aba **Relatórios** está disponível em `/relatorios`, com o mesmo layout: re
 
 - O backend grava um ponto em `route_points` a cada localização nova recebida; o histórico é usado na contagem de pontos e no detalhe.
 - O app **0.23.3** envia o **id do cliente**, o **endereço** e a **forma de pagamento** de cada parada. Snapshots antigos continuam válidos: pagamento vazio aparece como “Não informado”.
-- `/relatorios` mostra viagens, paradas atendidas, recebimentos, pontos GPS, métodos de pagamento, caixas/telas, a linha do tempo e o **histórico de alterações**.
+- `/relatorios` mostra viagens, paradas atendidas, recebimentos, pontos GPS, métodos de pagamento, caixas/telas, a linha do tempo e o **histórico de alterações**. O **Imprimir / PDF** usa o formato consolidado do exemplo, com uma seção por rota.
 - `route_versions` guarda uma versão quando muda algo operacional (rota, paradas, status, pagamento, valores). Apenas a posição mudando não cria versão: isso fica em `route_points`.
 - `stop_events` guarda cada alteração de parada com data, cliente, campo, valor anterior e novo. O detalhe da viagem mostra as últimas 30 alterações.
-- **Baixar CSV** exporta uma linha por parada; **Resumo CSV** exporta uma linha por viagem; na aba **Caixas e Telas**, o download sai como resumo de embalagens por viagem. Os arquivos usam UTF-8 com BOM e separador `;`, prontos para Excel/LibreOffice.
+- **Baixar CSV** exporta uma linha por parada no mesmo formato do relatório impresso: data, rota, saída, número, cliente, situação, pagamento, entrega, chegada, observação do cliente, observação da entrega e telas à noite. **Resumo CSV** exporta uma linha por viagem; na aba **Caixas e Telas**, o download sai como resumo de embalagens por viagem. Os arquivos usam UTF-8 com BOM e separador `;`.
 - **Pontos CSV** baixa o histórico de GPS da viagem selecionada; **Histórico CSV** baixa as alterações de parada dessa viagem.
-- **Imprimir / PDF** abre a impressão do navegador com o layout limpo; escolha “Salvar como PDF” para gerar o arquivo.
+- **Imprimir / PDF** gera o relatório consolidado no layout do PDF de exemplo: cabeçalho SaintDeni, rotas em maiúsculas, cartões numerados por parada, situação de pagamento, entrega/chegada, observações e caixas/telas.
 - O filtro por rota e a seleção da viagem são feitos por query string; o painel ao vivo continua em `/`.
 
 ## Tempo real

@@ -1,4 +1,4 @@
-# SaintDeni Rotas 0.23.4 — GPS em segundo plano, rotas e relatórios
+# SaintDeni Rotas 0.23.5 — GPS em segundo plano, rotas e relatórios
 
 Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário, carga do dia, conferência de nota com assinatura e relatório em PDF. O app funciona sozinho; opcionalmente envia a operação para o painel do gestor em Go (`backend/`). A única chamada externa opcional do app é a leitura de nota por foto, que usa a chave Gemini informada por você em Configurações e pode ser desligada.
 
@@ -10,7 +10,7 @@ Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário
 - **Android 14/15**: declara `foregroundServiceType="location"` e as permissões `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` e `POST_NOTIFICATIONS`; o app pede a permissão de notificação ao iniciar.
 - **Fechar a tela de tarefas não para mais o GPS**: o serviço continua com `stopWithTask="false"`. Para parar de verdade, use **Pausar** na notificação, **Pausar GPS** no mapa ou **Sair do aplicativo → Sair e parar**.
 - **Envio ao painel**: 5 s com rota aberta, 30 s sem rota, com recuo de 30 s quando o servidor está fora. O snapshot agora leva também o **id do cliente**, o **endereço** e a **forma de pagamento** de cada parada, usados na auditoria e nos relatórios.
-- **Painel com o layout Saint Deni**: sidebar, resumo operacional, mapa da rota ativa, motoristas conectados e linha do tempo das paradas, em CSS próprio e sem CDN. A aba **Relatórios** mostra viagens, paradas, pagamentos, caixas/telas e pontos GPS, com histórico de alterações, download em CSV e impressão/PDF. Detalhes em [`backend/README.md`](backend/README.md).
+- **Painel com o layout Saint Deni**: sidebar, resumo operacional, mapa da rota ativa, motoristas conectados e linha do tempo das paradas, em CSS próprio e sem CDN. A aba **Relatórios** mostra viagens, paradas, pagamentos, caixas/telas e pontos GPS, com histórico de alterações, download em CSV e impressão/PDF. O CSV detalhado e o **Imprimir / PDF** seguem o formato do relatório consolidado de exemplo, com uma seção por rota e cartões numerados por parada. Detalhes em [`backend/README.md`](backend/README.md).
 
 ## Novidades da versão 0.22
 

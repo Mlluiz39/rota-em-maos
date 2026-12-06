@@ -15,3 +15,6 @@ pdf/
 Roteiro_*.pdf
 observacoes-entregas-*.pdf
 relatorio-*.pdf
+
+# exemplo local de relatório (contém dados de clientes)
+example/

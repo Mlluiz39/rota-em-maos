@@ -26,7 +26,7 @@ final class OperationSync {
     static JSONObject snapshot(Store db,JSONObject trip,Location live) throws Exception {
         long id=trip.getLong("id");
         JSONArray stops=new JSONArray();
-        for(JSONObject row:db.rows("SELECT c.name,c.address,s.client,s.payment_method AS payment,s.status,s.delivered,s.missing_items AS missing,s.cash_cents AS cash,s.night_trays AS night,"+
+        for(JSONObject row:db.rows("SELECT c.name,c.address,c.note AS clientNote,s.client,s.payment_method AS payment,s.status,s.delivered,s.stopped_at AS stopped,s.delivery_note AS note,s.missing_items AS missing,s.cash_cents AS cash,s.night_trays AS night,"+
             "COALESCE(SUM(CASE WHEN m.container='caixa' AND m.kind='left' THEN m.qty END),0) boxesLeft,"+
             "COALESCE(SUM(CASE WHEN m.container='caixa' AND m.kind='collected' THEN m.qty END),0) boxesBack,"+
             "COALESCE(SUM(CASE WHEN m.container='tela25' AND m.kind='left' THEN m.qty END),0) tray25,"+
@@ -34,11 +34,11 @@ final class OperationSync {
             "FROM stops s JOIN clients c ON c.id=s.client LEFT JOIN movements m ON m.trip=s.trip AND m.client=s.client "+
             "WHERE s.trip=? GROUP BY s.id ORDER BY s.position,s.id",String.valueOf(id))){
             if(row.optLong("delivered")>0&&row.optString("status").equals("pending"))row.put("status","done");
-            row.remove("delivered");
             stops.put(row);
         }
         JSONObject data=new JSONObject().put("id",id).put("name",trip.getString("name"))
-            .put("state",trip.getString("state")).put("stops",stops);
+            .put("state",trip.getString("state")).put("stops",stops)
+            .put("started",trip.optLong("started")).put("ended",trip.optLong("ended"));
         var points=db.rows("SELECT lat,lon,time FROM points WHERE trip=? ORDER BY id DESC LIMIT 1",String.valueOf(id));
         JSONObject location=points.isEmpty()?null:points.get(0);
         if(live!=null&&(location==null||live.getTime()>location.optLong("time")))
@@ -52,7 +52,7 @@ final class OperationSync {
         String key=settings.getString("token","");
         long since=settings.getLong("since",System.currentTimeMillis());
         boolean sent=false;
-        for(JSONObject trip:db.rows("SELECT id,name,state FROM trips WHERE state!='done' OR ended>=? ORDER BY id DESC",String.valueOf(since))){
+        for(JSONObject trip:db.rows("SELECT id,name,state,started,ended FROM trips WHERE state!='done' OR ended>=? ORDER BY id DESC",String.valueOf(since))){
             long id=trip.getLong("id");
             boolean done="done".equals(trip.getString("state"));
             byte[] payload=snapshot(db,trip,id==liveTrip&&!done?live:null).toString().getBytes(StandardCharsets.UTF_8);

@@ -16,28 +16,43 @@ import (
 var reportsHTML string
 
 var reportsTmpl = template.Must(template.New("relatorios").Funcs(template.FuncMap{
-	"money":       money,
-	"stamp":       stamp,
-	"stampFull":   stampFull,
-	"status":      statusLabel,
-	"night":       nightLabel,
-	"state":       stateLabel,
-	"stateClass":  reportStateClass,
-	"statusClass": statusClass,
-	"container":   containerLine,
-	"reportURL":   reportURL,
+	"money":         money,
+	"stamp":         stamp,
+	"stampFull":     stampFull,
+	"status":        statusLabel,
+	"night":         nightLabel,
+	"state":         stateLabel,
+	"stateClass":    reportStateClass,
+	"statusClass":   statusClass,
+	"container":     containerLine,
+	"reportURL":     reportURL,
+	"upper":         strings.ToUpper,
+	"inc":           func(i int) int { return i + 1 },
+	"msDate":        reportDate,
+	"msClock":       reportClock,
+	"routeDate":     routeDate,
+	"routeClock":    routeClock,
+	"paymentStatus": paymentState,
+	"paymentClass":  paymentStateClass,
+	"paymentMethod": paymentMethodLabel,
+	"clientObs":     clientObservation,
+	"deliveryLine":  deliveryLine,
+	"deliveryLines": deliveryLines,
+	"arrivalClock":  arrivalClock,
+	"today":         todayLabel,
 }).Parse(reportsHTML))
 
 type reportData struct {
-	Stats    reportStats
-	Rows     []reportRow
-	Selected *reportRow
-	Events   []stopEvent
-	Filter   string
-	Filters  []filterLink
-	Tab      string
-	Methods  []methodStat
-	At       string
+	Stats     reportStats
+	Rows      []reportRow
+	Selected  *reportRow
+	Events    []stopEvent
+	Filter    string
+	Filters   []filterLink
+	Tab       string
+	Methods   []methodStat
+	At        string
+	PrintDate string
 }
 
 type reportStats struct {
@@ -217,6 +232,24 @@ func (s *Server) buildReport(ctx context.Context, tab, filter, device string, id
 			data.Selected = &data.Rows[i]
 			break
 		}
+	}
+	if len(data.Rows) > 0 {
+		first, last := routeStarted(data.Rows[0].Route, data.Rows[0].Updated), routeStarted(data.Rows[0].Route, data.Rows[0].Updated)
+		for _, row := range data.Rows[1:] {
+			started := routeStarted(row.Route, row.Updated)
+			if started < first {
+				first = started
+			}
+			if started > last {
+				last = started
+			}
+		}
+		data.PrintDate = reportDate(first)
+		if reportDate(first) != reportDate(last) {
+			data.PrintDate += " a " + reportDate(last)
+		}
+	} else {
+		data.PrintDate = todayLabel()
 	}
 	if data.Selected == nil && len(data.Rows) > 0 {
 		data.Selected = &data.Rows[0]

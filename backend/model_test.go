@@ -9,9 +9,10 @@ const validRouteJSON = `{
   "id": 1,
   "name": "Massas • Mauá",
   "state": "active",
+  "started": 1796464260000,
   "location": {"lat": -23.6, "lon": -46.4, "time": 10000},
   "stops": [
-    {"name":"Padaria Central","address":"Rua A, 10","payment":"Dinheiro","status":"done","missing":"","cash":2850,"boxesLeft":4,"boxesBack":2,"tray25":1,"tray30":0,"night":1},
+    {"name":"Padaria Central","address":"Rua A, 10","clientNote":"Confeitaria","payment":"Dinheiro","status":"done","missing":"","note":"Recolhi 2 caixas","cash":2850,"boxesLeft":4,"boxesBack":2,"tray25":1,"tray30":0,"night":1,"delivered":1796467260000,"stopped":1796466900000},
     {"name":"Mercado","address":"Rua B, 20","payment":"PIX","status":"pending","missing":"","cash":0,"boxesLeft":2,"boxesBack":0,"tray25":0,"tray30":2,"night":-1}
   ]
 }`
@@ -26,6 +27,9 @@ func TestDecodeRouteValid(t *testing.T) {
 	}
 	if route.Location == nil || route.Location.Time != 10000 {
 		t.Fatalf("posição inesperada: %+v", route.Location)
+	}
+	if route.Started != 1796464260000 || route.Stops[0].Delivered != 1796467260000 || route.Stops[0].ClientNote != "Confeitaria" {
+		t.Fatalf("campos de relatório ausentes: %+v", route)
 	}
 }
 
