@@ -365,3 +365,7 @@ button{font:inherit;cursor:pointer}
 .client-visit .print-pay.paid{color:#1D6B4C}
 .client-visit .print-pay.pending{color:#B36B05}
 @media print{.client-page .topbar,.topbar{display:none!important}}
+.stop-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.client-open{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--outline);border-radius:999px;padding:3px 7px;color:var(--pine);background:var(--surface);font-size:9px;font-weight:700;white-space:nowrap}
+.client-open:hover{background:var(--container);border-color:var(--pine)}
+.client-open svg{width:11px;height:11px}

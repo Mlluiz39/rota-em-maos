@@ -638,7 +638,7 @@ func TestReportPrintLayout(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("relatórios: %d", resp.StatusCode)
 	}
-	for _, want := range []string{"print-report", "SAINTDENI ROTAS", "Confeitaria", "concluída às 07:41", "Obs. do cliente", "Recolhi 2 caixas", "Limpar relatórios", "Editar", "Apagar viagem"} {
+	for _, want := range []string{"print-report", "SAINTDENI ROTAS", "Confeitaria", "concluída às 07:41", "Obs. do cliente", "Recolhi 2 caixas", "Limpar relatórios", "Editar", "Apagar viagem", "Ficha / PDF"} {
 		if !bytes.Contains(body, []byte(want)) {
 			t.Fatalf("impressão sem %q", want)
 		}

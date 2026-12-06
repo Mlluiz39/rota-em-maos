@@ -164,7 +164,13 @@
               {{range .Route.Stops}}
               <li class="stop {{statusClass .Status}}">
                 <div class="stop-head">
-                  <strong><a class="client-link" href="{{clientURL .}}">{{.Name}}</a></strong>
+                  <div class="stop-title">
+                    <strong><a class="client-link" href="{{clientURL .}}">{{.Name}}</a></strong>
+                    <a class="client-open" href="{{clientURL .}}" title="Abrir histórico do cliente e imprimir" aria-label="Abrir ficha do cliente {{.Name}} para imprimir">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v6H7z"/></svg>
+                      Ficha / PDF
+                    </a>
+                  </div>
                   <span class="chips">
                     {{if .Payment}}<span class="chip">{{.Payment}}</span>{{end}}
                     <span class="chip money">{{if .Cash}}{{money .Cash}}{{else}}—{{end}}</span>
