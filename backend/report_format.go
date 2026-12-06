@@ -121,10 +121,11 @@ func deliveryLines(s Stop) []string {
 	if s.BoxesLeft > 0 && !strings.Contains(noteLower, "deixei") {
 		lines = append(lines, fmt.Sprintf("Deixei %d %s", s.BoxesLeft, plural(s.BoxesLeft, "caixa", "caixas")))
 	}
-	if s.Tray25 > 0 {
+	traysInNote := strings.Contains(noteLower, "deixei") && strings.Contains(noteLower, "tela")
+	if s.Tray25 > 0 && !traysInNote {
 		lines = append(lines, fmt.Sprintf("Deixei %d %s de 25", s.Tray25, plural(s.Tray25, "tela", "telas")))
 	}
-	if s.Tray30 > 0 {
+	if s.Tray30 > 0 && !traysInNote {
 		lines = append(lines, fmt.Sprintf("Deixei %d %s de 30", s.Tray30, plural(s.Tray30, "tela", "telas")))
 	}
 	if missing := strings.TrimSpace(s.Missing); missing != "" && !strings.Contains(noteLower, "falt") {
