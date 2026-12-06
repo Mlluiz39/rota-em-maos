@@ -1,6 +1,6 @@
 # Painel do gestor · Go
 
-Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesmos endpoints, as mesmas credenciais e o mesmo banco SQLite — o aplicativo Android **0.23.2** é compatível com a mesma API.
+Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesmos endpoints, as mesmas credenciais e o mesmo banco SQLite — o aplicativo Android **0.23.3** é compatível com a mesma API.
 
 ## O que muda em relação ao Python
 
@@ -31,7 +31,7 @@ cd backend
 
 O painel fica em `http://127.0.0.1:8765`. Entre com usuário **gestor** e a senha do campo `gestor` em `data/acesso.json`.
 
-Cadastre os outros cinco motoristas, cada um com uma chave própria:
+Cadastre os outros cinco motoristas, cada um com um código próprio:
 
 ```sh
 ./painel add-device --name "Motorista 2"
@@ -41,7 +41,7 @@ Cadastre os outros cinco motoristas, cada um com uma chave própria:
 ./painel add-device --name "Motorista 6"
 ```
 
-As chaves ficam em `data/acesso.json` (permissão `0600`). Não versione essa pasta.
+As chaves longas e os códigos de 6 dígitos ficam em `data/acesso.json` (permissão `0600`). Não versione essa pasta. Abra **`/parear`** no painel para ver os códigos.
 
 ## Reaproveitar os dados do backend Python
 
@@ -62,7 +62,9 @@ Com o celular por USB e depuração USB autorizada:
 adb reverse tcp:8765 tcp:8765
 ```
 
-No app: **Mais → Painel do gestor**, endereço `http://localhost:8765` e a chave do aparelho. Toque em **Conectar**. Repita para os seis celulares, cada um com seu nome e chave.
+Abra **`/parear`** no navegador do gestor, copie o **código de 6 dígitos** do aparelho e, no app, use **Mais → Painel do gestor**, endereço `http://localhost:8765` e esse código. Toque em **Conectar**. Repita para os seis celulares.
+
+O código funciona como uma senha curta; o token longo antigo continua aceito para compatibilidade. Se um código vazar, use **Gerar novo código** em `/parear`; o celular antigo para de enviar até receber o novo. Tentativas erradas são limitadas a 12 por minuto por IP.
 
 Fora do USB, use um domínio HTTPS com proxy reverso para `127.0.0.1:8765` e informe esse endereço no app.
 
@@ -75,7 +77,7 @@ A aba **Relatórios** está disponível em `/relatorios`, com o mesmo layout: re
 ## Relatórios
 
 - O backend grava um ponto em `route_points` a cada localização nova recebida; o histórico é usado na contagem de pontos e no detalhe.
-- O app **0.23.2** envia o **id do cliente**, o **endereço** e a **forma de pagamento** de cada parada. Snapshots antigos continuam válidos: pagamento vazio aparece como “Não informado”.
+- O app **0.23.3** envia o **id do cliente**, o **endereço** e a **forma de pagamento** de cada parada. Snapshots antigos continuam válidos: pagamento vazio aparece como “Não informado”.
 - `/relatorios` mostra viagens, paradas atendidas, recebimentos, pontos GPS, métodos de pagamento, caixas/telas, a linha do tempo e o **histórico de alterações**.
 - `route_versions` guarda uma versão quando muda algo operacional (rota, paradas, status, pagamento, valores). Apenas a posição mudando não cria versão: isso fica em `route_points`.
 - `stop_events` guarda cada alteração de parada com data, cliente, campo, valor anterior e novo. O detalhe da viagem mostra as últimas 30 alterações.

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Parear aparelho · SaintDeni</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V9l6-4 5 3 5-2v9l-5 2-5-3-6 3z"/><path d="M10 5v9M15 8v9"/></svg>
+        </div>
+        <div><strong>Saint Deni</strong><small>Rota em Mãos</small></div>
+      </div>
+      <nav aria-label="Principal">
+        <a class="nav" href="/"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>Painel ao vivo</a>
+        <a class="nav" href="/relatorios"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 19V9M12 19V5M19 19v-7"/></svg></span>Relatórios</a>
+        <a class="nav active" href="/parear" aria-current="page"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h10v10H7z"/><path d="M4 10V4h6M20 14v6h-6"/></svg></span>Parear aparelho</a>
+      </nav>
+    </div>
+    <div class="sidebar-foot"><span class="dot"></span><div><strong>Pronto para conectar</strong><small>Use o código de 6 dígitos</small></div></div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div>
+        <h1>Parear aparelho</h1>
+        <p>Conecte o celular do motorista ao painel com um código curto</p>
+      </div>
+      <div class="top-actions"><a class="ghost" href="/">Voltar ao painel</a></div>
+    </header>
+    <main class="content">
+      <section class="panel pair-address">
+        <div>
+          <p class="eyebrow">Endereço do servidor</p>
+          <p class="pair-url" id="server-url">{{.Address}}</p>
+        </div>
+        <button class="ghost" type="button" data-copy="{{.Address}}">Copiar endereço</button>
+      </section>
+
+      <section class="pair-grid" aria-label="Aparelhos">
+        {{range .Devices}}
+        <article class="panel pair-card">
+          <div class="pair-card-head">
+            <div><p class="eyebrow">Aparelho</p><h2>{{.Name}}</h2></div>
+            <span class="pair-badge">6 dígitos</span>
+          </div>
+          <p class="pair-label">Código deste aparelho</p>
+          <div class="pair-code">{{.Code}}</div>
+          <div class="pair-actions">
+            <button class="ghost" type="button" data-copy="{{.Code}}">Copiar código</button>
+            <form method="post" action="/parear">
+              <input type="hidden" name="nome" value="{{.Name}}">
+              <button class="ghost" type="submit">Gerar novo código</button>
+            </form>
+          </div>
+        </article>
+        {{else}}
+        <section class="panel"><div class="empty-state"><h2>Nenhum aparelho cadastrado</h2><p>Cadastre um aparelho no servidor com <code>./painel add-device --name "Motorista 1"</code>.</p></div></section>
+        {{end}}
+      </section>
+
+      <section class="panel pair-help">
+        <h2>Como conectar</h2>
+        <ol>
+          <li>No celular, abra <strong>Mais → Painel do gestor</strong>.</li>
+          <li>Digite o endereço acima. No USB, use <code>http://localhost:8765</code> após <code>adb reverse tcp:8765 tcp:8765</code>.</li>
+          <li>Digite o código de 6 dígitos deste aparelho.</li>
+          <li>Toque em <strong>Conectar</strong>.</li>
+        </ol>
+        <p class="pair-note">O código funciona como uma senha curta. Se vazar, gere um novo; o celular antigo para de enviar até receber o novo código.</p>
+      </section>
+    </main>
+  </div>
+</div>
+<script>
+document.querySelectorAll("[data-copy]").forEach(function(button){
+  var label=button.textContent;
+  button.addEventListener("click", async function(){
+    var value=button.getAttribute("data-copy");
+    try{await navigator.clipboard.writeText(value);button.textContent="Copiado";}
+    catch(_){button.textContent=value;}
+    setTimeout(function(){button.textContent=label;},1500);
+  });
+});
+</script>
+</body>
+</html>

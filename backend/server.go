@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -17,10 +19,54 @@ type Server struct {
 	creds    *credentials
 	hub      *hub
 	revision atomic.Int64
+
+	authMu    sync.Mutex
+	authFails map[string]authAttempt
+}
+
+type authAttempt struct {
+	count int
+	reset time.Time
 }
 
 func NewServer(store *Store, creds *credentials) *Server {
-	return &Server{store: store, creds: creds, hub: newHub()}
+	return &Server{store: store, creds: creds, hub: newHub(), authFails: map[string]authAttempt{}}
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err == nil {
+		return host
+	}
+	return r.RemoteAddr
+}
+
+func (s *Server) authAllowed(ip string) bool {
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	attempt, ok := s.authFails[ip]
+	if !ok || time.Now().After(attempt.reset) {
+		return true
+	}
+	return attempt.count < 12
+}
+
+func (s *Server) authFailed(ip string) {
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	now := time.Now()
+	attempt := s.authFails[ip]
+	if attempt.reset.IsZero() || now.After(attempt.reset) {
+		attempt = authAttempt{reset: now.Add(time.Minute)}
+	}
+	attempt.count++
+	s.authFails[ip] = attempt
+}
+
+func (s *Server) authOK(ip string) {
+	s.authMu.Lock()
+	delete(s.authFails, ip)
+	s.authMu.Unlock()
 }
 
 type livePayload struct {
@@ -37,6 +83,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/", s.handleRoot)
 	mux.HandleFunc("/acompanhar", s.handleAcompanhar)
 	mux.HandleFunc("/relatorios", s.handleReports)
+	mux.HandleFunc("/parear", s.handlePair)
 	mux.HandleFunc("/relatorios.csv", s.handleReportCSV)
 	mux.HandleFunc("/relatorios/pontos.csv", s.handlePointsCSV)
 	mux.HandleFunc("/relatorios/historico.csv", s.handleHistoryCSV)
@@ -228,11 +275,19 @@ func (s *Server) handleRoute(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "método não permitido", http.StatusMethodNotAllowed)
 		return
 	}
+	ip := clientIP(r)
+	if !s.authAllowed(ip) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, "muitas tentativas; aguarde um minuto", http.StatusTooManyRequests)
+		return
+	}
 	device, ok := s.creds.device(r)
 	if !ok {
+		s.authFailed(ip)
 		http.Error(w, "não autorizado", http.StatusUnauthorized)
 		return
 	}
+	s.authOK(ip)
 	body := http.MaxBytesReader(w, r.Body, 2<<20)
 	route, err := decodeRoute(body)
 	if err != nil {
@@ -271,10 +326,18 @@ func (s *Server) handleConnection(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "método não permitido", http.StatusMethodNotAllowed)
 		return
 	}
+	ip := clientIP(r)
+	if !s.authAllowed(ip) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, "muitas tentativas; aguarde um minuto", http.StatusTooManyRequests)
+		return
+	}
 	if _, ok := s.creds.device(r); !ok {
+		s.authFailed(ip)
 		http.Error(w, "não autorizado", http.StatusUnauthorized)
 		return
 	}
+	s.authOK(ip)
 	w.WriteHeader(http.StatusNoContent)
 }
 

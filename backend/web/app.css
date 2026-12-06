@@ -229,3 +229,20 @@ button{font:inherit;cursor:pointer}
 .history-list strong{display:block;font-size:10.5px}
 .history-list span{color:var(--muted)}
 @media print{.history-list{max-height:none;overflow:visible}}
+.pair-address{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;flex-wrap:wrap}
+.pair-url{font-family:var(--font-mono);font-size:15px;margin:4px 0 0;color:var(--ink);word-break:break-all}
+.pair-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.pair-card{padding:16px}
+.pair-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.pair-card h2{font-family:var(--font-head);font-size:17px;margin:2px 0 0}
+.pair-badge{background:var(--container);border-radius:999px;padding:3px 8px;color:var(--muted);font-size:10px;font-weight:600;white-space:nowrap}
+.pair-label{color:var(--muted);font-size:11px;margin:16px 0 4px}
+.pair-code{font-family:var(--font-mono);font-size:34px;font-weight:600;letter-spacing:.18em;color:var(--pine);background:var(--container);border:1px solid var(--outline);border-radius:12px;padding:10px 14px;text-align:center;user-select:all}
+.pair-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.pair-actions form{margin:0}
+.pair-help{padding:18px;margin-top:14px}
+.pair-help h2{font-family:var(--font-head);font-size:18px;margin:0 0 8px}
+.pair-help ol{margin:0;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.8}
+.pair-help code{font-family:var(--font-mono);font-size:12px;background:var(--container);padding:2px 5px;border-radius:5px;color:var(--ink)}
+.pair-note{color:var(--muted);font-size:12px;margin:12px 0 0}
+.pair-actions .ghost{background:var(--surface)}

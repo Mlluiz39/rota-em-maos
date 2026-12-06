@@ -1,4 +1,4 @@
-# SaintDeni Rotas 0.23.2 — GPS em segundo plano, rotas e relatórios
+# SaintDeni Rotas 0.23.3 — GPS em segundo plano, rotas e relatórios
 
 Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário, carga do dia, conferência de nota com assinatura e relatório em PDF. O app funciona sozinho; opcionalmente envia a operação para o painel do gestor em Go (`backend/`). A única chamada externa opcional do app é a leitura de nota por foto, que usa a chave Gemini informada por você em Configurações e pode ser desligada.
 
@@ -66,13 +66,13 @@ go build -o painel .
 ./painel serve
 ```
 
-O painel abre em `http://127.0.0.1:8765`. Para o celular por USB:
+O painel abre em `http://127.0.0.1:8765`. Abra **`/parear`** para ver o código de 6 dígitos de cada aparelho. Para o celular por USB:
 
 ```sh
 adb reverse tcp:8765 tcp:8765
 ```
 
-No app: **Mais → Painel do gestor**, endereço `http://localhost:8765` e a chave do aparelho. Para uso fora do computador, publique atrás de HTTPS.
+No app: **Mais → Painel do gestor**, endereço `http://localhost:8765` e o **código de 6 dígitos** mostrado em `/parear`. Para uso fora do computador, publique atrás de HTTPS.
 
 O painel usa SSE: a tela do gestor e o mapa ao vivo recebem a atualização assim que o celular envia, sem polling. O banco usa WAL, `busy_timeout` e escrita serializada; é dimensionado para 6 motoristas e um gestor.
 

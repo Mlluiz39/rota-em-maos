@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -358,5 +359,61 @@ func TestAuditExports(t *testing.T) {
 	resp.Body.Close()
 	if !bytes.Contains(body, []byte("Histórico de alterações")) {
 		t.Fatal("a tela de relatórios não exibiu o histórico")
+	}
+}
+
+func TestPairPageAndRotate(t *testing.T) {
+	srv, _ := testServer(t)
+	resp := doBasic(t, "GET", srv.URL+"/parear", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("parear: %d", resp.StatusCode)
+	}
+	if !bytes.Contains(body, []byte("Parear aparelho")) || !bytes.Contains(body, []byte("Código deste aparelho")) {
+		t.Fatal("página de pareamento incompleta")
+	}
+	code := regexp.MustCompile(`\b\d{6}\b`).Find(body)
+	if code == nil {
+		t.Fatal("nenhum código de 6 dígitos na página")
+	}
+
+	client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
+	req, _ := http.NewRequest("POST", srv.URL+"/parear", strings.NewReader("nome=Van+1"))
+	req.SetBasicAuth("gestor", "secret")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("rotação: %d", resp.StatusCode)
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/parear", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if bytes.Equal(code, regexp.MustCompile(`\b\d{6}\b`).Find(body)) {
+		t.Fatal("código não mudou após rotação")
+	}
+}
+
+func TestBadDeviceCodesAreRateLimited(t *testing.T) {
+	srv, _ := testServer(t)
+	for i := 0; i < 12; i++ {
+		resp := do(t, "POST", srv.URL+"/api/conexao", "codigo-errado", nil)
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("tentativa %d: %d", i+1, resp.StatusCode)
+		}
+		resp.Body.Close()
+	}
+	resp := do(t, "POST", srv.URL+"/api/conexao", "codigo-errado", nil)
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("esperava 429 após 12 falhas, veio %d", resp.StatusCode)
+	}
+	if resp.Header.Get("Retry-After") == "" {
+		t.Fatal("Retry-After ausente")
 	}
 }

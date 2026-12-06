@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -26,12 +27,14 @@ const (
 type accessFile struct {
 	Gestor    string            `json:"gestor"`
 	Aparelhos map[string]string `json:"aparelhos"`
+	Codigos   map[string]string `json:"codigos,omitempty"`
 }
 
 type credentials struct {
 	path string
 
 	mu      sync.RWMutex
+	writeMu sync.Mutex
 	info    os.FileInfo
 	access  accessFile
 	loadErr error
@@ -159,7 +162,127 @@ func (c *credentials) device(r *http.Request) (string, bool) {
 			return name, true
 		}
 	}
+	for name, code := range a.Codigos {
+		if code != "" && subtle.ConstantTimeCompare([]byte(token), []byte(code)) == 1 {
+			return name, true
+		}
+	}
 	return "", false
+}
+
+func newCode(used map[string]bool) (string, error) {
+	for attempt := 0; attempt < 50; attempt++ {
+		n, err := rand.Int(rand.Reader, big.NewInt(900000))
+		if err != nil {
+			return "", err
+		}
+		code := fmt.Sprintf("%06d", n.Int64()+100000)
+		if !used[code] {
+			return code, nil
+		}
+	}
+	return "", errors.New("não foi possível gerar um código único")
+}
+
+func (c *credentials) saveAccess(a accessFile) error {
+	out, err := json.MarshalIndent(a, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := c.path + ".tmp"
+	if err := os.WriteFile(tmp, append(out, '\n'), 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, c.path); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	c.info = nil
+	c.access = a
+	c.loadErr = nil
+	c.mu.Unlock()
+	return nil
+}
+
+// ensureCodes cria códigos curtos para aparelhos antigos que só tinham token longo.
+func (c *credentials) ensureCodes() error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	a, err := c.get()
+	if err != nil {
+		return err
+	}
+	used := map[string]bool{}
+	for _, code := range a.Codigos {
+		if code != "" {
+			used[code] = true
+		}
+	}
+	if a.Codigos == nil {
+		a.Codigos = map[string]string{}
+	}
+	changed := false
+	for name := range a.Aparelhos {
+		if a.Codigos[name] != "" {
+			continue
+		}
+		code, err := newCode(used)
+		if err != nil {
+			return err
+		}
+		a.Codigos[name] = code
+		used[code] = true
+		changed = true
+	}
+	if changed {
+		return c.saveAccess(a)
+	}
+	return nil
+}
+
+func (c *credentials) codes() (map[string]string, error) {
+	if err := c.ensureCodes(); err != nil {
+		return nil, err
+	}
+	a, err := c.get()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for name, code := range a.Codigos {
+		out[name] = code
+	}
+	return out, nil
+}
+
+func (c *credentials) rotateCode(name string) (string, error) {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	a, err := c.get()
+	if err != nil {
+		return "", err
+	}
+	if _, ok := a.Aparelhos[name]; !ok {
+		return "", fmt.Errorf("aparelho %q não encontrado", name)
+	}
+	used := map[string]bool{}
+	for _, code := range a.Codigos {
+		if code != "" {
+			used[code] = true
+		}
+	}
+	code, err := newCode(used)
+	if err != nil {
+		return "", err
+	}
+	if a.Codigos == nil {
+		a.Codigos = map[string]string{}
+	}
+	a.Codigos[name] = code
+	if err := c.saveAccess(a); err != nil {
+		return "", err
+	}
+	return code, nil
 }
 
 func newToken() (string, error) {
@@ -182,6 +305,10 @@ func initAccess(path, deviceName string) error {
 	if err != nil {
 		return err
 	}
+	code, err := newCode(map[string]bool{})
+	if err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -195,6 +322,7 @@ func initAccess(path, deviceName string) error {
 	return enc.Encode(accessFile{
 		Gestor:    gestor,
 		Aparelhos: map[string]string{deviceName: device},
+		Codigos:   map[string]string{deviceName: code},
 	})
 }
 
@@ -220,12 +348,26 @@ func addDevice(path, name string) error {
 	if err != nil {
 		return err
 	}
+	used := map[string]bool{}
+	for _, code := range a.Codigos {
+		if code != "" {
+			used[code] = true
+		}
+	}
+	code, err := newCode(used)
+	if err != nil {
+		return err
+	}
 	a.Aparelhos[name] = token
-	tmp := path + ".tmp"
+	if a.Codigos == nil {
+		a.Codigos = map[string]string{}
+	}
+	a.Codigos[name] = code
 	out, err := json.MarshalIndent(a, "", "  ")
 	if err != nil {
 		return err
 	}
+	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, append(out, '\n'), 0o600); err != nil {
 		return err
 	}

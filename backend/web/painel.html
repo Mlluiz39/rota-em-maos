@@ -122,10 +122,10 @@
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 19V9M12 19V5M19 19v-7"/></svg></span>
           Relatórios
         </a>
-        <button class="nav" type="button" data-open-conectar>
+        <a class="nav" href="/parear">
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h10v10H7z"/><path d="M4 10V4h6M20 14v6h-6"/></svg></span>
           Parear aparelho
-        </button>
+        </a>
       </nav>
     </div>
     <div class="sidebar-foot">
@@ -142,10 +142,10 @@
       </div>
       <div class="top-actions">
         <span class="online" id="online">{{.ActiveDrivers}} motoristas online</span>
-        <button class="primary" type="button" data-open-conectar>
+        <a class="primary" href="/parear">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           Conectar motorista
-        </button>
+        </a>
       </div>
     </header>
 
@@ -187,25 +187,6 @@
   </div>
 </div>
 
-<dialog class="modal" id="conectar" aria-labelledby="conectar-title">
-  <div class="modal-inner">
-    <div class="modal-head">
-      <div>
-        <h2 id="conectar-title">Conectar motorista</h2>
-        <p>O celular envia a rota para este painel enquanto o app está aberto.</p>
-      </div>
-      <button class="close" type="button" data-close-conectar aria-label="Fechar">✕</button>
-    </div>
-    <ol>
-      <li>No celular, abra <strong>Mais → Painel do gestor</strong>.</li>
-      <li>Informe o endereço deste servidor e a chave do aparelho.</li>
-      <li>Toque em <strong>Conectar</strong>. Repita para cada motorista.</li>
-    </ol>
-    <p>Para cadastrar uma chave nova no servidor:</p>
-    <p><code>./painel add-device --name "Motorista 2"</code></p>
-    <p>As chaves ficam em <code>data/acesso.json</code>. Use HTTPS quando o celular não estiver no USB.</p>
-  </div>
-</dialog>
 
 <noscript><p style="padding:16px">Ative o JavaScript para ver as atualizações em tempo real.</p></noscript>
 
@@ -287,12 +268,6 @@
     if(href){history.replaceState(null,"",href);refresh();}
   });
 
-  var dialog=document.getElementById("conectar");
-  function openModal(){if(dialog&&dialog.showModal)dialog.showModal();}
-  function closeModal(){if(dialog&&dialog.close)dialog.close();}
-  document.querySelectorAll("[data-open-conectar]").forEach(function(button){button.addEventListener("click",openModal);});
-  document.querySelectorAll("[data-close-conectar]").forEach(function(button){button.addEventListener("click",closeModal);});
-  if(dialog)dialog.addEventListener("click",function(event){if(event.target===dialog)closeModal();});
 })();
 </script>
 </body>

@@ -39,6 +39,15 @@ func TestInitAndAddDevice(t *testing.T) {
 	if a.Aparelhos["Van 1"] == a.Aparelhos["Van 2"] {
 		t.Fatal("chaves deveriam ser diferentes")
 	}
+	if len(a.Codigos["Van 1"]) != 6 || a.Codigos["Van 1"] == a.Codigos["Van 2"] {
+		t.Fatalf("códigos: %+v", a.Codigos)
+	}
+	creds := newCredentials(path)
+	req := httptest.NewRequest(http.MethodPost, "/api/rota", nil)
+	req.Header.Set("Authorization", "Bearer "+a.Codigos["Van 1"])
+	if name, ok := creds.device(req); !ok || name != "Van 1" {
+		t.Fatalf("código curto deveria autenticar: %q %v", name, ok)
+	}
 }
 
 func TestSessionCookie(t *testing.T) {
@@ -92,5 +101,25 @@ func TestSessionExpires(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: value})
 	if creds.validSession(req, time.Now()) {
 		t.Fatal("sessão expirada deveria falhar")
+	}
+}
+
+func TestCodesAreCreatedForOldAccessFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "acesso.json")
+	if err := os.WriteFile(path, []byte(`{"gestor":"secret","aparelhos":{"Van 1":"long-token"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	creds := newCredentials(path)
+	codes, err := creds.codes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(codes["Van 1"]) != 6 {
+		t.Fatalf("código não gerado: %+v", codes)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/rota", nil)
+	req.Header.Set("Authorization", "Bearer "+codes["Van 1"])
+	if name, ok := creds.device(req); !ok || name != "Van 1" {
+		t.Fatalf("código migrado não autenticou: %q %v", name, ok)
 	}
 }

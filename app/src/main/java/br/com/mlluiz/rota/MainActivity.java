@@ -639,7 +639,8 @@ public final class MainActivity extends Activity implements LocationListener {
         EditText origin=new EditText(this),token=new EditText(this);
         origin.setSingleLine(true);origin.setHint("Endereço do servidor");
         origin.setText(settings.getString("origin",""));form.addView(origin);
-        token.setSingleLine(true);token.setHint("Chave deste aparelho");
+        form.addView(text("Código deste aparelho",14,INK));
+        token.setSingleLine(true);token.setHint("6 dígitos — veja em Parear aparelho");
         token.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         token.setText(settings.getString("token",""));form.addView(token);
         form.addView(text(settings.getString("status","Aguardando configuração"),14,MUTED));
@@ -650,7 +651,7 @@ public final class MainActivity extends Activity implements LocationListener {
         dialog.getButton(-1).setOnClickListener(v->{
             String address=origin.getText().toString().trim(),key=token.getText().toString().trim();
             try{OperationSync.endpoint(address);}catch(Exception e){origin.setError("Confira o endereço HTTPS ou localhost.");return;}
-            if(key.isEmpty()){token.setError("Informe a chave do aparelho.");return;}
+            if(key.isEmpty()){token.setError("Informe o código de 6 dígitos.");return;}
             if(!address.equals(settings.getString("origin",""))||!key.equals(settings.getString("token","")))
                 settings.edit().clear().putString("origin",address).putString("token",key).putLong("since",System.currentTimeMillis()).apply();
             nextOperationSync=0;syncOperation();dialog.dismiss();toast("Conexão configurada.");
