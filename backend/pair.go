@@ -96,15 +96,62 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 }
 
 func sameOrigin(r *http.Request) bool {
+	// Navegadores modernos dizem explicitamente se o POST é do mesmo site.
+	// Isso também cobre proxy reverso, onde Origin e Host podem diferir.
+	switch strings.ToLower(r.Header.Get("Sec-Fetch-Site")) {
+	case "same-origin", "none":
+		return true
+	case "cross-site", "same-site":
+		return false
+	}
+
 	origin := r.Header.Get("Origin")
 	if origin == "" {
 		return true
 	}
 	u, err := url.Parse(origin)
-	if err != nil {
+	if err != nil || u.Host == "" {
 		return false
 	}
-	return strings.EqualFold(u.Host, r.Host)
+	allowed := []string{r.Host}
+	for _, h := range strings.Split(r.Header.Get("X-Forwarded-Host"), ",") {
+		if h = strings.TrimSpace(h); h != "" {
+			allowed = append(allowed, h)
+		}
+	}
+	for _, host := range allowed {
+		if sameHost(u.Host, host) {
+			return true
+		}
+	}
+	return false
+}
+
+func sameHost(a, b string) bool {
+	a = strings.TrimSuffix(strings.ToLower(a), ".")
+	b = strings.TrimSuffix(strings.ToLower(b), ".")
+	if a == b {
+		return true
+	}
+	// Se um lado não tem porta, compara só o hostname.
+	ah, ap := splitHostPort(a)
+	bh, bp := splitHostPort(b)
+	return ah != "" && ah == bh && (ap == "" || bp == "" || ap == bp)
+}
+
+func splitHostPort(host string) (string, string) {
+	host = strings.TrimSpace(host)
+	if strings.HasPrefix(host, "[") {
+		if i := strings.LastIndex(host, "]"); i > 0 {
+			name := host[1:i]
+			port := strings.TrimPrefix(host[i+1:], ":")
+			return name, port
+		}
+	}
+	if i := strings.LastIndex(host, ":"); i > 0 && strings.Count(host, ":") == 1 {
+		return host[:i], host[i+1:]
+	}
+	return host, ""
 }
 
 func requestAddress(r *http.Request) string {

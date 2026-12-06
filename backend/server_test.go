@@ -514,3 +514,38 @@ func TestCSPAllowsSameOriginForms(t *testing.T) {
 		t.Fatalf("CSP bloqueia formulários: %s", csp)
 	}
 }
+
+func TestLoginOriginBehindProxy(t *testing.T) {
+	srv, _ := testServer(t)
+	client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
+
+	post := func(origin, fetchSite, forwardedHost string) int {
+		req, _ := http.NewRequest("POST", srv.URL+"/login", strings.NewReader("senha=secret"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		if fetchSite != "" {
+			req.Header.Set("Sec-Fetch-Site", fetchSite)
+		}
+		if forwardedHost != "" {
+			req.Header.Set("X-Forwarded-Host", forwardedHost)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	if got := post("http://localhost:9999", "same-origin", ""); got != http.StatusSeeOther {
+		t.Fatalf("same-origin com Origin divergente: %d", got)
+	}
+	if got := post("https://painel.exemplo.com", "same-origin", "painel.exemplo.com"); got != http.StatusSeeOther {
+		t.Fatalf("proxy com X-Forwarded-Host: %d", got)
+	}
+	if got := post("https://outro.site", "cross-site", ""); got != http.StatusForbidden {
+		t.Fatalf("cross-site deveria ser recusado: %d", got)
+	}
+}
