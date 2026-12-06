@@ -82,9 +82,14 @@
           <a class="tab{{if eq .Tab "viagens"}} active{{end}}" href="{{reportURL "viagens" .Filter "" 0}}" role="tab"{{if eq .Tab "viagens"}} aria-selected="true"{{end}}>Viagens e Paradas</a>
           <a class="tab{{if eq .Tab "caixas"}} active{{end}}" href="{{reportURL "caixas" .Filter "" 0}}" role="tab"{{if eq .Tab "caixas"}} aria-selected="true"{{end}}>Caixas e Telas</a>
         </div>
-        <div class="filters" aria-label="Filtrar por rota">
-          {{range .Filters}}<a class="filter{{if .Active}} active{{end}}" href="{{.Href}}">{{.Label}}</a>{{end}}
+        <div class="report-actions">
+          <a class="primary" href="/relatorios.csv?aba={{.Tab}}&amp;filtro={{.Filter | urlquery}}">Baixar CSV</a>
+          <a class="ghost" href="/relatorios.csv?formato=resumo&amp;aba={{.Tab}}&amp;filtro={{.Filter | urlquery}}">Resumo CSV</a>
+          <button class="ghost" type="button" onclick="window.print()">Imprimir / PDF</button>
         </div>
+      </div>
+      <div class="filters" aria-label="Filtrar por rota">
+        {{range .Filters}}<a class="filter{{if .Active}} active{{end}}" href="{{.Href}}">{{.Label}}</a>{{end}}
       </div>
 
       <div class="report-grid">

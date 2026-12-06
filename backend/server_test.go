@@ -287,3 +287,34 @@ func TestReportsAndPointHistory(t *testing.T) {
 		t.Fatal("aba de caixas não renderizou")
 	}
 }
+
+func TestReportsCSV(t *testing.T) {
+	srv, _ := testServer(t)
+	post := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	post.Body.Close()
+
+	resp := doBasic(t, "GET", srv.URL+"/relatorios.csv", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("CSV: %d", resp.StatusCode)
+	}
+	if !strings.Contains(resp.Header.Get("Content-Type"), "text/csv") {
+		t.Fatalf("content-type: %s", resp.Header.Get("Content-Type"))
+	}
+	if !strings.Contains(resp.Header.Get("Content-Disposition"), ".csv") {
+		t.Fatalf("disposition: %s", resp.Header.Get("Content-Disposition"))
+	}
+	for _, want := range []string{"Viagem;ID;Motorista", "Padaria Central", "Rua A, 10", "Dinheiro", "R$"} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Fatalf("CSV sem %q", want)
+		}
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/relatorios.csv?formato=resumo", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !bytes.Contains(body, []byte("Parciais;Pendentes")) || !bytes.Contains(body, []byte("Massas • Mauá")) {
+		t.Fatalf("resumo CSV inesperado: %s", body)
+	}
+}

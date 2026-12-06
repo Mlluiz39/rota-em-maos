@@ -77,6 +77,8 @@ A aba **Relatórios** está disponível em `/relatorios`, com o mesmo layout: re
 - O backend grava um ponto em `route_points` a cada localização nova recebida; o histórico é usado na contagem de pontos e no detalhe.
 - O app **0.23.1** envia também o endereço e a forma de pagamento de cada parada. Snapshots antigos continuam válidos: pagamento vazio aparece como “Não informado”.
 - `/relatorios` mostra viagens, paradas atendidas, recebimentos, pontos GPS, métodos de pagamento, caixas/telas e a linha do tempo das paradas.
+- **Baixar CSV** exporta uma linha por parada; **Resumo CSV** exporta uma linha por viagem; na aba **Caixas e Telas**, o download sai como resumo de embalagens por viagem. Os arquivos usam UTF-8 com BOM e separador `;`, prontos para Excel/LibreOffice.
+- **Imprimir / PDF** abre a impressão do navegador com o layout limpo; escolha “Salvar como PDF” para gerar o arquivo.
 - O filtro por rota e a seleção da viagem são feitos por query string; o painel ao vivo continua em `/`.
 
 ## Tempo real

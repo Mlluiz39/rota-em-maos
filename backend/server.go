@@ -37,6 +37,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/", s.handleRoot)
 	mux.HandleFunc("/acompanhar", s.handleAcompanhar)
 	mux.HandleFunc("/relatorios", s.handleReports)
+	mux.HandleFunc("/relatorios.csv", s.handleReportCSV)
 	mux.HandleFunc("/static/app.css", s.handleCSS)
 	mux.HandleFunc("/api/posicao", s.handlePosition)
 	mux.HandleFunc("/api/painel", s.handlePanel)
