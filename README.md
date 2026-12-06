@@ -1,4 +1,4 @@
-# SaintDeni Rotas 0.23.7 — GPS em segundo plano, rotas e relatórios
+# SaintDeni Rotas 0.23.8 — GPS em segundo plano, rotas e relatórios
 
 Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário, carga do dia, conferência de nota com assinatura e relatório em PDF. O app funciona sozinho; opcionalmente envia a operação para o painel do gestor em Go (`backend/`). A única chamada externa opcional do app é a leitura de nota por foto, que usa a chave Gemini informada por você em Configurações e pode ser desligada.
 
@@ -16,6 +16,7 @@ Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário
 
 - **Iniciar rota em um campo**: a tela inicial tem **Iniciar rota ▾** com as rotas salvas; um toque começa e o app destaca o cliente mais próximo.
 - **Chegada automática**: após ~5 s parado a até 50 m de um cliente da rota, aparece **“Você chegou na …?”** com **Atender**, **Só anotar** e **Agora não**. Exige GPS com precisão de até 40 m, não repete por 10 minutos e não marca entrega sozinho.
+- **Início de rota abre o mapa e o GPS**: ao escolher uma rota habitual, o app já abre o mapa e começa a gravar a posição, sem precisar passar por Mais → Mapa e GPS.
 - **Forma de pagamento no atendimento**: botão com **Dinheiro, PIX, Boleto e Não informado**; o campo de dinheiro aparece só para Dinheiro.
 - **Caixas e telas em duas abas**: no atendimento, **Deixei** mostra as caixas e telas deixadas com botões +/−; **Recolhi** mostra quantas caixas voltaram e o sim/não de telas da noite. As telas recolhidas não são contadas; o gestor corrige o saldo com contagem periódica.
 - **Painel do gestor em Go**: servidor com SQLite em WAL, painel e acompanhamento ao vivo por SSE (sem recarregar a página). Veja [`backend/README.md`](backend/README.md).

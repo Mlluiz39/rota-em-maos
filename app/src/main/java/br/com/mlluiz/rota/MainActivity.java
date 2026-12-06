@@ -34,6 +34,7 @@ public final class MainActivity extends Activity implements LocationListener {
     private long arrivalClient=0,arrivalSince=0,arrivalPromptAt=0,arrivalSuppressedUntil=0;
     private double arrivalAnchorLat=0,arrivalAnchorLon=0;
     private boolean arrivalPromptVisible=false;
+    private boolean startAfterPermission=false;
     private View arrivalView;
     private List<GeoPoint> suggested=new ArrayList<>();private String routeSummary="";
     private String invoicePrefill="";private long invoiceClient=0;private java.io.File captureFile=null;
@@ -97,7 +98,17 @@ public final class MainActivity extends Activity implements LocationListener {
         if(Build.VERSION.SDK_INT>=33)p.add(Manifest.permission.POST_NOTIFICATIONS);
         requestPermissions(p.toArray(new String[0]),5);
     }
-    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(precise()){listen();toast("Localização liberada. Aguarde o GPS e toque em iniciar.");}else new AlertDialog.Builder(this).setMessage("É necessária a localização precisa para registrar o rastro.").setPositiveButton("Configurações",(d,w)->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))).setNegativeButton("Voltar",null).show();}
+    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){
+        super.onRequestPermissionsResult(r,p,g);
+        if(precise()){
+            listen();
+            if(startAfterPermission){startAfterPermission=false;startTracking();}
+            else toast("Localização liberada.");
+        }else{
+            startAfterPermission=false;
+            new AlertDialog.Builder(this).setMessage("É necessária a localização precisa para registrar o rastro.").setPositiveButton("Configurações",(d,w)->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))).setNegativeButton("Voltar",null).show();
+        }
+    }
     @SuppressWarnings("MissingPermission") private void listen(){
         if(!precise())return;
         long interval=editable()?5000:10000;
@@ -216,6 +227,28 @@ public final class MainActivity extends Activity implements LocationListener {
             default->show(3);
         }}).show();
     }
+    /** Inicia o serviço de GPS e mantém o mapa aberto. */
+    private void startTracking(){
+        if(TrackingService.running)return;
+        if(!precise()){
+            startAfterPermission=true;
+            permissions();
+            return;
+        }
+        if(!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)){
+            startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+            return;
+        }
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},6);
+        boolean created=ensureTrip();
+        try{
+            Intent service=new Intent(this,TrackingService.class).putExtra("trip",trip);
+            if(Build.VERSION.SDK_INT>=26)startForegroundService(service);else startService(service);
+            handler.postDelayed(()->{if(tab==0)show(0);},500);
+            if(created)editTripName();
+        }catch(RuntimeException e){error(e);}
+    }
     private void mapScreen(){
         JSONObject t=db.trip(trip);body.addView(text(t==null?"Pronto para a primeira entrega":t.optString("name"),17,INK));
         map=new MapView(this);map.setTileSource(TileSourceFactory.MAPNIK);map.setMultiTouchControls(true);map.getController().setZoom(16.0);map.getController().setCenter(new GeoPoint(-23.667,-46.461));
@@ -224,16 +257,7 @@ public final class MainActivity extends Activity implements LocationListener {
         controls.addView(text("● Azul: sugerido    ● Verde: percorrido",12,MUTED));
         gpsButton=button(TrackingService.running?"Pausar GPS":"Iniciar / retomar",()->{
             if(TrackingService.running){stopService(new Intent(this,TrackingService.class));handler.postDelayed(()->show(0),300);return;}
-            if(!precise()){permissions();return;}
-            if(!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)){startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));return;}
-            if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
-                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},6);
-            boolean created=ensureTrip();
-            try{
-                Intent service=new Intent(this,TrackingService.class).putExtra("trip",trip);
-                if(Build.VERSION.SDK_INT>=26)startForegroundService(service);else startService(service);
-                handler.postDelayed(()->show(0),500);if(created)editTripName();
-            }catch(RuntimeException e){error(e);}
+            startTracking();
         });
         Button arrived=button("Cheguei",this::arrived);arrived.setTextSize(20);controls.addView(arrived,new LinearLayout.LayoutParams(-1,dp(64)));
         row(controls,gpsButton,button("Mais",()->mapOptions()));
@@ -343,9 +367,9 @@ public final class MainActivity extends Activity implements LocationListener {
             clientDetail=0;clearRoute();nextOperationSync=0;
 
             resetArrivalCandidate();arrivalPromptAt=0;arrivalSuppressedUntil=0;
-            show(-1);
+            show(0);
             listen();
-            if(!precise())permissions();
+            startTracking();
         }catch(Exception e){error(e);}
     }
     private void saveAsRoute(long id){
