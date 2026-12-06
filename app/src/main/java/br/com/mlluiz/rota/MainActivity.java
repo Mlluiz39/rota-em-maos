@@ -1320,12 +1320,16 @@ public final class MainActivity extends Activity implements LocationListener {
             Runnable showLeft=()->{
                 leftPanel.setVisibility(View.VISIBLE);backPanel.setVisibility(View.GONE);
                 leftTab.setTextColor(GREEN);leftTab.setTypeface(null,android.graphics.Typeface.BOLD);
+                leftTab.setBackgroundColor(0xFFE6F1EA);
                 backTab.setTextColor(MUTED);backTab.setTypeface(null,android.graphics.Typeface.NORMAL);
+                backTab.setBackgroundColor(0xFFF4F4F4);
             };
             Runnable showBack=()->{
                 leftPanel.setVisibility(View.GONE);backPanel.setVisibility(View.VISIBLE);
                 backTab.setTextColor(GREEN);backTab.setTypeface(null,android.graphics.Typeface.BOLD);
+                backTab.setBackgroundColor(0xFFE6F1EA);
                 leftTab.setTextColor(MUTED);leftTab.setTypeface(null,android.graphics.Typeface.NORMAL);
+                leftTab.setBackgroundColor(0xFFF4F4F4);
             };
             leftTab.setOnClickListener(v->showLeft.run());
             backTab.setOnClickListener(v->showBack.run());
