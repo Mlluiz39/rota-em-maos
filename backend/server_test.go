@@ -1,0 +1,242 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func testServer(t *testing.T) (*httptest.Server, *Store) {
+	t.Helper()
+	dir := t.TempDir()
+	keys := `{"gestor":"secret","aparelhos":{"Van 1":"key1","Van 2":"key2"}}`
+	if err := os.WriteFile(filepath.Join(dir, "acesso.json"), []byte(keys), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenStore(filepath.Join(dir, "rotas.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(NewServer(store, newCredentials(filepath.Join(dir, "acesso.json"))).Handler())
+	t.Cleanup(func() {
+		srv.Close()
+		store.Close()
+	})
+	return srv, store
+}
+
+func do(t *testing.T, method, url, token string, body io.Reader) *http.Response {
+	t.Helper()
+	req, err := http.NewRequest(method, url, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp
+}
+
+func doBasic(t *testing.T, method, url string, body io.Reader) *http.Response {
+	t.Helper()
+	req, err := http.NewRequest(method, url, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.SetBasicAuth("gestor", "secret")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp
+}
+
+func TestAuthAndPanel(t *testing.T) {
+	srv, _ := testServer(t)
+	route := validRouteJSON
+
+	resp := do(t, "POST", srv.URL+"/api/rota", "", strings.NewReader(route))
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("POST sem chave: %d", resp.StatusCode)
+	}
+	resp.Body.Close()
+
+	resp = do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(route))
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("POST com chave: %d", resp.StatusCode)
+	}
+	resp.Body.Close()
+
+	resp = do(t, "POST", srv.URL+"/api/conexao", "key1", nil)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("conexão: %d", resp.StatusCode)
+	}
+	resp.Body.Close()
+
+	resp = do(t, "GET", srv.URL+"/", "", nil)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("painel sem login: %d", resp.StatusCode)
+	}
+	resp.Body.Close()
+
+	resp = doBasic(t, "GET", srv.URL+"/", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("painel: %d", resp.StatusCode)
+	}
+	for _, want := range []string{"Operação de entregas", "Massas • Mauá", "Padaria Central", "R$ 28,50", "Acompanhar ao vivo"} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Fatalf("painel não contém %q", want)
+		}
+	}
+	if cookie := resp.Header.Get("Set-Cookie"); !strings.Contains(cookie, sessionCookie+"=") {
+		t.Fatalf("cookie de sessão ausente: %q", cookie)
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/api/posicao?motorista=Van%201&rota=1", nil)
+	var live livePayload
+	if err := json.NewDecoder(resp.Body).Decode(&live); err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if live.Motorista != "Van 1" || live.Rota != "Massas • Mauá" || live.Location == nil || live.Location.Time != 10000 {
+		t.Fatalf("posição inesperada: %+v", live)
+	}
+}
+
+func TestInvalidPayload(t *testing.T) {
+	srv, _ := testServer(t)
+	resp := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(`{"id":1}`))
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("payload inválido: %d", resp.StatusCode)
+	}
+	resp.Body.Close()
+}
+
+func readEvent(t *testing.T, r *bufio.Reader) (string, string) {
+	t.Helper()
+	var event string
+	var data []string
+	for {
+		line, err := r.ReadString('\n')
+		if err != nil {
+			t.Fatalf("lendo SSE: %v", err)
+		}
+		line = strings.TrimRight(line, "\r\n")
+		if line == "" {
+			if event != "" || len(data) > 0 {
+				return event, strings.Join(data, "\n")
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "event: ") {
+			event = strings.TrimPrefix(line, "event: ")
+		}
+		if strings.HasPrefix(line, "data: ") {
+			data = append(data, strings.TrimPrefix(line, "data: "))
+		}
+	}
+}
+
+func TestDashboardSSEPublishesOnPost(t *testing.T) {
+	srv, _ := testServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	req, _ := http.NewRequestWithContext(ctx, "GET", srv.URL+"/api/events", nil)
+	req.SetBasicAuth("gestor", "secret")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("SSE: %d", resp.StatusCode)
+	}
+	reader := bufio.NewReader(resp.Body)
+	event, _ := readEvent(t, reader)
+	for event == "" {
+		event, _ = readEvent(t, reader)
+	}
+	if event != "painel" {
+		t.Fatalf("primeiro evento: %q", event)
+	}
+
+	post := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	if post.StatusCode != http.StatusNoContent {
+		t.Fatalf("POST: %d", post.StatusCode)
+	}
+	post.Body.Close()
+
+	event, data := readEvent(t, reader)
+	if event != "painel" {
+		t.Fatalf("evento após POST: %q", event)
+	}
+	if !strings.Contains(data, "Padaria Central") {
+		t.Fatalf("painel ao vivo sem a parada: %s", data)
+	}
+}
+
+func TestLiveSSE(t *testing.T) {
+	srv, _ := testServer(t)
+	post := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	post.Body.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	url := fmt.Sprintf("%s/api/events?motorista=Van%%201&rota=1", srv.URL)
+	req, _ := http.NewRequestWithContext(ctx, "GET", url, nil)
+	req.SetBasicAuth("gestor", "secret")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	reader := bufio.NewReader(resp.Body)
+	event, data := readEvent(t, reader)
+	for event == "" {
+		event, data = readEvent(t, reader)
+	}
+	if event != "posicao" {
+		t.Fatalf("evento inicial: %q", event)
+	}
+	var first livePayload
+	if err := json.Unmarshal([]byte(data), &first); err != nil {
+		t.Fatal(err)
+	}
+	if first.Location == nil || first.Location.Time != 10000 {
+		t.Fatalf("posição inicial: %+v", first)
+	}
+
+	updated := strings.Replace(validRouteJSON, `"time": 10000`, `"time": 20000`, 1)
+	updated = strings.Replace(updated, `"lat": -23.6`, `"lat": -23.7`, 1)
+	post = do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(updated))
+	post.Body.Close()
+
+	event, data = readEvent(t, reader)
+	if event != "posicao" {
+		t.Fatalf("evento após POST: %q", event)
+	}
+	var second livePayload
+	if err := json.Unmarshal([]byte(data), &second); err != nil {
+		t.Fatal(err)
+	}
+	if second.Location == nil || second.Location.Time != 20000 || second.Location.Lat != -23.7 {
+		t.Fatalf("posição atualizada: %+v", second.Location)
+	}
+}

@@ -1,7 +1,14 @@
-# SaintDeni Rotas 0.21 — rotas, chegada automática e conferência de nota
+# SaintDeni Rotas 0.22.1 — rotas, chegada automática e painel do gestor
 
-Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário, carga do dia, conferência de nota com assinatura e relatório em PDF. Sem conta e sem servidor próprio. A única chamada externa opcional é a leitura de nota por foto, que usa a chave Gemini informada por você em Configurações e pode ser desligada.
+Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário, carga do dia, conferência de nota com assinatura e relatório em PDF. O app funciona sozinho; opcionalmente envia a operação para o painel do gestor em Go (`backend/`). A única chamada externa opcional do app é a leitura de nota por foto, que usa a chave Gemini informada por você em Configurações e pode ser desligada.
 
+
+## Novidades da versão 0.22
+
+- **Iniciar rota em um campo**: a tela inicial tem **Iniciar rota ▾** com as rotas salvas; um toque começa e o app destaca o cliente mais próximo.
+- **Chegada automática**: após ~5 s parado a até 50 m de um cliente da rota, aparece **“Você chegou na …?”** com **Atender**, **Só anotar** e **Agora não**. Exige GPS com precisão de até 40 m, não repete por 10 minutos e não marca entrega sozinho.
+- **Recolhimento sem contagem**: no atendimento, o motorista marca **Recolhi as caixas/telas vazias** (sim/não), informa o que faltou e quanto recebeu em dinheiro; o gestor corrige o saldo com contagem periódica.
+- **Painel do gestor em Go**: servidor com SQLite em WAL, painel e acompanhamento ao vivo por SSE (sem recarregar a página). Veja [`backend/README.md`](backend/README.md).
 
 ## Novidades da versão 0.21
 
@@ -35,6 +42,28 @@ Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário
 - **Anotação de visita por GPS**: ao chegar, com a gravação ativa, o app compara sua posição com os clientes cadastrados e pergunta “Você chegou? Você está na Padaria Central, a aproximadamente 18 metros”. Confirmando, abre o campo **O que deseja anotar?** (ex.: “Entreguei na portaria. Na próxima visita, trazer mais dois pacotes de pães decorados.”) e salva a observação ligada àquela visita, com data e horário. A chegada **não** marca entrega nem pagamento: é só a anotação. O botão **Cheguei** faz o mesmo quando a sugestão não aparece, a lista **Clientes próximos** resolve dois estabelecimentos vizinhos e **Cadastrar cliente aqui** aparece quando ninguém conhecido está perto. As anotações ficam em **Anotações** e também na ficha do cliente.
 - **Tela inicial**: o app abre em uma tela com **Abrir o mapa**, **Nova rota**, **Histórico**, **Anotações**, **Exportar/Restaurar backup**, **Configurações** e **Sair do aplicativo**. A tecla voltar do aparelho retorna para essa tela em vez de fechar o app.
 - **Bateria**: a gravação deixou de usar serviço em primeiro plano. Com o app aberto, o GPS grava a cada 5 segundos; o mapa só é redesenhado quando chega ponto novo, entrega marcada ou rota recalculada — antes ele se redesenhava a cada 5 segundos mesmo sem mudança, e o app pedia GPS a cada 3 segundos além do serviço. Com a tela apagada ou outro aplicativo na frente, o Android interrompe o serviço: o percurso fica marcado como interrompido e continua de onde parou ao tocar em **Iniciar / retomar**.
+
+## Painel do gestor (Go)
+
+O painel é opcional e fica em [`backend/`](backend/README.md). Ele é compatível com o app 0.22.1 e com os dados do antigo servidor Python.
+
+```sh
+cd backend
+go build -o painel .
+./painel init --name "Motorista 1"
+./painel add-device --name "Motorista 2"   # repita para os 6 motoristas
+./painel serve
+```
+
+O painel abre em `http://127.0.0.1:8765`. Para o celular por USB:
+
+```sh
+adb reverse tcp:8765 tcp:8765
+```
+
+No app: **Mais → Painel do gestor**, endereço `http://localhost:8765` e a chave do aparelho. Para uso fora do computador, publique atrás de HTTPS.
+
+O painel usa SSE: a tela do gestor e o mapa ao vivo recebem a atualização assim que o celular envia, sem polling. O banco usa WAL, `busy_timeout` e escrita serializada; é dimensionado para 6 motoristas e um gestor.
 
 ## Instalar sem perder os dados anteriores
 

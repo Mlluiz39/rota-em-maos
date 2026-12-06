@@ -1,0 +1,79 @@
+{{define "cards"}}
+<p class="resumo">{{.Total}} rotas · {{.Drivers}} motoristas · <b>{{money .Cash}}</b> recebido · atualizado {{.At}}</p>
+{{range .Cards}}
+<section>
+  <h2>{{.Route.Name}}</h2>
+  <p class="meta">{{.Device}} · {{.State}} · recebido em {{stamp .Updated}}</p>
+  <p><b>{{.Done}} de {{len .Route.Stops}} entregas</b> · {{money .Cash}} em dinheiro</p>
+  <p class="meta">
+    {{if .Location}}<a href="{{.MapURL}}" target="_blank" rel="noreferrer">Ver posição no mapa</a> · GPS {{stampMillis .Location.Time}}{{else}}Sem posição registrada{{end}}
+    {{if .Live}} · <a href="{{.LiveURL}}">Acompanhar ao vivo</a>{{end}}
+  </p>
+  <div class="tabela">
+    <table>
+      <tr><th>Cliente</th><th>Situação</th><th>Faltas</th><th>Dinheiro</th><th>Caixas deixadas / recolhidas</th><th>Telas deixadas 25 / 30</th><th>Recolheu à noite?</th></tr>
+      {{range .Route.Stops}}
+      <tr>
+        <td>{{.Name}}</td>
+        <td>{{status .Status}}</td>
+        <td>{{.Missing}}</td>
+        <td>{{money .Cash}}</td>
+        <td>{{.BoxesLeft}} / {{.BoxesBack}}</td>
+        <td>{{.Tray25}} / {{.Tray30}}</td>
+        <td>{{night .Night}}</td>
+      </tr>
+      {{end}}
+    </table>
+  </div>
+</section>
+{{else}}
+<p class="vazio">Aguardando a primeira rota do aplicativo.</p>
+{{end}}
+{{end}}
+
+{{define "painel"}}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Operação · SaintDeni</title>
+<style>
+:root{color-scheme:light}
+body{font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f7f6;color:#173932;max-width:1150px;margin:auto;padding:24px}
+h1{margin:0 0 4px}
+.resumo{color:#60756e;margin:0 0 18px}
+section{background:#fff;padding:20px;margin:18px 0;border-radius:12px;box-shadow:0 1px 2px #0001}
+h2{margin:0 0 4px}
+.meta{color:#60756e;font-size:14px}
+.tabela{overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:760px}
+td,th{text-align:left;padding:10px;border-bottom:1px solid #e2e8e6;vertical-align:top}
+th{font-size:13px;color:#60756e;font-weight:600}
+a{color:#146c60}
+.vazio{color:#60756e}
+#conexao{float:right;font-size:13px;color:#60756e;font-weight:600}
+#conexao.on{color:#146c60}
+@media(max-width:640px){body{padding:14px}section{padding:14px}}
+</style>
+</head>
+<body>
+<h1>Operação de entregas <span id="conexao">conectando…</span></h1>
+<div id="painel">{{template "cards" .}}</div>
+<noscript><p>Ative o JavaScript para ver as atualizações em tempo real. A página também pode ser recarregada manualmente.</p></noscript>
+<script>
+(function(){
+  var painel=document.getElementById('painel'),conexao=document.getElementById('conexao');
+  if(!('EventSource' in window)){
+    conexao.textContent='atualização automática indisponível';
+    setInterval(function(){location.reload()},20000);
+    return;
+  }
+  var es=new EventSource('/api/events');
+  es.onopen=function(){conexao.textContent='ao vivo';conexao.className='on'};
+  es.addEventListener('painel',function(e){painel.innerHTML=e.data;conexao.textContent='ao vivo';conexao.className='on'});
+  es.onerror=function(){conexao.textContent='reconectando…';conexao.className=''};
+})();
+</script>
+</body>
+</html>{{end}}

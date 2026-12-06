@@ -1,0 +1,127 @@
+# Painel do gestor · Go
+
+Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesmos endpoints, as mesmas credenciais e o mesmo banco SQLite — o aplicativo Android **0.22.1** continua funcionando sem alteração.
+
+## O que muda em relação ao Python
+
+- **Binário único**, sem instalar Python no servidor.
+- **Painel em tempo real por SSE**: a página recebe o novo painel assim que o celular envia; não recarrega a cada 20 s.
+- **Acompanhamento ao vivo por SSE**: a posição chega assim que o aparelho envia; não faz `fetch` a cada 5 s.
+- **SQLite em WAL** com `busy_timeout` e escrita serializada, adequado a 6 motoristas.
+- **Sessão por cookie** assinado depois do login Basic, para o `EventSource` funcionar sem reenviar a senha.
+- **Cache de credenciais** por `mtime`: não lê `acesso.json` do disco em toda requisição.
+- **Mesma API**: `POST /api/rota`, `POST /api/conexao`, `GET /api/posicao`, `GET /`, `GET /acompanhar`.
+
+## Compilar
+
+Requer Go 1.24 ou superior.
+
+```sh
+cd backend
+go build -o painel .
+```
+
+## Primeira execução
+
+```sh
+cd backend
+./painel init --name "Motorista 1"
+./painel serve
+```
+
+O painel fica em `http://127.0.0.1:8765`. Entre com usuário **gestor** e a senha do campo `gestor` em `data/acesso.json`.
+
+Cadastre os outros cinco motoristas, cada um com uma chave própria:
+
+```sh
+./painel add-device --name "Motorista 2"
+./painel add-device --name "Motorista 3"
+./painel add-device --name "Motorista 4"
+./painel add-device --name "Motorista 5"
+./painel add-device --name "Motorista 6"
+```
+
+As chaves ficam em `data/acesso.json` (permissão `0600`). Não versione essa pasta.
+
+## Reaproveitar os dados do backend Python
+
+Pare o servidor Python, faça backup de `app/backend/data` e aponte o Go para a mesma pasta:
+
+```sh
+cd backend
+./painel serve --data ../app/backend/data
+```
+
+O schema da tabela `routes` é idêntico. O Go abre o banco em WAL na primeira execução. Se quiser começar limpo, use a pasta `data` padrão.
+
+## Conectar o Android
+
+Com o celular por USB e depuração USB autorizada:
+
+```sh
+adb reverse tcp:8765 tcp:8765
+```
+
+No app: **Mais → Painel do gestor**, endereço `http://localhost:8765` e a chave do aparelho. Toque em **Conectar**. Repita para os seis celulares, cada um com seu nome e chave.
+
+Fora do USB, use um domínio HTTPS com proxy reverso para `127.0.0.1:8765` e informe esse endereço no app.
+
+## Tempo real
+
+- **Painel**: `GET /api/events` mantém uma conexão SSE aberta. Cada `POST /api/rota` grava no SQLite e publica o painel atualizado. Se a conexão cair, o navegador reconecta sozinho.
+- **Acompanhar**: `GET /api/events?motorista=...&rota=...` recebe a posição daquela rota. O texto e o status atualizam a cada envio; o mapa é recarregado no máximo a cada 15 s para poupar tiles e bateria.
+- **Heartbeat** a cada 20 s mantém a conexão viva atrás de proxy.
+- O cliente lento é descartado do evento, sem travar o servidor.
+
+## Deploy sugerido
+
+Mantenha o Go escutando só em loopback e coloque Caddy ou Nginx na frente com HTTPS:
+
+```sh
+./painel serve --addr 127.0.0.1:8765 --data /var/lib/saintdeni
+```
+
+No Nginx, desligue o buffer para o SSE não segurar os eventos:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8765;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+}
+```
+
+Exemplo de unidade systemd:
+
+```ini
+[Unit]
+Description=SaintDeni painel
+After=network.target
+
+[Service]
+User=saintdeni
+WorkingDirectory=/opt/saintdeni
+Environment=TZ=America/Sao_Paulo
+ExecStart=/opt/saintdeni/painel serve --data /var/lib/saintdeni --addr 127.0.0.1:8765
+Restart=always
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Backup: pare o serviço ou use `sqlite3 /var/lib/saintdeni/rotas.db ".backup ..."`; copie `acesso.json` junto.
+
+## Testes
+
+```sh
+cd backend
+go test ./...
+go vet ./...
+```
+
+Os testes cobrem validação do payload, preservação da posição mais nova, autenticação Basic/Bearer/cookie, painel, SSE do painel e SSE da posição ao vivo.

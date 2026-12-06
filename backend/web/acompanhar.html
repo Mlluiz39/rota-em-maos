@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Posição do motorista · SaintDeni</title>
+<style>
+:root{color-scheme:light}
+body{font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#173932;background:#f4f7f6;max-width:980px;margin:auto;padding:20px}
+a{color:#146c60}
+h1{margin:0 0 4px}
+#status{font-weight:600}
+#atualizado{color:#60756e;font-size:13px}
+iframe{width:100%;height:54vh;border:0;border-radius:12px;background:#e4eae8}
+#mapa{display:none}
+</style>
+</head>
+<body>
+<a href="/">← Operação de entregas</a>
+<h1 id="name">Posição do motorista</h1>
+<p id="route"></p>
+<p id="status" role="status">Consultando o sinal…</p>
+<p id="details"></p>
+<p id="atualizado"></p>
+<iframe id="mapa" title="Mapa da última posição do motorista" referrerpolicy="no-referrer"></iframe>
+<p><a id="directions" target="_blank" rel="noreferrer" style="display:none">Abrir posição no Google Maps</a></p>
+<script>
+(function(){
+  var el=function(id){return document.getElementById(id)};
+  var lastPoint="",lastMapAt=0;
+  function render(data){
+    el("name").textContent=data.motorista||"Motorista";
+    el("route").textContent=data.rota||"";
+    var fix=data.location,finished=data.state==="done";
+    el("status").textContent=finished?"Rota finalizada":!fix?"Aguardando GPS do motorista":
+      (data.now-Math.floor(fix.time/1000)<=60&&data.now-data.received<=60)?"Sinal recente":"Sem sinal recente · última posição conhecida";
+    if(!fix){el("mapa").style.display="none";el("directions").style.display="none";el("details").textContent="";return}
+    var lat=Number(fix.lat),lon=Number(fix.lon),point=lat+","+lon;
+    el("details").textContent=new Date(fix.time).toLocaleString("pt-BR")+" · "+lat.toFixed(5)+", "+lon.toFixed(5);
+    el("atualizado").textContent="Recebido pelo servidor às "+new Date(data.received*1000).toLocaleTimeString("pt-BR");
+    if(point!==lastPoint&&(lastMapAt===0||Date.now()-lastMapAt>=15000)){
+      lastPoint=point;lastMapAt=Date.now();
+      var bbox=[lon-.008,lat-.005,lon+.008,lat+.005].join(",");
+      el("mapa").src="https://www.openstreetmap.org/export/embed.html?bbox="+encodeURIComponent(bbox)+"&layer=mapnik&marker="+encodeURIComponent(point);
+      el("mapa").style.display="block";
+      el("directions").href="https://www.google.com/maps?q="+encodeURIComponent(point);
+      el("directions").style.display="inline";
+    }
+  }
+  function refresh(){
+    fetch("/api/posicao"+location.search,{cache:"no-store",credentials:"same-origin"})
+      .then(function(r){if(!r.ok)throw new Error(String(r.status));return r.json()})
+      .then(render)
+      .catch(function(){el("status").textContent="Rota não encontrada ou conexão interrompida."});
+  }
+  refresh();
+  if(!("EventSource" in window)){
+    setInterval(refresh,5000);
+    return;
+  }
+  var es=new EventSource("/api/events"+location.search);
+  es.addEventListener("posicao",function(e){try{render(JSON.parse(e.data))}catch(_){}});
+  es.addEventListener("erro",function(e){el("status").textContent=e.data||"Rota não encontrada."});
+  es.onerror=function(){el("status").textContent="Conexão interrompida · tentando novamente"};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+data/
+painel
+painel.exe
+*.db
+*.db-wal
+*.db-shm

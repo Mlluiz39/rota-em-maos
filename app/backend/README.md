@@ -1,3 +1,5 @@
+> **Legado:** o backend principal agora é o Go em [`../../backend/`](../../backend/README.md). Este servidor Python continua compatível com os mesmos dados e pode ser usado para comparar o comportamento antigo.
+
 # Painel do gestor
 
 O servidor usa Python 3.10 ou superior e SQLite. Execute na pasta do projeto Android.
@@ -23,4 +25,4 @@ Para cada celular adicional, cadastre uma chave própria:
 
 Para acesso fora do computador, configure um domínio com HTTPS e um proxy reverso apontando para `127.0.0.1:8765`. Use esse endereço HTTPS no celular e no navegador do gestor. Mantenha o processo do servidor em execução e faça backup da pasta privada `backend/data`.
 
-Enquanto o app está aberto e conectado, ele tenta enviar os registros a cada 15 segundos. A tela do gestor atualiza a cada 20 segundos e mostra a hora de recebimento e a da medição de GPS. Os registros ficam no aparelho durante a falta de rede. O envio é retomado ao abrir o app com conexão. Cada celular envia as rotas abertas e as finalizadas desde o pareamento. Nova tentativa atualiza a mesma rota. O painel mantém a última situação recebida e permite abrir a posição registrada no mapa.
+Enquanto o app está aberto e conectado, ele tenta enviar os registros a cada **5 segundos com rota aberta** (30 segundos sem rota). A tela do gestor atualiza a cada 20 segundos e mostra a hora de recebimento e a da medição de GPS. Os registros ficam no aparelho durante a falta de rede. O envio é retomado ao abrir o app com conexão. Cada celular envia as rotas abertas e as finalizadas desde o pareamento. Nova tentativa atualiza a mesma rota. O painel mantém a última situação recebida e permite abrir a posição registrada no mapa.

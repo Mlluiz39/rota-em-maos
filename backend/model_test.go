@@ -1,0 +1,73 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+const validRouteJSON = `{
+  "id": 1,
+  "name": "Massas • Mauá",
+  "state": "active",
+  "location": {"lat": -23.6, "lon": -46.4, "time": 10000},
+  "stops": [
+    {"name":"Padaria Central","status":"done","missing":"","cash":2850,"boxesLeft":4,"boxesBack":2,"tray25":1,"tray30":0,"night":1},
+    {"name":"Mercado","status":"pending","missing":"","cash":0,"boxesLeft":2,"boxesBack":0,"tray25":0,"tray30":2,"night":-1}
+  ]
+}`
+
+func TestDecodeRouteValid(t *testing.T) {
+	route, err := decodeRoute(strings.NewReader(validRouteJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if route.ID != 1 || route.Name != "Massas • Mauá" || len(route.Stops) != 2 {
+		t.Fatalf("rota inesperada: %+v", route)
+	}
+	if route.Location == nil || route.Location.Time != 10000 {
+		t.Fatalf("posição inesperada: %+v", route.Location)
+	}
+}
+
+func TestDecodeRouteRejectsBadPayloads(t *testing.T) {
+	cases := map[string]string{
+		"sem paradas":     `{"id":1,"name":"Rota","state":"active","stops":null}`,
+		"estado inválido": `{"id":1,"name":"Rota","state":"voando","stops":[]}`,
+		"id negativo":     `{"id":-1,"name":"Rota","state":"active","stops":[]}`,
+		"nome vazio":      `{"id":1,"name":"","state":"active","stops":[]}`,
+		"latitude":        `{"id":1,"name":"Rota","state":"active","location":{"lat":91,"lon":0,"time":1},"stops":[]}`,
+		"cash negativo":   `{"id":1,"name":"Rota","state":"active","stops":[{"name":"A","status":"done","missing":"","cash":-1,"boxesLeft":0,"boxesBack":0,"tray25":0,"tray30":0,"night":-1}]}`,
+		"night inválido":  `{"id":1,"name":"Rota","state":"active","stops":[{"name":"A","status":"done","missing":"","cash":0,"boxesLeft":0,"boxesBack":0,"tray25":0,"tray30":0,"night":2}]}`,
+		"status inválido": `{"id":1,"name":"Rota","state":"active","stops":[{"name":"A","status":"talvez","missing":"","cash":0,"boxesLeft":0,"boxesBack":0,"tray25":0,"tray30":0,"night":-1}]}`,
+		"json extra":      `{"id":1,"name":"Rota","state":"active","stops":[]} {"x":1}`,
+	}
+	for name, payload := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := decodeRoute(strings.NewReader(payload)); err == nil {
+				t.Fatal("payload deveria ser rejeitado")
+			}
+		})
+	}
+}
+
+func TestDecodeRouteWithoutLocation(t *testing.T) {
+	route, err := decodeRoute(strings.NewReader(`{"id":2,"name":"Rota","state":"done","stops":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if route.Location != nil {
+		t.Fatalf("posição deveria ser nula: %+v", route.Location)
+	}
+}
+
+func TestLabels(t *testing.T) {
+	if statusLabel("partial") != "Parcial" || statusLabel("closed") != "Fechado" {
+		t.Fatal("rótulos de status")
+	}
+	if nightLabel(-1) != "—" || nightLabel(0) != "Não" || nightLabel(1) != "Sim" {
+		t.Fatal("rótulos de recolhimento")
+	}
+	if money(2850) != "R$ 28,50" || money(5) != "R$ 0,05" {
+		t.Fatal("formatação de dinheiro")
+	}
+}

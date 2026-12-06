@@ -194,8 +194,8 @@ public final class MainActivity extends Activity implements LocationListener {
     private boolean ensureTrip(){
         if(editable())return false;
         long open=db.openTrip();
-        if(open!=0){trip=open;clearRoute();return false;}
-        trip=db.createTrip("Entregas • "+date(System.currentTimeMillis()));clearRoute();return true;
+        if(open!=0){trip=open;clearRoute();nextOperationSync=0;return false;}
+        trip=db.createTrip("Entregas • "+date(System.currentTimeMillis()));clearRoute();nextOperationSync=0;return true;
     }
     private void clearRoute(){suggested.clear();routeSummary="";routeGeneration++;busy=false;}
     private String stateLabel(String state){return switch(state){case "done"->"Finalizado";case "active"->"Gravando";case "interrupted"->"Pausado / interrompido";default->"Planejado";};}
@@ -251,6 +251,7 @@ public final class MainActivity extends Activity implements LocationListener {
             .setPositiveButton("Finalizar",(d,w)->{
                 stopService(new Intent(this,TrackingService.class));
                 db.exec("UPDATE trips SET state='done',ended=? WHERE id=?",System.currentTimeMillis(),tripIdToFinish);
+                nextOperationSync=0;
                 resetArrivalCandidate();arrivalPromptAt=0;arrivalSuppressedUntil=0;
                 show(3);
                 listen();
@@ -280,6 +281,7 @@ public final class MainActivity extends Activity implements LocationListener {
                 db.exec("UPDATE trips SET state='done',ended=? WHERE id=?",System.currentTimeMillis(),id);
                 trip=db.openTrip();
                 clearRoute();
+                nextOperationSync=0;
                 resetArrivalCandidate();arrivalPromptAt=0;arrivalSuppressedUntil=0;
                 show(-1);listen();
                 toast("Rota finalizada. Resumo disponível no histórico.");
@@ -301,7 +303,7 @@ public final class MainActivity extends Activity implements LocationListener {
     }
     private void newTrip(){
         if(db.openTrip()!=0){toast("Finalize o percurso aberto antes de criar outro.");return;}
-        trip=db.createTrip("Entregas • "+date(System.currentTimeMillis()));clientDetail=0;clearRoute();show(2);editTripName();
+        trip=db.createTrip("Entregas • "+date(System.currentTimeMillis()));clientDetail=0;clearRoute();nextOperationSync=0;show(2);editTripName();
     }
     private void routePicker(){
         if(db.openTrip()!=0){toast("Finalize a rota atual antes de iniciar outra.");return;}
@@ -331,7 +333,7 @@ public final class MainActivity extends Activity implements LocationListener {
             if(db.openTrip()!=0){toast("Finalize o percurso aberto antes de iniciar outro.");return;}
             String name=route.optString("name");
             trip=db.startTripFromRoute(route.optLong("id"),name,false);
-            clientDetail=0;clearRoute();
+            clientDetail=0;clearRoute();nextOperationSync=0;
 
             resetArrivalCandidate();arrivalPromptAt=0;arrivalSuppressedUntil=0;
             show(-1);
@@ -601,19 +603,25 @@ public final class MainActivity extends Activity implements LocationListener {
         SharedPreferences settings=getSharedPreferences("operation",MODE_PRIVATE);
         long now=SystemClock.elapsedRealtime();
         if(sendingOperation||now<nextOperationSync||settings.getString("token","").isEmpty())return;
-        nextOperationSync=now+15000;
-        sendingOperation=true;
         long liveTrip=db.openTrip();
+        nextOperationSync=now+(liveTrip!=0?5000:30000);
+        sendingOperation=true;
         Location live=hasProximityFix()?new Location(proximityFix):null;
         String configuration=settings.getString("token","");
         worker.execute(()->{
             String status;
+            boolean retry;
             try{
                 OperationSync.send(db,settings,liveTrip,live);
                 status="Verificado em "+date(System.currentTimeMillis());
-            }catch(Exception e){status="Envio pendente • "+e.getLocalizedMessage();}
+                retry=false;
+            }catch(Exception e){status="Envio pendente • "+e.getLocalizedMessage();retry=true;}
             if(configuration.equals(settings.getString("token","")))settings.edit().putString("status",status).apply();
-            handler.post(()->sendingOperation=false);
+            boolean backoff=retry;
+            handler.post(()->{
+                sendingOperation=false;
+                if(backoff)nextOperationSync=SystemClock.elapsedRealtime()+30000;
+            });
         });
     }
     private void operationSettings(){
@@ -1235,6 +1243,12 @@ public final class MainActivity extends Activity implements LocationListener {
         field.setContentDescription(label);
         return field;
     }
+    private CheckBox collectionBox(String label,boolean checked){
+        CheckBox box=new CheckBox(this);
+        box.setText(label);
+        box.setChecked(checked);
+        return box;
+    }
     private void stopDetailsDialog(JSONObject s){
         long clientId=s.optLong("client")>0?s.optLong("client"):s.optLong("id");
         try{
@@ -1265,22 +1279,19 @@ public final class MainActivity extends Activity implements LocationListener {
             String address=stop.optString("address");
             if(!address.isEmpty())fields.addView(text(address,14,MUTED));
             if(!stop.optString("note").isEmpty())fields.addView(text(stop.optString("note"),14,MUTED));
-            EditText[] leftFields=new EditText[3],backFields=new EditText[3];
+            EditText[] leftFields=new EditText[3];
+            CheckBox[] collected=new CheckBox[3];
+            int[] balance=new int[3];
+            for(JSONObject b:db.balances(clientId)){int i=Containers.ALL.indexOf(b.optString("container"));if(i>=0)balance[i]=b.optInt("balance");}
+            boolean hasCollection=false;
             if(kinds.contains(Containers.CAIXA)){
                 fields.addView(text("Caixas",16,INK));
-                LinearLayout pair=new LinearLayout(this);
-                String[] labels={"Deixei","Recolhi"};
-                EditText[] boxes={driverQuantity(out[0],"Caixas deixadas"),driverQuantity(back[0],"Caixas recolhidas")};
-                for(int i=0;i<boxes.length;i++){
-                    LinearLayout metric=column();
-                    metric.addView(text(labels[i],14,MUTED));
-                    metric.addView(boxes[i]);
-                    pair.addView(metric,new LinearLayout.LayoutParams(0,-2,1));
-                }
-                fields.addView(pair);
-                leftFields[0]=boxes[0];backFields[0]=boxes[1];
+                fields.addView(text("Deixei",14,MUTED));
+                leftFields[0]=driverQuantity(out[0],"Caixas deixadas");
+                fields.addView(leftFields[0]);
+                collected[0]=collectionBox("Recolhi as caixas vazias",back[0]>0);
+                fields.addView(collected[0]);hasCollection=true;
             }
-            LinearLayout trayReturns=column();
             for(String k:kinds){
                 int i=Containers.ALL.indexOf(k);
                 if(i==0)continue;
@@ -1288,10 +1299,10 @@ public final class MainActivity extends Activity implements LocationListener {
                 fields.addView(text("Deixei "+label,15,INK));
                 leftFields[i]=driverQuantity(out[i],label+" deixadas");
                 fields.addView(leftFields[i]);
-                trayReturns.addView(text("Recolhi "+label,15,INK));
-                backFields[i]=driverQuantity(back[i],label+" recolhidas");
-                trayReturns.addView(backFields[i]);
+                collected[i]=collectionBox("Recolhi as "+label+" vazias",back[i]>0);
+                fields.addView(collected[i]);hasCollection=true;
             }
+            if(hasCollection)fields.addView(text("Sem contagem: o app assume a quantidade entregue + o saldo do cliente.",12,MUTED));
             RadioGroup night=new RadioGroup(this);
             int yes=View.generateViewId(),no=View.generateViewId();
             if(kinds.contains(Containers.TELA25)||kinds.contains(Containers.TELA30)||stop.optInt("night_trays",-1)>=0){
@@ -1317,7 +1328,6 @@ public final class MainActivity extends Activity implements LocationListener {
             missing.setHint("Produto e quantidade");
             missing.setText(stop.optString("missing_items"));
             addDriverField(fields,"Faltou item",missing,missing.length()>0);
-            if(trayReturns.getChildCount()>0)addDriverField(fields,"Quantas telas recolhi",trayReturns,false);
             fields.setFocusableInTouchMode(true);
             fields.requestFocus();
             ScrollView scroll=new ScrollView(this);scroll.addView(fields);
@@ -1343,14 +1353,15 @@ public final class MainActivity extends Activity implements LocationListener {
                     boolean received=amount>0||(savedCash==0&&stop.optLong("paid_at")>0);
                     for(int i=0;i<leftFields.length;i++){
                         if(leftFields[i]!=null&&!readDriverQuantity(leftFields[i],out,i))return;
-                        if(backFields[i]!=null&&!readDriverQuantity(backFields[i],back,i))return;
                     }
+                    int[] backFinal=new int[3];
+                    for(int i=0;i<3;i++)if(collected[i]!=null&&collected[i].isChecked())backFinal[i]=out[i]+Math.max(0,balance[i]);
                     String missingItems=missing.getText().toString().trim();
                     boolean partial=!missingItems.isEmpty();
                     for(String k:kinds){int i=Containers.ALL.indexOf(k);partial|=out[i]<expected[i];}
                     JSONObject previousState=db.visitState(trip,clientId);
                     int nightAnswer=night.getCheckedRadioButtonId();
-                    db.saveDriverVisit(trip,clientId,out,back,loaded,stop.optString("delivery_note"),stop.optLong("invoice")>0,
+                    db.saveDriverVisit(trip,clientId,out,backFinal,loaded,stop.optString("delivery_note"),stop.optLong("invoice")>0,
                         partial?"partial":"done",choice,received,missingItems,amount,nightAnswer==yes?1:nightAnswer==no?0:-1);
                     confirmFeedback();
                     dialog.dismiss();clearRoute();show(-1);
