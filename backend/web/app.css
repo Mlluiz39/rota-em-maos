@@ -267,3 +267,9 @@ button{font:inherit;cursor:pointer}
 .login-form .primary{margin-top:6px;width:100%;min-height:46px}
 .login-error{background:var(--danger-bg);color:#93000A;border-radius:10px;padding:9px 11px;font-size:12px;margin:0 0 12px}
 .login-note{color:var(--muted);font-size:11px;margin:16px 0 0;text-align:center}
+.pair-orphans{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:16px;margin-top:14px;flex-wrap:wrap}
+.pair-orphans h2{font-family:var(--font-head);font-size:18px;margin:2px 0 0}
+.orphan-list{display:flex;flex-direction:column;gap:8px;min-width:260px}
+.orphan-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--outline);border-radius:10px;padding:8px 10px;background:var(--surface)}
+.orphan-row strong{font-size:13px}
+.orphan-row form{margin:0}

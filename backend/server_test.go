@@ -549,3 +549,81 @@ func TestLoginOriginBehindProxy(t *testing.T) {
 		t.Fatalf("cross-site deveria ser recusado: %d", got)
 	}
 }
+
+func TestPurgeHistoricalDevice(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "acesso.json"), []byte(`{"gestor":"secret","aparelhos":{"Van 1":"key1"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenStore(filepath.Join(dir, "rotas.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	server := NewServer(store, newCredentials(filepath.Join(dir, "acesso.json")))
+	srv := httptest.NewServer(server.Handler())
+	defer srv.Close()
+
+	post := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	post.Body.Close()
+	if err := server.creds.removeDevice("Van 1"); err != nil {
+		t.Fatal(err)
+	}
+
+	page := doBasic(t, "GET", srv.URL+"/parear", nil)
+	body, _ := io.ReadAll(page.Body)
+	page.Body.Close()
+	if !bytes.Contains(body, []byte("Remover histórico")) {
+		t.Fatal("histórico órfão não apareceu")
+	}
+
+	req, _ := http.NewRequest("POST", srv.URL+"/parear", strings.NewReader("acao=purge&nome=Van+1"))
+	req.SetBasicAuth("gestor", "secret")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("purge: %d", resp.StatusCode)
+	}
+	rows, err := store.List(context.Background())
+	if err != nil || len(rows) != 0 {
+		t.Fatalf("histórico não removido: %v %v", rows, err)
+	}
+}
+
+func TestPanelMarksStaleRouteOffline(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "acesso.json"), []byte(`{"gestor":"secret","aparelhos":{"Van 1":"key1"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenStore(filepath.Join(dir, "rotas.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.Save(context.Background(), "Van 1", sampleRoute(1, 100)); err != nil {
+		t.Fatal(err)
+	}
+	server := NewServer(store, newCredentials(filepath.Join(dir, "acesso.json")))
+	panel, err := server.buildPanel(context.Background(), "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if panel.ActiveDrivers != 1 {
+		t.Fatalf("rota recente deveria estar online: %d", panel.ActiveDrivers)
+	}
+	if _, err := store.db.Exec(`UPDATE routes SET updated=? WHERE device='Van 1'`, time.Now().Add(-10*time.Minute).Unix()); err != nil {
+		t.Fatal(err)
+	}
+	panel, err = server.buildPanel(context.Background(), "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if panel.ActiveDrivers != 0 {
+		t.Fatalf("rota antiga não deveria estar online: %d", panel.ActiveDrivers)
+	}
+}

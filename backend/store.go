@@ -483,3 +483,51 @@ func (s *Store) Points(ctx context.Context, device string, id int64) ([]Point, e
 	}
 	return out, rows.Err()
 }
+
+// DevicesWithData lista nomes que ainda têm rotas/auditoria no banco.
+func (s *Store) DevicesWithData(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT device FROM routes ORDER BY device`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
+// DeleteDeviceData remove todo o histórico operacional de um aparelho.
+// O acesso em acesso.json não é alterado.
+func (s *Store) DeleteDeviceData(ctx context.Context, device string) (int64, error) {
+	if strings.TrimSpace(device) == "" {
+		return 0, errors.New("informe o aparelho")
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	var routes int64
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM routes WHERE device=?`, device).Scan(&routes); err != nil {
+		return 0, err
+	}
+	for _, table := range []string{"stop_events", "route_versions", "route_points", "routes"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE device=?`, device); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return routes, nil
+}

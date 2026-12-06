@@ -104,6 +104,7 @@ func (s *Server) buildPanel(ctx context.Context, selectedDevice string, selected
 			}
 		}
 		data.DoneStops += done
+		recent := row.Updated > 0 && now.Sub(time.Unix(row.Updated, 0)) <= 2*time.Minute
 		card := panelCard{
 			Device:   row.Device,
 			Route:    row.Route,
@@ -111,7 +112,7 @@ func (s *Server) buildPanel(ctx context.Context, selectedDevice string, selected
 			Done:     done,
 			Cash:     cash,
 			Location: row.Route.Location,
-			Live:     row.Route.State != "done",
+			Live:     row.Route.State != "done" && recent,
 			State:    stateLabel(row.Route.State),
 			Ago:      relativeTime(row.Updated),
 		}

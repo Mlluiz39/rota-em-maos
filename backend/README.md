@@ -33,7 +33,7 @@ cd backend
 
 O painel fica em `http://127.0.0.1:8765`. Ele abre na tela de login; entre com usuário **gestor** e a senha do campo `gestor` em `data/acesso.json`. A sessão dura 12 horas e há link **Sair**.
 
-Cadastre os outros cinco motoristas, cada um com um código próprio. Também é possível cadastrar e remover motoristas pela tela **`/parear`**; a remoção tira o acesso, mas mantém o histórico de rotas.
+Cadastre os outros cinco motoristas, cada um com um código próprio. Também é possível cadastrar e remover motoristas pela tela **`/parear`**; a remoção tira o acesso, mas mantém o histórico de rotas. Nomes que ficaram sem acesso aparecem em **Histórico de aparelhos antigos**, com o botão **Remover histórico**.
 
 ```sh
 ./painel add-device --name "Motorista 2"

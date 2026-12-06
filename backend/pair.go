@@ -20,6 +20,7 @@ var pairTmpl = template.Must(template.New("parear").Parse(pairHTML))
 type pairData struct {
 	Address string
 	Devices []pairDevice
+	Orphans []string
 }
 
 type pairDevice struct {
@@ -59,6 +60,21 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 			} else {
 				_, err = s.creds.rotateCode(name)
 			}
+		case "purge":
+			if name == "" {
+				err = fmt.Errorf("informe o aparelho")
+				break
+			}
+			var codes map[string]string
+			codes, err = s.creds.codes()
+			if err != nil {
+				break
+			}
+			if _, stillHasAccess := codes[name]; stillHasAccess {
+				err = fmt.Errorf("remova o acesso antes de apagar o histórico")
+				break
+			}
+			_, err = s.store.DeleteDeviceData(r.Context(), name)
 		default:
 			http.Error(w, "ação inválida", http.StatusBadRequest)
 			return
@@ -84,6 +100,13 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 	data := pairData{Address: requestAddress(r)}
 	for _, name := range names {
 		data.Devices = append(data.Devices, pairDevice{Name: name, Code: codes[name]})
+	}
+	if devices, err := s.store.DevicesWithData(r.Context()); err == nil {
+		for _, name := range devices {
+			if _, hasAccess := codes[name]; !hasAccess {
+				data.Orphans = append(data.Orphans, name)
+			}
+		}
 	}
 	var buf bytes.Buffer
 	if err := pairTmpl.Execute(&buf, data); err != nil {

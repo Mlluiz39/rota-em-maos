@@ -84,6 +84,28 @@
         {{end}}
       </section>
 
+      {{if .Orphans}}
+      <section class="panel pair-orphans">
+        <div>
+          <p class="eyebrow">Sem acesso cadastrado</p>
+          <h2>Histórico de aparelhos antigos</h2>
+          <p class="pair-note">Estes nomes ainda têm rotas/pontos no banco, mas não possuem mais token. Remover o histórico é definitivo.</p>
+        </div>
+        <div class="orphan-list">
+          {{range .Orphans}}
+          <div class="orphan-row">
+            <strong>{{.}}</strong>
+            <form method="post" action="/parear" onsubmit="return confirm('Apagar todo o histórico deste aparelho? Esta ação não pode ser desfeita.');">
+              <input type="hidden" name="acao" value="purge">
+              <input type="hidden" name="nome" value="{{.}}">
+              <button class="ghost danger" type="submit">Remover histórico</button>
+            </form>
+          </div>
+          {{end}}
+        </div>
+      </section>
+      {{end}}
+
       <section class="panel pair-help">
         <h2>Como conectar</h2>
         <ol>

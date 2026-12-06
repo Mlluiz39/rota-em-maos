@@ -135,3 +135,31 @@ func TestStoreRecordsVersionsAndStopEvents(t *testing.T) {
 		t.Fatalf("evento de dinheiro inesperado: %+v", e)
 	}
 }
+
+func TestDeleteDeviceDataRemovesEverything(t *testing.T) {
+	store, err := OpenStore(filepath.Join(t.TempDir(), "rotas.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	if err := store.Save(ctx, "Motorista 1", sampleRoute(1, 100)); err != nil {
+		t.Fatal(err)
+	}
+	count, err := store.DeleteDeviceData(ctx, "Motorista 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("rotas removidas: %d", count)
+	}
+	if rows, err := store.List(ctx); err != nil || len(rows) != 0 {
+		t.Fatalf("sobrou rota: %v %v", rows, err)
+	}
+	if versions, _ := store.VersionCounts(ctx); len(versions) != 0 {
+		t.Fatalf("sobrou versão: %v", versions)
+	}
+	if events, _ := store.AllStopEvents(ctx, "", 0, 100); len(events) != 0 {
+		t.Fatalf("sobrou evento: %v", events)
+	}
+}
