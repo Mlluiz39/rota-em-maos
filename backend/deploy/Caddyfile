@@ -1,0 +1,13 @@
+# Troque painel.exemplo.com pelo seu domínio.
+painel.exemplo.com {
+	reverse_proxy 127.0.0.1:8765 {
+		# SSE: entrega cada evento imediatamente, sem buffer.
+		flush_interval -1
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+}

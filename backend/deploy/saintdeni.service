@@ -1,0 +1,25 @@
+[Unit]
+Description=SaintDeni painel do gestor
+Documentation=https://github.com/mlluiz/rota-em-maos
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=saintdeni
+Group=saintdeni
+WorkingDirectory=/opt/saintdeni
+Environment=TZ=America/Sao_Paulo
+ExecStart=/opt/saintdeni/painel serve --data /var/lib/saintdeni --addr 127.0.0.1:8765
+Restart=always
+RestartSec=3
+StateDirectory=saintdeni
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/saintdeni
+
+[Install]
+WantedBy=multi-user.target
