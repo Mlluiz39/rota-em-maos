@@ -2,7 +2,7 @@
 
 Para publicar em uma VPS com HTTPS, systemd, Caddy e backup, siga [`DEPLOY.md`](DEPLOY.md).
 
-Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesmos endpoints, as mesmas credenciais e o mesmo banco SQLite — o aplicativo Android **0.23.3** é compatível com a mesma API.
+Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesmos endpoints, as mesmas credenciais e o mesmo banco SQLite — o aplicativo Android **0.23.4** é compatível com a mesma API.
 
 ## O que muda em relação ao Python
 

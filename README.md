@@ -1,4 +1,4 @@
-# SaintDeni Rotas 0.23.3 — GPS em segundo plano, rotas e relatórios
+# SaintDeni Rotas 0.23.4 — GPS em segundo plano, rotas e relatórios
 
 Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário, carga do dia, conferência de nota com assinatura e relatório em PDF. O app funciona sozinho; opcionalmente envia a operação para o painel do gestor em Go (`backend/`). A única chamada externa opcional do app é a leitura de nota por foto, que usa a chave Gemini informada por você em Configurações e pode ser desligada.
 
