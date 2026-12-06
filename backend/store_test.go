@@ -57,6 +57,13 @@ func TestStoreSaveKeepsNewestLocation(t *testing.T) {
 	if row.Route.Name != "Rota teste" || len(row.Route.Stops) != 1 {
 		t.Fatalf("payload perdido: %+v", row.Route)
 	}
+	counts, err := store.PointCounts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := counts[pointKey("Van 1", 1)]; got != 2 {
+		t.Fatalf("esperava 2 pontos históricos, veio %d", got)
+	}
 }
 
 func TestStoreListAndNotFound(t *testing.T) {

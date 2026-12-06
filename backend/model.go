@@ -31,6 +31,8 @@ type Location struct {
 // Stop é uma parada do roteiro, no formato enviado pelo aplicativo Android.
 type Stop struct {
 	Name      string `json:"name"`
+	Address   string `json:"address,omitempty"`
+	Payment   string `json:"payment,omitempty"`
 	Status    string `json:"status"`
 	Missing   string `json:"missing"`
 	Cash      int64  `json:"cash"`

@@ -76,6 +76,16 @@ func (s *Store) init() error {
 			PRIMARY KEY(device, id)
 		);
 		CREATE INDEX IF NOT EXISTS routes_updated ON routes(updated DESC);
+		CREATE TABLE IF NOT EXISTS route_points(
+			device   TEXT    NOT NULL,
+			route_id INTEGER NOT NULL,
+			time     INTEGER NOT NULL,
+			lat      REAL    NOT NULL,
+			lon      REAL    NOT NULL,
+			received INTEGER NOT NULL,
+			PRIMARY KEY(device, route_id, time)
+		);
+		CREATE INDEX IF NOT EXISTS route_points_route ON route_points(device, route_id, time);
 	`)
 	return err
 }
@@ -118,7 +128,39 @@ func (s *Store) Save(ctx context.Context, device string, route Route) error {
 	if err != nil {
 		return err
 	}
+	if route.Location != nil {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT OR IGNORE INTO route_points(device, route_id, time, lat, lon, received)
+			VALUES(?,?,?,?,?,?)
+		`, device, route.ID, route.Location.Time, route.Location.Lat, route.Location.Lon, time.Now().Unix()); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
+}
+
+// PointCounts devolve quantos pontos de GPS cada rota acumulou.
+func (s *Store) PointCounts(ctx context.Context) (map[string]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT device, route_id, COUNT(*) FROM route_points GROUP BY device, route_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := map[string]int{}
+	for rows.Next() {
+		var device string
+		var id int64
+		var n int
+		if err := rows.Scan(&device, &id, &n); err != nil {
+			return nil, err
+		}
+		counts[pointKey(device, id)] = n
+	}
+	return counts, rows.Err()
+}
+
+func pointKey(device string, id int64) string {
+	return fmt.Sprintf("%s|%d", device, id)
 }
 
 func (s *Store) List(ctx context.Context) ([]StoredRoute, error) {

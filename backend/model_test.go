@@ -11,8 +11,8 @@ const validRouteJSON = `{
   "state": "active",
   "location": {"lat": -23.6, "lon": -46.4, "time": 10000},
   "stops": [
-    {"name":"Padaria Central","status":"done","missing":"","cash":2850,"boxesLeft":4,"boxesBack":2,"tray25":1,"tray30":0,"night":1},
-    {"name":"Mercado","status":"pending","missing":"","cash":0,"boxesLeft":2,"boxesBack":0,"tray25":0,"tray30":2,"night":-1}
+    {"name":"Padaria Central","address":"Rua A, 10","payment":"Dinheiro","status":"done","missing":"","cash":2850,"boxesLeft":4,"boxesBack":2,"tray25":1,"tray30":0,"night":1},
+    {"name":"Mercado","address":"Rua B, 20","payment":"PIX","status":"pending","missing":"","cash":0,"boxesLeft":2,"boxesBack":0,"tray25":0,"tray30":2,"night":-1}
   ]
 }`
 

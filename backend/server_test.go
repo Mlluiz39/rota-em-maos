@@ -256,3 +256,34 @@ func TestLiveSSE(t *testing.T) {
 		t.Fatalf("posição atualizada: %+v", second.Location)
 	}
 }
+
+func TestReportsAndPointHistory(t *testing.T) {
+	srv, _ := testServer(t)
+	post := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	if post.StatusCode != http.StatusNoContent {
+		t.Fatalf("POST: %d", post.StatusCode)
+	}
+	post.Body.Close()
+	// Um segundo envio com posição nova grava outro ponto no histórico.
+	second := strings.Replace(validRouteJSON, `"time": 10000`, `"time": 20000`, 1)
+	post = do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(second))
+	post.Body.Close()
+
+	resp := doBasic(t, "GET", srv.URL+"/relatorios", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("relatórios: %d", resp.StatusCode)
+	}
+	for _, want := range []string{"Relatórios do motorista", "Padaria Central", "Dinheiro", "Caixas e Telas"} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Fatalf("relatórios sem %q", want)
+		}
+	}
+	resp = doBasic(t, "GET", srv.URL+"/relatorios?aba=caixas", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !bytes.Contains(body, []byte("Caixas deixadas")) {
+		t.Fatal("aba de caixas não renderizou")
+	}
+}

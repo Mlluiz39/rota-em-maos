@@ -1,0 +1,265 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"fmt"
+	"html/template"
+	"net/url"
+	"sort"
+	"strings"
+	"time"
+)
+
+//go:embed web/relatorios.html
+var reportsHTML string
+
+var reportsTmpl = template.Must(template.New("relatorios").Funcs(template.FuncMap{
+	"money":       money,
+	"stamp":       stamp,
+	"status":      statusLabel,
+	"night":       nightLabel,
+	"state":       stateLabel,
+	"stateClass":  reportStateClass,
+	"statusClass": statusClass,
+	"container":   containerLine,
+	"reportURL":   reportURL,
+}).Parse(reportsHTML))
+
+type reportData struct {
+	Stats    reportStats
+	Rows     []reportRow
+	Selected *reportRow
+	Filter   string
+	Filters  []filterLink
+	Tab      string
+	Methods  []methodStat
+	At       string
+}
+
+type reportStats struct {
+	Trips        int
+	DoneTrips    int
+	ActiveTrips  int
+	Stops        int
+	DoneStops    int
+	PartialStops int
+	PendingStops int
+	Cash         int64
+	Receipts     int
+	Points       int
+	Containers   int
+}
+
+type reportRow struct {
+	Device    string
+	Route     Route
+	Updated   int64
+	Done      int
+	Total     int
+	Partial   int
+	Pending   int
+	Cash      int64
+	Points    int
+	BoxesLeft int
+	BoxesBack int
+	Tray25    int
+	Tray30    int
+	State     string
+	StateKey  string
+	Selected  bool
+}
+
+type filterLink struct {
+	Label  string
+	Href   string
+	Active bool
+}
+
+type methodStat struct {
+	Label string
+	Count int
+	Cash  int64
+}
+
+func (s *Server) buildReport(ctx context.Context, tab, filter, device string, id int64) (reportData, error) {
+	rows, err := s.store.List(ctx)
+	if err != nil {
+		return reportData{}, err
+	}
+	counts, err := s.store.PointCounts(ctx)
+	if err != nil {
+		return reportData{}, err
+	}
+	if tab != "caixas" {
+		tab = "viagens"
+	}
+	data := reportData{Tab: tab, Filter: filter, At: time.Now().Format("02/01 15:04")}
+	all := make([]reportRow, 0, len(rows))
+	for _, row := range rows {
+		r := reportRow{
+			Device:   row.Device,
+			Route:    row.Route,
+			Updated:  row.Updated,
+			Points:   counts[pointKey(row.Device, row.Route.ID)],
+			State:    stateLabel(row.Route.State),
+			StateKey: reportStateClass(row.Route.State),
+			Total:    len(row.Route.Stops),
+		}
+		for _, stop := range row.Route.Stops {
+			switch stop.Status {
+			case "done":
+				r.Done++
+			case "partial":
+				r.Done++
+				r.Partial++
+			case "pending", "later", "closed", "failed":
+				r.Pending++
+			}
+			r.Cash += stop.Cash
+			r.BoxesLeft += int(stop.BoxesLeft)
+			r.BoxesBack += int(stop.BoxesBack)
+			r.Tray25 += int(stop.Tray25)
+			r.Tray30 += int(stop.Tray30)
+			if stop.Cash > 0 {
+				data.Stats.Receipts++
+			}
+			method := strings.TrimSpace(stop.Payment)
+			if method == "" && stop.Cash > 0 {
+				method = "Não informado"
+			}
+			if method != "" {
+				found := false
+				for i := range data.Methods {
+					if data.Methods[i].Label == method {
+						data.Methods[i].Count++
+						data.Methods[i].Cash += stop.Cash
+						found = true
+						break
+					}
+				}
+				if !found {
+					data.Methods = append(data.Methods, methodStat{Label: method, Count: 1, Cash: stop.Cash})
+				}
+			}
+		}
+		data.Stats.Stops += r.Total
+		data.Stats.DoneStops += r.Done
+		data.Stats.PartialStops += r.Partial
+		data.Stats.PendingStops += r.Pending
+		data.Stats.Cash += r.Cash
+		data.Stats.Points += r.Points
+		data.Stats.Containers += r.BoxesLeft + r.Tray25 + r.Tray30
+		all = append(all, r)
+	}
+	data.Stats.Trips = len(all)
+	for _, r := range all {
+		if r.StateKey == "done" {
+			data.Stats.DoneTrips++
+		}
+	}
+	data.Stats.ActiveTrips = data.Stats.Trips - data.Stats.DoneTrips
+
+	sort.SliceStable(all, func(i, j int) bool { return all[i].Updated > all[j].Updated })
+	sort.SliceStable(data.Methods, func(i, j int) bool {
+		if data.Methods[i].Count == data.Methods[j].Count {
+			return data.Methods[i].Label < data.Methods[j].Label
+		}
+		return data.Methods[i].Count > data.Methods[j].Count
+	})
+
+	seen := map[string]struct{}{}
+	data.Filters = append(data.Filters, filterLink{
+		Label:  "Todas",
+		Href:   reportURL(tab, "", "", 0),
+		Active: filter == "",
+	})
+	for _, r := range all {
+		key := filterLabel(r.Route.Name)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		data.Filters = append(data.Filters, filterLink{
+			Label:  key,
+			Href:   reportURL(tab, r.Route.Name, "", 0),
+			Active: filter != "" && strings.EqualFold(filter, r.Route.Name),
+		})
+		if len(data.Filters) >= 7 {
+			break
+		}
+	}
+
+	needle := strings.ToLower(strings.TrimSpace(filter))
+	for _, r := range all {
+		if needle != "" && !strings.Contains(strings.ToLower(r.Route.Name+" "+r.Device), needle) {
+			continue
+		}
+		data.Rows = append(data.Rows, r)
+	}
+	for i := range data.Rows {
+		if data.Rows[i].Device == device && data.Rows[i].Route.ID == id {
+			data.Selected = &data.Rows[i]
+			break
+		}
+	}
+	if data.Selected == nil && len(data.Rows) > 0 {
+		data.Selected = &data.Rows[0]
+	}
+	if data.Selected != nil {
+		data.Selected.Selected = true
+	}
+	return data, nil
+}
+
+func (s *Server) renderReports(data reportData) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := reportsTmpl.ExecuteTemplate(&buf, "relatorios", data); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func reportURL(tab, filter, device string, id any) string {
+	var routeID int64
+	switch v := id.(type) {
+	case int:
+		routeID = int64(v)
+	case int64:
+		routeID = v
+	case float64:
+		routeID = int64(v)
+	}
+	q := url.Values{}
+	q.Set("aba", tab)
+	if filter != "" {
+		q.Set("filtro", filter)
+	}
+	if device != "" && routeID > 0 {
+		q.Set("motorista", device)
+		q.Set("rota", fmt.Sprintf("%d", routeID))
+	}
+	return "/relatorios?" + q.Encode()
+}
+
+func filterLabel(name string) string {
+	name = strings.TrimSpace(strings.TrimPrefix(name, "Entregas •"))
+	if name == "" {
+		return "Sem nome"
+	}
+	return name
+}
+
+func reportStateClass(state string) string {
+	switch state {
+	case "done":
+		return "done"
+	case "active":
+		return "active"
+	case "interrupted":
+		return "interrupted"
+	default:
+		return "active"
+	}
+}

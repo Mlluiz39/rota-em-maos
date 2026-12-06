@@ -1,6 +1,6 @@
 # Painel do gestor · Go
 
-Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesmos endpoints, as mesmas credenciais e o mesmo banco SQLite — o aplicativo Android **0.23.0** continua funcionando sem alteração.
+Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesmos endpoints, as mesmas credenciais e o mesmo banco SQLite — o aplicativo Android **0.23.1** é compatível com a mesma API.
 
 ## O que muda em relação ao Python
 
@@ -10,7 +10,7 @@ Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesm
 - **SQLite em WAL** com `busy_timeout` e escrita serializada, adequado a 6 motoristas.
 - **Sessão por cookie** assinado depois do login Basic, para o `EventSource` funcionar sem reenviar a senha.
 - **Cache de credenciais** por `mtime`: não lê `acesso.json` do disco em toda requisição.
-- **Mesma API**: `POST /api/rota`, `POST /api/conexao`, `GET /api/posicao`, `GET /api/painel`, `GET /`, `GET /acompanhar`.
+- **Mesma API**: `POST /api/rota`, `POST /api/conexao`, `GET /api/posicao`, `GET /api/painel`, `GET /`, `GET /acompanhar`, `GET /relatorios`.
 
 ## Compilar
 
@@ -70,7 +70,14 @@ Fora do USB, use um domínio HTTPS com proxy reverso para `127.0.0.1:8765` e inf
 
 O painel segue o design **Saint Deni — Sage & Espresso** (`backend/web/stitch_painel_de_gest_o_de_frotas/`): sidebar, cartões de resumo, mapa da rota ativa, motoristas conectados e linha do tempo de paradas. O CSS é próprio, embutido no binário, sem Tailwind/CDN; as fontes usam a pilha do sistema e o mapa é o embed do OpenStreetMap.
 
-A aba **Relatórios** aparece como “em breve”: o backend ainda não guarda histórico de pontos GPS nem a forma de pagamento por parada; o painel ao vivo usa a última posição e o resumo disponível.
+A aba **Relatórios** está disponível em `/relatorios`, com o mesmo layout: resumo, filtros por rota, abas **Viagens e Paradas** / **Caixas e Telas** e detalhe da viagem.
+
+## Relatórios
+
+- O backend grava um ponto em `route_points` a cada localização nova recebida; o histórico é usado na contagem de pontos e no detalhe.
+- O app **0.23.1** envia também o endereço e a forma de pagamento de cada parada. Snapshots antigos continuam válidos: pagamento vazio aparece como “Não informado”.
+- `/relatorios` mostra viagens, paradas atendidas, recebimentos, pontos GPS, métodos de pagamento, caixas/telas e a linha do tempo das paradas.
+- O filtro por rota e a seleção da viagem são feitos por query string; o painel ao vivo continua em `/`.
 
 ## Tempo real
 

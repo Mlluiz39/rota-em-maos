@@ -36,6 +36,8 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handleRoot)
 	mux.HandleFunc("/acompanhar", s.handleAcompanhar)
+	mux.HandleFunc("/relatorios", s.handleReports)
+	mux.HandleFunc("/static/app.css", s.handleCSS)
 	mux.HandleFunc("/api/posicao", s.handlePosition)
 	mux.HandleFunc("/api/painel", s.handlePanel)
 	mux.HandleFunc("/api/events", s.handleEvents)
@@ -136,6 +138,45 @@ func (s *Server) handlePanel(w http.ResponseWriter, r *http.Request) {
 		resp.Selected = data.Selected.Device + " · " + data.Selected.Route.Name
 	}
 	writeJSON(w, resp)
+}
+
+func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "método não permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	if !s.managerAllowed(w, r) {
+		return
+	}
+	q := r.URL.Query()
+	tab := q.Get("aba")
+	filter := q.Get("filtro")
+	device, id := selectionQuery(r)
+	data, err := s.buildReport(r.Context(), tab, filter, device, id)
+	if err != nil {
+		http.Error(w, "não foi possível montar os relatórios", http.StatusInternalServerError)
+		return
+	}
+	page, err := s.renderReports(data)
+	if err != nil {
+		http.Error(w, "não foi possível montar os relatórios", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(page)
+}
+
+func (s *Server) handleCSS(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "método não permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Write(appCSS)
 }
 
 func (s *Server) handleAcompanhar(w http.ResponseWriter, r *http.Request) {

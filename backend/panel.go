@@ -17,6 +17,9 @@ var painelHTML string
 //go:embed web/acompanhar.html
 var acompanharHTML []byte
 
+//go:embed web/app.css
+var appCSS []byte
+
 var painelTmpl = template.Must(template.New("painel").Funcs(template.FuncMap{
 	"money":       money,
 	"stamp":       stamp,
