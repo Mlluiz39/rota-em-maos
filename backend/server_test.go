@@ -504,3 +504,13 @@ func TestLoginFormCreatesSession(t *testing.T) {
 		t.Fatalf("relatórios com sessão: %d", resp.StatusCode)
 	}
 }
+
+func TestCSPAllowsSameOriginForms(t *testing.T) {
+	srv, _ := testServer(t)
+	resp := do(t, "GET", srv.URL+"/login", "", nil)
+	defer resp.Body.Close()
+	csp := resp.Header.Get("Content-Security-Policy")
+	if !strings.Contains(csp, "form-action 'self'") || strings.Contains(csp, "form-action 'none'") {
+		t.Fatalf("CSP bloqueia formulários: %s", csp)
+	}
+}
