@@ -1,34 +1,95 @@
-{{define "cards"}}
-<p class="resumo">{{.Total}} rotas · {{.Drivers}} motoristas · <b>{{money .Cash}}</b> recebido · atualizado {{.At}}</p>
-{{range .Cards}}
-<section>
-  <h2>{{.Route.Name}}</h2>
-  <p class="meta">{{.Device}} · {{.State}} · recebido em {{stamp .Updated}}</p>
-  <p><b>{{.Done}} de {{len .Route.Stops}} entregas</b> · {{money .Cash}} em dinheiro</p>
-  <p class="meta">
-    {{if .Location}}<a href="{{.MapURL}}" target="_blank" rel="noreferrer">Ver posição no mapa</a> · GPS {{stampMillis .Location.Time}}{{else}}Sem posição registrada{{end}}
-    {{if .Live}} · <a href="{{.LiveURL}}">Acompanhar ao vivo</a>{{end}}
-  </p>
-  <div class="tabela">
-    <table>
-      <tr><th>Cliente</th><th>Situação</th><th>Faltas</th><th>Dinheiro</th><th>Caixas deixadas / recolhidas</th><th>Telas deixadas 25 / 30</th><th>Recolheu à noite?</th></tr>
-      {{range .Route.Stops}}
-      <tr>
-        <td>{{.Name}}</td>
-        <td>{{status .Status}}</td>
-        <td>{{.Missing}}</td>
-        <td>{{money .Cash}}</td>
-        <td>{{.BoxesLeft}} / {{.BoxesBack}}</td>
-        <td>{{.Tray25}} / {{.Tray30}}</td>
-        <td>{{night .Night}}</td>
-      </tr>
-      {{end}}
-    </table>
-  </div>
+{{define "stats"}}
+<section class="stats" aria-label="Resumo operacional">
+  <article class="stat">
+    <p class="stat-label">Motoristas ativos</p>
+    <p class="stat-value">{{.ActiveDrivers}}<span class="stat-of">/{{.Drivers}}</span></p>
+    <p class="stat-note">Rotas em andamento</p>
+  </article>
+  <article class="stat">
+    <p class="stat-label">Paradas concluídas hoje</p>
+    <p class="stat-value">{{.DoneStops}}<span class="stat-of">de {{.TotalStops}}</span></p>
+    <p class="stat-note">Entregues e parciais</p>
+  </article>
+  <article class="stat">
+    <p class="stat-label">Caixas e telas em giro</p>
+    <p class="stat-value">{{.Containers}}<span class="stat-of">un.</span></p>
+    <p class="stat-note">Caixas + telas 25 + telas 30</p>
+  </article>
+  <article class="stat">
+    <p class="stat-label">Recebimentos registrados</p>
+    <p class="stat-value stat-money">{{money .Cash}}</p>
+    <p class="stat-note">{{.Receipts}} paradas com dinheiro</p>
+  </article>
 </section>
-{{else}}
-<p class="vazio">Aguardando a primeira rota do aplicativo.</p>
 {{end}}
+
+{{define "side"}}
+<aside class="side">
+  <section class="panel drivers-panel">
+    <header class="panel-head">
+      <div>
+        <p class="eyebrow">Frota</p>
+        <h2>Motoristas conectados</h2>
+      </div>
+      <span class="hint">Clique para rastrear</span>
+    </header>
+    <div class="driver-list">
+      {{range .Cards}}
+      <a class="driver{{if .Selected}} selected{{end}}" href="/?motorista={{.Device | urlquery}}&rota={{.Route.ID}}"{{if .Selected}} aria-current="true"{{end}}>
+        <span class="driver-dot{{if .Live}} live{{end}}" aria-hidden="true"></span>
+        <span class="driver-main">
+          <strong>{{.Device}}</strong>
+          <small>{{.Route.Name}} · {{.State}}</small>
+        </span>
+        <span class="driver-side">
+          <b>{{.Done}}/{{len .Route.Stops}}</b>
+          <small>{{.Ago}}</small>
+        </span>
+      </a>
+      {{else}}
+      <p class="empty">Nenhum motorista conectado ainda.</p>
+      {{end}}
+    </div>
+  </section>
+
+  <section class="panel timeline-panel">
+    {{with .Selected}}
+    <header class="panel-head">
+      <div>
+        <p class="eyebrow">Paradas da viagem #{{.Route.ID}}</p>
+        <h2>{{stamp .Updated}}</h2>
+      </div>
+      {{if .Live}}<a class="ghost" href="{{.LiveURL}}">Mapa ao vivo</a>{{end}}
+    </header>
+    <ol class="timeline">
+      {{range .Route.Stops}}
+      <li class="stop {{statusClass .Status}}">
+        <div class="stop-head">
+          <strong>{{.Name}}</strong>
+          <span class="chips">
+            <span class="chip money">{{if .Cash}}{{money .Cash}}{{else}}—{{end}}</span>
+            <span class="chip status">{{status .Status}}</span>
+          </span>
+        </div>
+        <p class="stop-meta">{{container .}}</p>
+        <p class="stop-foot">
+          {{if .Missing}}<span class="missing">Faltou: {{.Missing}}</span>{{else}}<span>Sem faltas</span>{{end}}
+          <span>Telas à noite: {{night .Night}}</span>
+        </p>
+      </li>
+      {{else}}
+      <li class="empty">Nenhuma parada nesta viagem.</li>
+      {{end}}
+    </ol>
+    {{else}}
+    <div class="empty-state">
+      <p class="eyebrow">Paradas</p>
+      <h2>Nenhuma rota ativa</h2>
+      <p>Quando um celular começar a enviar, as paradas aparecem aqui.</p>
+    </div>
+    {{end}}
+  </section>
+</aside>
 {{end}}
 
 {{define "painel"}}<!doctype html>
@@ -37,42 +98,360 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Operação · SaintDeni</title>
+<title>Painel ao vivo · SaintDeni</title>
 <style>
-:root{color-scheme:light}
-body{font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f7f6;color:#173932;max-width:1150px;margin:auto;padding:24px}
-h1{margin:0 0 4px}
-.resumo{color:#60756e;margin:0 0 18px}
-section{background:#fff;padding:20px;margin:18px 0;border-radius:12px;box-shadow:0 1px 2px #0001}
-h2{margin:0 0 4px}
-.meta{color:#60756e;font-size:14px}
-.tabela{overflow:auto}
-table{border-collapse:collapse;width:100%;min-width:760px}
-td,th{text-align:left;padding:10px;border-bottom:1px solid #e2e8e6;vertical-align:top}
-th{font-size:13px;color:#60756e;font-weight:600}
-a{color:#146c60}
-.vazio{color:#60756e}
-#conexao{float:right;font-size:13px;color:#60756e;font-weight:600}
-#conexao.on{color:#146c60}
-@media(max-width:640px){body{padding:14px}section{padding:14px}}
+:root{
+  --pine:#003629;--pine-2:#1B4D3E;--copper:#954A08;--sage:#F8FAF8;--surface:#FFFFFF;
+  --container:#F2F4F2;--container-2:#ECEEEC;--outline:#C0C9C3;--ink:#191C1B;--muted:#404945;
+  --success:#1F6E58;--success-bg:#D3EFE4;--warning:#A65A00;--warning-bg:#FFE8CC;
+  --danger:#BA1A1A;--danger-bg:#FFDAD6;--radius:16px;--radius-sm:12px;
+  --shadow:0 1px 2px rgba(25,28,27,.06),0 8px 24px rgba(25,28,27,.04);
+  --font-head:"Outfit","Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"Source Code Pro",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--sage);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+a{color:var(--pine);text-decoration:none}
+button{font:inherit;cursor:pointer}
+[hidden]{display:none!important}
+.app{display:flex;min-height:100vh}
+.sidebar{width:240px;flex:0 0 240px;min-height:100vh;background:var(--container);border-right:1px solid var(--outline);padding:20px 16px;display:flex;flex-direction:column;justify-content:space-between;position:sticky;top:0}
+.brand{display:flex;align-items:center;gap:12px;padding:4px 4px 24px}
+.brand-mark{width:40px;height:40px;border-radius:50%;background:var(--pine);color:#fff;display:grid;place-items:center;flex:none}
+.brand-mark svg{width:22px;height:22px}
+.brand strong{display:block;font-family:var(--font-head);font-size:17px;line-height:1.1;letter-spacing:-.2px}
+.brand small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.nav{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:999px;color:var(--muted);font-weight:600;border:0;background:none;width:100%;text-align:left;font-size:13px;min-height:42px}
+.nav:hover{background:var(--container-2);color:var(--ink)}
+.nav.active{background:var(--pine);color:#fff}
+.nav .nav-icon{width:20px;height:20px;display:grid;place-items:center;flex:none}
+.nav .nav-icon svg{width:18px;height:18px}
+.nav em{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-left:auto}
+.sidebar-foot{display:flex;align-items:center;gap:10px;border:1px solid var(--outline);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.sidebar-foot .dot{width:8px;height:8px;border-radius:50%;background:var(--success);flex:none}
+.sidebar-foot strong{display:block;font-size:12px}
+.sidebar-foot small{display:block;font-size:11px;color:var(--muted)}
+.workspace{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 28px;background:var(--surface);border-bottom:1px solid var(--outline)}
+.topbar h1{font-family:var(--font-head);font-size:24px;line-height:1.15;letter-spacing:-.3px;margin:0 0 4px}
+.topbar p{margin:0;color:var(--muted);font-size:13px}
+.top-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.online{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:var(--success-bg);color:#0B3B2D;font-size:12px;font-weight:600;white-space:nowrap}
+.online::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--success)}
+.primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--pine);color:#fff;border:0;border-radius:999px;padding:11px 18px;font-weight:600;font-size:13px;min-height:42px}
+.primary:hover{background:var(--pine-2)}
+.ghost{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--outline);border-radius:999px;padding:7px 12px;background:var(--surface);color:var(--pine);font-size:12px;font-weight:600;white-space:nowrap}
+.ghost:hover{background:var(--container)}
+.content{padding:22px 28px 28px;display:flex;flex-direction:column;gap:20px;max-width:1500px;width:100%;margin:0 auto}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.stat{background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);min-height:118px;display:flex;flex-direction:column;justify-content:space-between}
+.stat-label{margin:0;color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.02em}
+.stat-value{font-family:var(--font-head);font-size:28px;font-weight:700;letter-spacing:-.5px;line-height:1.05;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+.stat-of{font-family:var(--font-body);font-size:13px;color:var(--muted);font-weight:500;margin-left:5px;letter-spacing:0}
+.stat-money{font-size:24px}
+.stat-note{margin:0;color:var(--muted);font-size:11px}
+.board{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(330px,1fr);gap:18px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.map-panel{min-width:0}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:15px 16px;border-bottom:1px solid var(--outline)}
+.eyebrow{margin:0 0 3px;color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.panel-head h2{margin:0;font-family:var(--font-head);font-size:17px;line-height:1.2;letter-spacing:-.15px}
+.hint{color:var(--muted);font-size:11px;white-space:nowrap;padding-top:3px}
+.map-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.mono{font-family:var(--font-mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.map-wrap{position:relative;background:var(--container);min-height:470px}
+.map-wrap iframe{display:block;width:100%;height:540px;border:0;background:var(--container)}
+.map-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px;color:var(--muted);background:
+  linear-gradient(135deg,rgba(0,54,41,.03),rgba(149,74,8,.04)),
+  repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(0,54,41,.06) 40px),
+  repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(0,54,41,.06) 40px)}
+.map-empty strong{display:block;font-family:var(--font-head);font-size:18px;color:var(--ink);margin-bottom:4px}
+.map-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px solid var(--outline);color:var(--muted);font-size:11px;flex-wrap:wrap}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:11px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.legend .done{background:var(--success)}
+.legend .partial{background:var(--warning)}
+.legend .pending{background:var(--outline)}
+.side{display:flex;flex-direction:column;gap:18px;min-width:0}
+.drivers-panel{max-height:360px;display:flex;flex-direction:column}
+.driver-list{padding:10px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.driver{display:flex;align-items:center;gap:10px;border:1px solid var(--outline);border-radius:var(--radius-sm);padding:10px 12px;background:var(--surface);min-width:0}
+.driver:hover{background:var(--container)}
+.driver.selected{background:var(--success-bg);border-color:var(--pine);box-shadow:inset 0 0 0 1px var(--pine)}
+.driver-dot{width:8px;height:8px;border-radius:50%;background:var(--outline);flex:none}
+.driver-dot.live{background:var(--success);box-shadow:0 0 0 3px rgba(31,110,88,.13)}
+.driver-main{min-width:0;flex:1}
+.driver-main strong{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.driver-main small{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.driver-side{text-align:right;flex:none}
+.driver-side b{display:block;font-size:12px;font-variant-numeric:tabular-nums}
+.driver-side small{display:block;color:var(--muted);font-size:10px;margin-top:1px;white-space:nowrap}
+.timeline-panel{min-height:280px}
+.timeline{list-style:none;margin:0;padding:10px;display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto;counter-reset:stop}
+.stop{border:1px solid var(--outline);border-left:4px solid var(--outline);border-radius:var(--radius-sm);padding:10px 12px;background:var(--surface);position:relative}
+.stop::before{counter-increment:stop;content:counter(stop);position:absolute;left:10px;top:11px;width:20px;height:20px;border-radius:50%;background:var(--container-2);color:var(--muted);font-size:10px;font-weight:700;display:grid;place-items:center}
+.stop>*{margin-left:28px}
+.stop.done{border-left-color:var(--success)}
+.stop.partial{border-left-color:var(--warning)}
+.stop.closed{border-left-color:var(--danger)}
+.stop.later{border-left-color:var(--copper)}
+.stop-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.stop-head strong{font-size:13px;line-height:1.25;min-width:0}
+.chips{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:3px 8px;font-size:10px;font-weight:700;white-space:nowrap;background:var(--container);color:var(--muted)}
+.chip.money{background:var(--warning-bg);color:var(--on-warning-container,#522A00)}
+.chip.status{background:var(--container-2);color:var(--muted)}
+.stop.done .chip.status{background:var(--success-bg);color:#0B3B2D}
+.stop.partial .chip.status{background:var(--warning-bg);color:#522A00}
+.stop.closed .chip.status{background:var(--danger-bg);color:#93000A}
+.stop-meta{margin:4px 0 2px;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.stop-foot{margin:0;color:var(--muted);font-size:10.5px;display:flex;gap:8px;flex-wrap:wrap}
+.stop-foot .missing{color:var(--copper);font-weight:600}
+.empty{margin:0;padding:16px;color:var(--muted);font-size:12px;text-align:center}
+.empty-state{padding:24px;text-align:center;color:var(--muted)}
+.empty-state h2{font-family:var(--font-head);font-size:18px;color:var(--ink);margin:4px 0 6px}
+.empty-state p{font-size:12px;margin:0}
+.modal{border:0;border-radius:20px;padding:0;max-width:520px;width:calc(100% - 32px);box-shadow:0 24px 64px rgba(0,0,0,.25);background:var(--surface);color:var(--ink)}
+.modal::backdrop{background:rgba(0,54,41,.35)}
+.modal-inner{padding:22px}
+.modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.modal h2{font-family:var(--font-head);font-size:20px;margin:0 0 4px}
+.modal p{color:var(--muted);font-size:13px;margin:0 0 14px}
+.modal ol{margin:0 0 16px;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.7}
+.modal code{font-family:var(--font-mono);font-size:12px;background:var(--container);padding:2px 5px;border-radius:5px;color:var(--ink)}
+.modal .close{border:1px solid var(--outline);background:var(--surface);border-radius:999px;width:34px;height:34px;display:grid;place-items:center;color:var(--muted);flex:none}
+.modal .close:hover{background:var(--container)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:1180px){
+  .board{grid-template-columns:1fr}
+  .side{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  .drivers-panel{max-height:none}
+}
+@media(max-width:900px){
+  .app{display:block}
+  .sidebar{position:static;width:auto;min-height:0;height:auto;flex-direction:row;align-items:center;gap:12px;padding:10px 14px;border-right:0;border-bottom:1px solid var(--outline);flex-wrap:wrap}
+  .brand{padding:0;margin-right:auto}
+  .brand-mark{width:34px;height:34px}
+  .brand strong{font-size:15px}
+  .brand small{display:none}
+  .sidebar nav{display:flex;flex-direction:row;align-items:center;gap:4px;flex-wrap:wrap}
+  .nav{padding:8px 10px;min-height:36px;font-size:12px;width:auto}
+  .nav em,.nav.muted{display:none}
+  .sidebar-foot{display:none}
+  .topbar{padding:16px 18px;align-items:flex-start;flex-direction:column;gap:12px}
+  .top-actions{justify-content:flex-start}
+  .content{padding:16px 18px 22px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .side{grid-template-columns:1fr}
+  .map-wrap{min-height:360px}
+  .map-wrap iframe{height:400px}
+}
+@media(max-width:560px){
+  .stats{grid-template-columns:1fr}
+  .stat{min-height:96px}
+  .topbar h1{font-size:20px}
+  .online{order:0}
+  .primary{order:1;width:100%}
+  .map-wrap{min-height:300px}
+  .map-wrap iframe{height:330px}
+  .panel-head{align-items:flex-start}
+  .map-actions{justify-content:flex-start}
+}
 </style>
 </head>
 <body>
-<h1>Operação de entregas <span id="conexao">conectando…</span></h1>
-<div id="painel">{{template "cards" .}}</div>
-<noscript><p>Ative o JavaScript para ver as atualizações em tempo real. A página também pode ser recarregada manualmente.</p></noscript>
+<div class="app">
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V9l6-4 5 3 5-2v9l-5 2-5-3-6 3z"/><path d="M10 5v9M15 8v9"/></svg>
+        </div>
+        <div><strong>Saint Deni</strong><small>Rota em Mãos</small></div>
+      </div>
+      <nav aria-label="Principal">
+        <a class="nav active" href="/">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
+          Painel ao vivo
+        </a>
+        <span class="nav muted" aria-disabled="true">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 19V9M12 19V5M19 19v-7"/></svg></span>
+          Relatórios <em>em breve</em>
+        </span>
+        <button class="nav" type="button" data-open-conectar>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h10v10H7z"/><path d="M4 10V4h6M20 14v6h-6"/></svg></span>
+          Parear aparelho
+        </button>
+      </nav>
+    </div>
+    <div class="sidebar-foot">
+      <span class="dot"></span>
+      <div><strong>Sincronizado</strong><small id="sync">ao vivo</small></div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div>
+        <h1>Rastreamento ao vivo da frota</h1>
+        <p>Mauá &amp; Ribeirão Pires · Acompanhamento em tempo real pelo app Rota em Mãos</p>
+      </div>
+      <div class="top-actions">
+        <span class="online" id="online">{{.ActiveDrivers}} motoristas online</span>
+        <button class="primary" type="button" data-open-conectar>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Conectar motorista
+        </button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div id="stats">{{template "stats" .}}</div>
+
+      <section class="board" aria-label="Rota ativa e motoristas">
+        <section class="panel map-panel" aria-label="Mapa da rota ativa">
+          <header class="panel-head">
+            <div>
+              <p class="eyebrow">Rota ativa</p>
+              <h2 id="map-label">{{with .Selected}}{{.Route.Name}}{{else}}Nenhuma rota{{end}}</h2>
+            </div>
+            <div class="map-actions">
+              <span class="mono" id="map-gps">{{with .Selected}}{{.GPS}}{{else}}—{{end}}</span>
+              {{with .Selected}}{{if .Live}}<a class="ghost" id="map-link" href="{{.LiveURL}}">Mapa ao vivo</a>{{end}}{{end}}
+            </div>
+          </header>
+          <div class="map-wrap">
+            <iframe id="mapa" title="Mapa da rota ativa" referrerpolicy="no-referrer"{{with .Selected}}{{if .Location}} src="{{.MapEmbed}}"{{else}} hidden{{end}}{{else}} hidden{{end}}></iframe>
+            <div class="map-empty" id="map-empty"{{with .Selected}}{{if .Location}} hidden{{end}}{{end}}>
+              <strong>{{with .Selected}}{{.Route.Name}}{{else}}Aguardando uma rota{{end}}</strong>
+              <span>{{with .Selected}}{{if .Location}}Abrindo o mapa…{{else}}Sem posição de GPS registrada ainda.{{end}}{{else}}Quando o motorista iniciar a rota, a posição aparece aqui.{{end}}</span>
+            </div>
+          </div>
+          <footer class="map-foot">
+            <span class="legend">
+              <span><i class="done"></i>Entregue</span>
+              <span><i class="partial"></i>Parcial</span>
+              <span><i class="pending"></i>Pendente</span>
+            </span>
+            <span id="map-updated">Atualizado {{.At}}</span>
+          </footer>
+        </section>
+
+        <div id="side">{{template "side" .}}</div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<dialog class="modal" id="conectar" aria-labelledby="conectar-title">
+  <div class="modal-inner">
+    <div class="modal-head">
+      <div>
+        <h2 id="conectar-title">Conectar motorista</h2>
+        <p>O celular envia a rota para este painel enquanto o app está aberto.</p>
+      </div>
+      <button class="close" type="button" data-close-conectar aria-label="Fechar">✕</button>
+    </div>
+    <ol>
+      <li>No celular, abra <strong>Mais → Painel do gestor</strong>.</li>
+      <li>Informe o endereço deste servidor e a chave do aparelho.</li>
+      <li>Toque em <strong>Conectar</strong>. Repita para cada motorista.</li>
+    </ol>
+    <p>Para cadastrar uma chave nova no servidor:</p>
+    <p><code>./painel add-device --name "Motorista 2"</code></p>
+    <p>As chaves ficam em <code>data/acesso.json</code>. Use HTTPS quando o celular não estiver no USB.</p>
+  </div>
+</dialog>
+
+<noscript><p style="padding:16px">Ative o JavaScript para ver as atualizações em tempo real.</p></noscript>
+
 <script>
 (function(){
-  var painel=document.getElementById('painel'),conexao=document.getElementById('conexao');
-  if(!('EventSource' in window)){
-    conexao.textContent='atualização automática indisponível';
-    setInterval(function(){location.reload()},20000);
-    return;
+  var stats=document.getElementById("stats");
+  var side=document.getElementById("side");
+  var online=document.getElementById("online");
+  var sync=document.getElementById("sync");
+  var mapFrame=document.getElementById("mapa");
+  var mapEmpty=document.getElementById("map-empty");
+  var mapLabel=document.getElementById("map-label");
+  var mapGps=document.getElementById("map-gps");
+  var mapLink=document.getElementById("map-link");
+  var mapUpdated=document.getElementById("map-updated");
+  var lastEmbed=mapFrame?(mapFrame.getAttribute("src")||""):"";
+  var refreshing=false,pending=false,failures=0;
+
+  if(mapFrame&&lastEmbed){mapFrame.hidden=false;if(mapEmpty)mapEmpty.hidden=true;}
+
+  async function refresh(){
+    if(refreshing){pending=true;return;}
+    refreshing=true;
+    try{
+      var response=await fetch("/api/painel"+location.search,{cache:"no-store",credentials:"same-origin"});
+      if(!response.ok)throw new Error(String(response.status));
+      var data=await response.json();
+      stats.innerHTML=data.stats;
+      side.innerHTML=data.side;
+      if(online)online.textContent=data.online+" motoristas online";
+      if(mapLabel)mapLabel.textContent=data.map.label||"Nenhuma rota";
+      if(mapGps)mapGps.textContent=data.map.gps||"—";
+      if(data.map.has){
+        if(mapFrame){
+          if(data.map.embed!==lastEmbed){lastEmbed=data.map.embed;mapFrame.src=data.map.embed;}
+          mapFrame.hidden=false;
+        }
+        if(mapEmpty)mapEmpty.hidden=true;
+        if(mapLink){mapLink.href=data.map.link;mapLink.hidden=false;}
+      }else{
+        if(mapFrame)mapFrame.hidden=true;
+        if(mapEmpty)mapEmpty.hidden=false;
+        if(mapLink)mapLink.hidden=true;
+      }
+      if(mapUpdated)mapUpdated.textContent="Atualizado agora";
+      if(sync){sync.textContent="ao vivo";}
+      failures=0;
+    }catch(e){
+      if(sync)sync.textContent="reconectando…";
+      failures++;setTimeout(refresh,failures<3?2000:5000);
+    }finally{
+      refreshing=false;
+      if(pending){pending=false;refresh();}
+    }
   }
-  var es=new EventSource('/api/events');
-  es.onopen=function(){conexao.textContent='ao vivo';conexao.className='on'};
-  es.addEventListener('painel',function(e){painel.innerHTML=e.data;conexao.textContent='ao vivo';conexao.className='on'});
-  es.onerror=function(){conexao.textContent='reconectando…';conexao.className=''};
+
+  var polling=null;
+  if("EventSource" in window){
+    var es=new EventSource("/api/events");
+    es.addEventListener("painel",function(){refresh();});
+    es.onopen=function(){
+      if(sync)sync.textContent="ao vivo";
+      if(polling){clearInterval(polling);polling=null;}
+    };
+    es.onerror=function(){
+      if(sync)sync.textContent="reconectando…";
+      if(!polling)polling=setInterval(refresh,5000);
+    };
+  }else{
+    polling=setInterval(refresh,5000);
+  }
+  refresh();
+
+  document.addEventListener("click",function(event){
+    var link=event.target.closest?event.target.closest("a.driver"):null;
+    if(!link)return;
+    event.preventDefault();
+    var href=link.getAttribute("href");
+    if(href){history.replaceState(null,"",href);refresh();}
+  });
+
+  var dialog=document.getElementById("conectar");
+  function openModal(){if(dialog&&dialog.showModal)dialog.showModal();}
+  function closeModal(){if(dialog&&dialog.close)dialog.close();}
+  document.querySelectorAll("[data-open-conectar]").forEach(function(button){button.addEventListener("click",openModal);});
+  document.querySelectorAll("[data-close-conectar]").forEach(function(button){button.addEventListener("click",closeModal);});
+  if(dialog)dialog.addEventListener("click",function(event){if(event.target===dialog)closeModal();});
 })();
 </script>
 </body>

@@ -10,6 +10,7 @@ Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário
 - **Android 14/15**: declara `foregroundServiceType="location"` e as permissões `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` e `POST_NOTIFICATIONS`; o app pede a permissão de notificação ao iniciar.
 - **Fechar a tela de tarefas não para mais o GPS**: o serviço continua com `stopWithTask="false"`. Para parar de verdade, use **Pausar** na notificação, **Pausar GPS** no mapa ou **Sair do aplicativo → Sair e parar**.
 - **Envio ao painel**: 5 s com rota aberta, 30 s sem rota, com recuo de 30 s quando o servidor está fora.
+- **Painel com o layout Saint Deni**: sidebar, resumo operacional, mapa da rota ativa, motoristas conectados e linha do tempo das paradas, em CSS próprio e sem CDN. Detalhes em [`backend/README.md`](backend/README.md).
 
 ## Novidades da versão 0.22
 

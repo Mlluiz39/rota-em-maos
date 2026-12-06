@@ -6,25 +6,70 @@
 <meta name="referrer" content="no-referrer">
 <title>Posição do motorista · SaintDeni</title>
 <style>
-:root{color-scheme:light}
-body{font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#173932;background:#f4f7f6;max-width:980px;margin:auto;padding:20px}
-a{color:#146c60}
-h1{margin:0 0 4px}
-#status{font-weight:600}
-#atualizado{color:#60756e;font-size:13px}
-iframe{width:100%;height:54vh;border:0;border-radius:12px;background:#e4eae8}
-#mapa{display:none}
+:root{
+  --pine:#003629;--pine-2:#1B4D3E;--copper:#954A08;--sage:#F8FAF8;--surface:#FFFFFF;
+  --container:#F2F4F2;--outline:#C0C9C3;--ink:#191C1B;--muted:#404945;
+  --success:#1F6E58;--success-bg:#D3EFE4;
+  --font-head:"Outfit","Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"Source Code Pro",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--sage);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;padding:24px}
+a{color:var(--pine);text-decoration:none}
+.shell{max-width:980px;margin:0 auto}
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:600;margin-bottom:16px}
+.back:hover{color:var(--pine)}
+h1{font-family:var(--font-head);font-size:28px;line-height:1.15;letter-spacing:-.4px;margin:0 0 2px}
+.route{color:var(--muted);font-size:13px;margin:0 0 18px}
+.card{background:var(--surface);border:1px solid var(--outline);border-radius:16px;box-shadow:0 1px 2px rgba(25,28,27,.06),0 8px 24px rgba(25,28,27,.04);overflow:hidden;margin-bottom:16px}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--outline);flex-wrap:wrap}
+.card-head h2{font-family:var(--font-head);font-size:17px;margin:0}
+.status{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 11px;background:var(--container);color:var(--muted);font-size:11px;font-weight:700}
+.status.live{background:var(--success-bg);color:#0B3B2D}
+.status.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--success)}
+.details{padding:14px 16px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.details .mono{font-family:var(--font-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.details .at{color:var(--muted);font-size:11px}
+.map-wrap{background:var(--container);min-height:360px;position:relative}
+.map-wrap iframe{display:block;width:100%;height:54vh;min-height:360px;border:0;background:var(--container)}
+.map-empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted);font-size:13px;background:
+  linear-gradient(135deg,rgba(0,54,41,.03),rgba(149,74,8,.04)),
+  repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(0,54,41,.06) 40px),
+  repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(0,54,41,.06) 40px)}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;border-top:1px solid var(--outline);flex-wrap:wrap}
+.ghost{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--outline);border-radius:999px;padding:7px 12px;background:var(--surface);color:var(--pine);font-size:12px;font-weight:600}
+.ghost:hover{background:var(--container)}
+@media(max-width:560px){body{padding:14px}h1{font-size:23px}.map-wrap iframe{height:42vh;min-height:300px}}
 </style>
 </head>
 <body>
-<a href="/">← Operação de entregas</a>
-<h1 id="name">Posição do motorista</h1>
-<p id="route"></p>
-<p id="status" role="status">Consultando o sinal…</p>
-<p id="details"></p>
-<p id="atualizado"></p>
-<iframe id="mapa" title="Mapa da última posição do motorista" referrerpolicy="no-referrer"></iframe>
-<p><a id="directions" target="_blank" rel="noreferrer" style="display:none">Abrir posição no Google Maps</a></p>
+<div class="shell">
+  <a class="back" href="/">← Operação de entregas</a>
+  <h1 id="name">Posição do motorista</h1>
+  <p class="route" id="route"></p>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Acompanhamento ao vivo</h2>
+      <span class="status" id="status" role="status">Consultando o sinal…</span>
+    </div>
+    <div class="details">
+      <span class="mono" id="details"></span>
+      <span class="at" id="atualizado"></span>
+    </div>
+    <div class="map-wrap">
+      <iframe id="mapa" title="Mapa da última posição do motorista" referrerpolicy="no-referrer" hidden></iframe>
+      <div class="map-empty" id="vazio">Aguardando a primeira posição de GPS.</div>
+    </div>
+    <div class="foot">
+      <span class="at">A posição é atualizada quando o celular envia; o mapa recarrega no máximo a cada 15 s.</span>
+      <a id="directions" class="ghost" target="_blank" rel="noreferrer" hidden>Abrir no Google Maps</a>
+    </div>
+  </section>
+</div>
+
 <script>
 (function(){
   var el=function(id){return document.getElementById(id)};
@@ -32,27 +77,29 @@ iframe{width:100%;height:54vh;border:0;border-radius:12px;background:#e4eae8}
   function render(data){
     el("name").textContent=data.motorista||"Motorista";
     el("route").textContent=data.rota||"";
-    var fix=data.location,finished=data.state==="done";
+    var fix=data.location,finished=data.state==="done",recent=false;
+    if(fix)recent=(data.now-Math.floor(fix.time/1000)<=60&&data.now-data.received<=60);
+    el("status").className="status"+(recent&&!finished?" live":"");
     el("status").textContent=finished?"Rota finalizada":!fix?"Aguardando GPS do motorista":
-      (data.now-Math.floor(fix.time/1000)<=60&&data.now-data.received<=60)?"Sinal recente":"Sem sinal recente · última posição conhecida";
-    if(!fix){el("mapa").style.display="none";el("directions").style.display="none";el("details").textContent="";return}
+      recent?"Sinal recente":"Sem sinal recente · última posição conhecida";
+    if(!fix){el("mapa").hidden=true;el("vazio").hidden=false;el("directions").hidden=true;el("details").textContent="";return}
     var lat=Number(fix.lat),lon=Number(fix.lon),point=lat+","+lon;
-    el("details").textContent=new Date(fix.time).toLocaleString("pt-BR")+" · "+lat.toFixed(5)+", "+lon.toFixed(5);
-    el("atualizado").textContent="Recebido pelo servidor às "+new Date(data.received*1000).toLocaleTimeString("pt-BR");
+    el("details").textContent=lat.toFixed(5)+", "+lon.toFixed(5)+" · "+new Date(fix.time).toLocaleString("pt-BR");
+    el("atualizado").textContent="Recebido às "+new Date(data.received*1000).toLocaleTimeString("pt-BR");
     if(point!==lastPoint&&(lastMapAt===0||Date.now()-lastMapAt>=15000)){
       lastPoint=point;lastMapAt=Date.now();
       var bbox=[lon-.008,lat-.005,lon+.008,lat+.005].join(",");
       el("mapa").src="https://www.openstreetmap.org/export/embed.html?bbox="+encodeURIComponent(bbox)+"&layer=mapnik&marker="+encodeURIComponent(point);
-      el("mapa").style.display="block";
+      el("mapa").hidden=false;el("vazio").hidden=true;
       el("directions").href="https://www.google.com/maps?q="+encodeURIComponent(point);
-      el("directions").style.display="inline";
+      el("directions").hidden=false;
     }
   }
   function refresh(){
     fetch("/api/posicao"+location.search,{cache:"no-store",credentials:"same-origin"})
       .then(function(r){if(!r.ok)throw new Error(String(r.status));return r.json()})
       .then(render)
-      .catch(function(){el("status").textContent="Rota não encontrada ou conexão interrompida."});
+      .catch(function(){el("status").className="status";el("status").textContent="Rota não encontrada ou conexão interrompida."});
   }
   refresh();
   if(!("EventSource" in window)){
@@ -61,8 +108,8 @@ iframe{width:100%;height:54vh;border:0;border-radius:12px;background:#e4eae8}
   }
   var es=new EventSource("/api/events"+location.search);
   es.addEventListener("posicao",function(e){try{render(JSON.parse(e.data))}catch(_){}});
-  es.addEventListener("erro",function(e){el("status").textContent=e.data||"Rota não encontrada."});
-  es.onerror=function(){el("status").textContent="Conexão interrompida · tentando novamente"};
+  es.addEventListener("erro",function(e){el("status").className="status";el("status").textContent=e.data||"Rota não encontrada."});
+  es.onerror=function(){el("status").className="status";el("status").textContent="Conexão interrompida · tentando novamente"};
 })();
 </script>
 </body>

@@ -1,22 +1,22 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
 type Server struct {
-	store *Store
-	creds *credentials
-	hub   *hub
+	store    *Store
+	creds    *credentials
+	hub      *hub
+	revision atomic.Int64
 }
 
 func NewServer(store *Store, creds *credentials) *Server {
@@ -37,6 +37,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/", s.handleRoot)
 	mux.HandleFunc("/acompanhar", s.handleAcompanhar)
 	mux.HandleFunc("/api/posicao", s.handlePosition)
+	mux.HandleFunc("/api/painel", s.handlePanel)
 	mux.HandleFunc("/api/events", s.handleEvents)
 	mux.HandleFunc("/api/rota", s.handleRoute)
 	mux.HandleFunc("/api/conexao", s.handleConnection)
@@ -50,7 +51,7 @@ func securityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Content-Security-Policy",
 			"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "+
-				"img-src 'self' data: https://*.tile.openstreetmap.org https://www.openstreetmap.org; "+
+				"img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://www.openstreetmap.org; "+
 				"frame-src https://www.openstreetmap.org; connect-src 'self'; base-uri 'none'; form-action 'none'")
 		next.ServeHTTP(w, r)
 	})
@@ -83,19 +84,58 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 	if !s.managerAllowed(w, r) {
 		return
 	}
-	data, err := s.buildPanel(r.Context())
+	device, id := selectionQuery(r)
+	data, err := s.buildPanel(r.Context(), device, id)
 	if err != nil {
 		http.Error(w, "não foi possível ler as rotas", http.StatusInternalServerError)
 		return
 	}
-	var buf bytes.Buffer
-	if err := s.renderPanel(&buf, data); err != nil {
+	page, err := s.renderPage(data)
+	if err != nil {
 		http.Error(w, "não foi possível montar o painel", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Write(buf.Bytes())
+	w.Write(page)
+}
+
+func (s *Server) handlePanel(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "método não permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	if !s.managerAllowed(w, r) {
+		return
+	}
+	device, id := selectionQuery(r)
+	data, err := s.buildPanel(r.Context(), device, id)
+	if err != nil {
+		http.Error(w, "não foi possível ler as rotas", http.StatusInternalServerError)
+		return
+	}
+	stats, err := s.renderFragment(data, "stats")
+	if err != nil {
+		http.Error(w, "não foi possível montar o resumo", http.StatusInternalServerError)
+		return
+	}
+	side, err := s.renderFragment(data, "side")
+	if err != nil {
+		http.Error(w, "não foi possível montar as paradas", http.StatusInternalServerError)
+		return
+	}
+	resp := panelResponse{
+		Stats:    stats,
+		Side:     side,
+		Map:      s.mapPayload(data),
+		Online:   data.ActiveDrivers,
+		Revision: s.revision.Load(),
+	}
+	if data.Selected != nil {
+		resp.Selected = data.Selected.Device + " · " + data.Selected.Route.Name
+	}
+	writeJSON(w, resp)
 }
 
 func (s *Server) handleAcompanhar(w http.ResponseWriter, r *http.Request) {
@@ -165,14 +205,10 @@ func (s *Server) handleRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Publica depois de gravar. Um cliente lento não bloqueia a resposta.
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
+	revision := s.revision.Add(1)
 	if s.hub.dashboardCount() > 0 {
-		if cards, err := s.renderCards(ctx); err == nil {
-			s.hub.publishPanel(cards)
-		} else {
-			log.Printf("painel: %v", err)
+		if data, err := json.Marshal(map[string]int64{"revision": revision}); err == nil {
+			s.hub.publishPanel(data)
 		}
 	}
 	if s.hub.liveCount(device, route.ID) > 0 {
@@ -249,10 +285,9 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		} else {
 			writeSSE(w, "erro", []byte("Rota não encontrada."))
 		}
-	} else if cards, err := s.renderCards(r.Context()); err == nil {
-		writeSSE(w, "painel", cards)
 	} else {
-		writeSSE(w, "erro", []byte("Não foi possível ler as rotas."))
+		data, _ := json.Marshal(map[string]int64{"revision": s.revision.Load()})
+		writeSSE(w, "painel", data)
 	}
 	flusher.Flush()
 
@@ -285,6 +320,20 @@ func (s *Server) live(device string, id int64) (livePayload, error) {
 		Received:  row.Updated,
 		Now:       time.Now().Unix(),
 	}, nil
+}
+
+func selectionQuery(r *http.Request) (string, int64) {
+	q := r.URL.Query()
+	device := q.Get("motorista")
+	idText := q.Get("rota")
+	if device == "" || idText == "" {
+		return "", 0
+	}
+	id, err := strconv.ParseInt(idText, 10, 64)
+	if err != nil || id < 0 {
+		return "", 0
+	}
+	return device, id
 }
 
 func routeQuery(r *http.Request) (string, int64, error) {

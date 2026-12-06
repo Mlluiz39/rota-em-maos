@@ -99,7 +99,7 @@ func TestAuthAndPanel(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("painel: %d", resp.StatusCode)
 	}
-	for _, want := range []string{"Operação de entregas", "Massas • Mauá", "Padaria Central", "R$ 28,50", "Acompanhar ao vivo"} {
+	for _, want := range []string{"Rastreamento ao vivo da frota", "Massas • Mauá", "Padaria Central", "R$ 28,50", "Mapa ao vivo"} {
 		if !bytes.Contains(body, []byte(want)) {
 			t.Fatalf("painel não contém %q", want)
 		}
@@ -187,8 +187,24 @@ func TestDashboardSSEPublishesOnPost(t *testing.T) {
 	if event != "painel" {
 		t.Fatalf("evento após POST: %q", event)
 	}
-	if !strings.Contains(data, "Padaria Central") {
-		t.Fatalf("painel ao vivo sem a parada: %s", data)
+	var revision map[string]int64
+	if err := json.Unmarshal([]byte(data), &revision); err != nil {
+		t.Fatalf("revisão inválida: %v (%s)", err, data)
+	}
+	if revision["revision"] < 1 {
+		t.Fatalf("revisão não avançou: %v", revision)
+	}
+	resp = doBasic(t, "GET", srv.URL+"/api/painel", nil)
+	var panel panelResponse
+	if err := json.NewDecoder(resp.Body).Decode(&panel); err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if !strings.Contains(panel.Side, "Padaria Central") {
+		t.Fatalf("painel ao vivo sem a parada: %s", panel.Side)
+	}
+	if !strings.Contains(panel.Stats, "R$ 28,50") {
+		t.Fatalf("resumo sem o dinheiro: %s", panel.Stats)
 	}
 }
 

@@ -5,12 +5,12 @@ Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesm
 ## O que muda em relação ao Python
 
 - **Binário único**, sem instalar Python no servidor.
-- **Painel em tempo real por SSE**: a página recebe o novo painel assim que o celular envia; não recarrega a cada 20 s.
-- **Acompanhamento ao vivo por SSE**: a posição chega assim que o aparelho envia; não faz `fetch` a cada 5 s.
+- **Painel em tempo real por SSE**: a página recebe uma revisão assim que o celular envia e busca o fragmento atualizado; não recarrega a cada 20 s.
+- **Acompanhamento ao vivo por SSE**: a posição chega assim que o aparelho envia; o mapa recarrega no máximo a cada 15 s.
 - **SQLite em WAL** com `busy_timeout` e escrita serializada, adequado a 6 motoristas.
 - **Sessão por cookie** assinado depois do login Basic, para o `EventSource` funcionar sem reenviar a senha.
 - **Cache de credenciais** por `mtime`: não lê `acesso.json` do disco em toda requisição.
-- **Mesma API**: `POST /api/rota`, `POST /api/conexao`, `GET /api/posicao`, `GET /`, `GET /acompanhar`.
+- **Mesma API**: `POST /api/rota`, `POST /api/conexao`, `GET /api/posicao`, `GET /api/painel`, `GET /`, `GET /acompanhar`.
 
 ## Compilar
 
@@ -66,9 +66,15 @@ No app: **Mais → Painel do gestor**, endereço `http://localhost:8765` e a cha
 
 Fora do USB, use um domínio HTTPS com proxy reverso para `127.0.0.1:8765` e informe esse endereço no app.
 
+## Layout
+
+O painel segue o design **Saint Deni — Sage & Espresso** (`backend/web/stitch_painel_de_gest_o_de_frotas/`): sidebar, cartões de resumo, mapa da rota ativa, motoristas conectados e linha do tempo de paradas. O CSS é próprio, embutido no binário, sem Tailwind/CDN; as fontes usam a pilha do sistema e o mapa é o embed do OpenStreetMap.
+
+A aba **Relatórios** aparece como “em breve”: o backend ainda não guarda histórico de pontos GPS nem a forma de pagamento por parada; o painel ao vivo usa a última posição e o resumo disponível.
+
 ## Tempo real
 
-- **Painel**: `GET /api/events` mantém uma conexão SSE aberta. Cada `POST /api/rota` grava no SQLite e publica o painel atualizado. Se a conexão cair, o navegador reconecta sozinho.
+- **Painel**: `GET /api/events` mantém uma conexão SSE aberta. Cada `POST /api/rota` grava no SQLite e publica uma revisão; o navegador busca `GET /api/painel` com a seleção atual e troca os cartões e a linha do tempo. Se o SSE cair, há fallback de atualização a cada 5 s.
 - **Acompanhar**: `GET /api/events?motorista=...&rota=...` recebe a posição daquela rota. O texto e o status atualizam a cada envio; o mapa é recarregado no máximo a cada 15 s para poupar tiles e bateria.
 - **Heartbeat** a cada 20 s mantém a conexão viva atrás de proxy.
 - O cliente lento é descartado do evento, sem travar o servidor.

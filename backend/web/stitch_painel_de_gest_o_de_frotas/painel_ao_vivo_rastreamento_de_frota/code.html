@@ -1,0 +1,571 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel Ao Vivo — Saint Deni • Rota em Mãos</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1F6E58',
+        'on-success': '#FFFFFF',
+        'success-container': '#D3EFE4',
+        'on-success-container': '#0B3B2D',
+        'warning': '#A65A00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFE8CC',
+        'on-warning-container': '#522A00',
+        'light-primary': '#003629',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B4D3E',
+        'light-on-primary-container': '#BAEED9',
+        'light-secondary': '#954A08',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDCC7',
+        'light-on-secondary-container': '#512400',
+        'light-tertiary': '#4C221C',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDAD5',
+        'light-on-tertiary-container': '#4E241E',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAF8',
+        'light-on-background': '#191C1B',
+        'light-surface': '#F8FAF8',
+        'light-surface-dim': '#D8DAD9',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F2',
+        'light-surface-container': '#ECEEEC',
+        'light-surface-container-high': '#E6E9E7',
+        'light-surface-container-highest': '#E1E3E1',
+        'light-on-surface': '#191C1B',
+        'light-surface-variant': '#DCE5DF',
+        'light-on-surface-variant': '#404945',
+        'light-outline': '#707974',
+        'light-outline-variant': '#C0C9C3',
+        'light-inverse-surface': '#2E3130',
+        'light-inverse-on-surface': '#EFF1EF',
+        'light-inverse-primary': '#9ED1BD',
+        'dark-primary': '#9ED1BD',
+        'dark-on-primary': '#00382A',
+        'dark-primary-container': '#1B4D3E',
+        'dark-on-primary-container': '#BAEED9',
+        'dark-secondary': '#FFB787',
+        'dark-on-secondary': '#512400',
+        'dark-secondary-container': '#8B4300',
+        'dark-on-secondary-container': '#FFDCC7',
+        'dark-tertiary': '#FAB6AC',
+        'dark-on-tertiary': '#4E241E',
+        'dark-tertiary-container': '#673831',
+        'dark-on-tertiary-container': '#FFDAD5',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111413',
+        'dark-on-background': '#E1E3E1',
+        'dark-surface': '#111413',
+        'dark-surface-dim': '#111413',
+        'dark-surface-bright': '#363A39',
+        'dark-surface-container-lowest': '#0B0F0E',
+        'dark-surface-container-low': '#191C1B',
+        'dark-surface-container': '#1D201F',
+        'dark-surface-container-high': '#272B2A',
+        'dark-surface-container-highest': '#323534',
+        'dark-on-surface': '#E1E3E1',
+        'dark-surface-variant': '#404945',
+        'dark-on-surface-variant': '#C0C9C3',
+        'dark-outline': '#8A938E',
+        'dark-outline-variant': '#404945',
+        'dark-inverse-surface': '#E1E3E1',
+        'dark-inverse-on-surface': '#2E3130',
+        'dark-inverse-primary': '#376757',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Outfit"', 'sans-serif'],
+        'headline': ['"Outfit"', 'sans-serif'],
+        'title': ['"Hanken Grotesk"', 'sans-serif'],
+        'body': ['"Hanken Grotesk"', 'sans-serif'],
+        'label': ['"Hanken Grotesk"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&amp;family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Left Navigation Rail -->
+    <aside class="w-60 shrink-0 min-h-[1024px] bg-light-surface-container-low border-r border-light-outline-variant flex flex-col justify-between p-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-xl">
+        <!-- Brand Mark -->
+        <div class="flex items-center gap-gutter-md px-gutter-sm py-gutter-xs">
+          <div class="w-10 h-10 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">local_shipping</span>
+          </div>
+          <div class="min-w-0">
+            <p class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Saint Deni</p>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Rota em Mãos</p>
+          </div>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Navegação principal" class="flex flex-col gap-gutter-xs">
+          <a href="../ao-vivo/PainelAoVivo.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-lg py-gutter-md rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">share_location</span>
+            <span data-design-text-token="label-lg">Painel ao vivo</span>
+          </a>
+          <a href="../relatorios/RelatoriosMotorista.html" class="flex items-center gap-gutter-md px-gutter-lg py-gutter-md rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">assessment</span>
+            <span data-design-text-token="label-lg">Relatórios</span>
+          </a>
+          <a href="#motoristas" onclick="openPairingModal(); return false;" class="flex items-center gap-gutter-md px-gutter-lg py-gutter-md rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">qr_code_2</span>
+            <span data-design-text-token="label-lg">Parear aparelho</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Sync Footer Status -->
+      <div class="p-gutter-md rounded-lg bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-xs">
+        <div class="flex items-center gap-gutter-sm">
+          <!-- COMPONENT: badge-dot -->
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Sincronização ativa" class="inline-block w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Sincronizado</span>
+        </div>
+        <p class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Backup v6 • 38 clientes</p>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Header -->
+      <header class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-xl py-gutter-lg flex items-center justify-between gap-gutter-lg">
+        <div>
+          <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Rastreamento ao vivo da frota</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Mauá &amp; Ribeirão Pires • Acompanhamento em tempo real pelo app Rota em Mãos</p>
+        </div>
+
+        <div class="flex items-center gap-gutter-md">
+          <!-- COMPONENT: badge-success -->
+          <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+            <span data-design-text-token="label-sm">3 motoristas online</span>
+          </span>
+
+          <!-- COMPONENT: button-with-icon -->
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" onclick="openPairingModal()" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-full bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">qr_code_2</span>
+            <span data-design-text-token="label-lg">Conectar motorista</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-gutter-xl flex flex-col gap-gutter-xl">
+        <!-- Top KPI Strip -->
+        <section aria-label="Resumo operacional" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm h-full flex flex-col justify-between">
+            <header class="mb-gutter-xs">
+              <h2 class="font-body text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Motoristas ativos</h2>
+              <p class="font-headline text-headline-lg text-light-on-surface tabular-nums mt-gutter-xs" data-design-text-token="headline-lg">3 / 3</p>
+            </header>
+            <p class="font-body text-body-sm text-success" data-design-text-token="body-sm">Telemetria GPS a cada 15s</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm h-full flex flex-col justify-between">
+            <header class="mb-gutter-xs">
+              <h2 class="font-body text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Paradas concluídas hoje</h2>
+              <p class="font-headline text-headline-lg text-light-on-surface tabular-nums mt-gutter-xs" data-design-text-token="headline-lg">18 de 20</p>
+            </header>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Confeitaria, Mauá e Ribeirão</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm h-full flex flex-col justify-between">
+            <header class="mb-gutter-xs">
+              <h2 class="font-body text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Caixas e telas em giro</h2>
+              <p class="font-headline text-headline-lg text-light-on-surface tabular-nums mt-gutter-xs" data-design-text-token="headline-lg">42 un.</p>
+            </header>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">19 caixas • 15 telas 25 • 8 telas 30</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm h-full flex flex-col justify-between">
+            <header class="mb-gutter-xs">
+              <h2 class="font-body text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Recebimentos registrados</h2>
+              <p class="font-headline text-headline-lg text-light-on-surface tabular-nums mt-gutter-xs" data-design-text-token="headline-lg">11 PIX • 6 Din.</p>
+            </header>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Inclui R$ 307,25 em notas (Leandro)</p>
+          </article>
+        </section>
+
+        <!-- Split Command Center: 62% Live Map / 38% Driver & Stop Inspector -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-stretch flex-1">
+          <!-- Left: Interactive Live Map (7 cols ~ 58-62%) -->
+          <div class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-sm flex flex-col overflow-hidden">
+            <!-- Map Toolbar -->
+            <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-md bg-light-surface-container-low">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-light-primary text-title-lg" aria-hidden="true">map</span>
+                <span class="font-title text-title-md text-light-on-surface" id="map-route-title" data-design-text-token="title-md">Rota ativa: Entregas • Massas Mauá</span>
+              </div>
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant" id="map-coords-pill" data-design-text-token="mono-sm">-23.6769, -46.4306</span>
+                <!-- COMPONENT: button-icon -->
+                <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Centralizar mapa na rota selecionada" onclick="selectDriver(activeDriverKey)" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-high transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-title-lg" aria-hidden="true">my_location</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Interactive Vector Street Map of Mauá & Ribeirão Pires -->
+            <div class="relative flex-1 min-h-[480px] bg-light-surface-container p-gutter-lg flex flex-col justify-between">
+              <svg viewBox="0 0 760 460" class="w-full h-full rounded-md bg-light-surface-variant border border-light-outline-variant" role="img" aria-label="Mapa em tempo real das rotas em Mauá e Ribeirão Pires">
+                <!-- Subtle Street Grid & Neighborhood Zones -->
+                <g stroke="#C0C9C3" stroke-width="1" opacity="0.7">
+                  <line x1="0" y1="90" x2="760" y2="90"></line>
+                  <line x1="0" y1="180" x2="760" y2="180"></line>
+                  <line x1="0" y1="270" x2="760" y2="270"></line>
+                  <line x1="0" y1="360" x2="760" y2="360"></line>
+                  <line x1="120" y1="0" x2="120" y2="460"></line>
+                  <line x1="250" y1="0" x2="250" y2="460"></line>
+                  <line x1="390" y1="0" x2="390" y2="460"></line>
+                  <line x1="530" y1="0" x2="530" y2="460"></line>
+                  <line x1="650" y1="0" x2="650" y2="460"></line>
+                </g>
+                <!-- Arterial Roads -->
+                <path d="M 40 140 Q 220 120 390 190 T 720 290" fill="none" stroke="#FFFFFF" stroke-width="6" opacity="0.85"></path>
+                <path d="M 180 30 Q 260 220 340 310 T 590 420" fill="none" stroke="#FFFFFF" stroke-width="5" opacity="0.8"></path>
+                <!-- Neighborhood Labels -->
+                <text x="56" y="72" fill="#404945" font-family="Hanken Grotesk, sans-serif" font-size="11" font-weight="600">PARQUE SÃO VICENTE</text>
+                <text x="220" y="115" fill="#404945" font-family="Hanken Grotesk, sans-serif" font-size="11" font-weight="600">VILA BOCAINA</text>
+                <text x="395" y="255" fill="#404945" font-family="Hanken Grotesk, sans-serif" font-size="11" font-weight="600">JARDIM ITAPARK</text>
+                <text x="560" y="385" fill="#404945" font-family="Hanken Grotesk, sans-serif" font-size="11" font-weight="600">RIBEIRÃO PIRES</text>
+
+                <!-- Fábrica Base Pin -->
+                <g transform="translate(520, 175)">
+                  <rect x="-34" y="-30" width="68" height="22" rx="11" fill="#191C1B"></rect>
+                  <text x="0" y="-15" text-anchor="middle" fill="#FFFFFF" font-family="Hanken Grotesk, sans-serif" font-size="10" font-weight="600">FÁBRICA</text>
+                  <circle cx="0" cy="0" r="7" fill="#191C1B" stroke="#FFFFFF" stroke-width="2"></circle>
+                </g>
+
+                <!-- Route Polylines (dynamically highlighted via JS) -->
+                <path id="route-path-maua" d="M 520 175 L 250 165 L 280 140 L 410 265 L 415 190 L 445 198" fill="none" stroke="#003629" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+                <path id="route-path-ribeirao" d="M 520 175 L 445 210 L 395 295 L 645 395 L 615 360 L 680 285" fill="none" stroke="#954A08" stroke-width="3.5" stroke-dasharray="7 5" opacity="0.45"></path>
+                <path id="route-path-confeitaria" d="M 520 175 L 110 155 L 170 135 L 230 120 L 250 165 L 380 220" fill="none" stroke="#1F6E58" stroke-width="3.5" stroke-dasharray="7 5" opacity="0.45"></path>
+
+                <!-- Stop Pins Group (rendered by JS for selected driver) -->
+                <g id="map-stops-layer"></g>
+
+                <!-- Live Driver Marker -->
+                <g id="live-driver-marker" transform="translate(445, 198)">
+                  <circle cx="0" cy="0" r="18" fill="#1F6E58" opacity="0.22"></circle>
+                  <circle cx="0" cy="0" r="11" fill="#003629" stroke="#FFFFFF" stroke-width="2.5"></circle>
+                  <rect x="-56" y="-38" width="112" height="22" rx="11" fill="#003629"></rect>
+                  <text id="live-driver-badge-text" x="0" y="-23" text-anchor="middle" fill="#FFFFFF" font-family="Hanken Grotesk, sans-serif" font-size="11" font-weight="600">Carlos • 34 km/h</text>
+                </g>
+              </svg>
+
+              <!-- Map Legend Overlay -->
+              <div class="mt-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-wrap items-center gap-gutter-lg">
+                  <div class="flex items-center gap-gutter-xs">
+                    <span class="w-3 h-3 rounded-full bg-success inline-block"></span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Parada entregue</span>
+                  </div>
+                  <div class="flex items-center gap-gutter-xs">
+                    <span class="w-3 h-3 rounded-full bg-warning inline-block"></span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Em andamento / Parcial</span>
+                  </div>
+                  <div class="flex items-center gap-gutter-xs">
+                    <span class="w-3 h-3 rounded-full bg-light-primary inline-block"></span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Posição do veículo</span>
+                  </div>
+                </div>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" id="map-gps-count" data-design-text-token="mono-sm">120 pontos GPS registrados</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Connected Drivers + Active Trip Stops Timeline (5 cols ~ 38-42%) -->
+          <div class="lg:col-span-5 flex flex-col gap-gutter-lg">
+            <!-- Connected Drivers Selector -->
+            <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Motoristas conectados</h2>
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Clique para rastrear</span>
+              </div>
+
+              <div class="flex flex-col gap-gutter-sm">
+                <!-- Driver 1 (Active) -->
+                <div role="button" tabindex="0" id="driver-card-maua" onclick="selectDriver(&#39;maua&#39;)" data-component-id="card-interactive-selected" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-variant border border-light-primary rounded-md p-gutter-md cursor-pointer transition-colors duration-state-change flex items-center justify-between gap-gutter-md">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+                      <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Carlos Eduardo</h3>
+                    </div>
+                    <p class="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">Fiorino • Entregas • Massas Mauá</p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">5/5 paradas</span>
+                    <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">há 12s</p>
+                  </div>
+                </div>
+
+                <!-- Driver 2 -->
+                <div role="button" tabindex="0" id="driver-card-ribeirao" onclick="selectDriver(&#39;ribeirao&#39;)" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-primary rounded-md p-gutter-md cursor-pointer transition-colors duration-state-change flex items-center justify-between gap-gutter-md">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+                      <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Marcos Vinícius</h3>
+                    </div>
+                    <p class="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">HR Baú • Massas Ribeirão</p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">4/5 paradas</span>
+                    <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">há 28s</p>
+                  </div>
+                </div>
+
+                <!-- Driver 3 -->
+                <div role="button" tabindex="0" id="driver-card-confeitaria" onclick="selectDriver(&#39;confeitaria&#39;)" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-primary rounded-md p-gutter-md cursor-pointer transition-colors duration-state-change flex items-center justify-between gap-gutter-md">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+                      <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Rafael Almeida</h3>
+                    </div>
+                    <p class="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">Kangoo • Confeitaria</p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">9/10 paradas</span>
+                    <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">há 19s</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Active Trip Stops Timeline -->
+            <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm flex-1 flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-md">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <h2 class="font-headline text-title-lg text-light-on-surface" id="timeline-title" data-design-text-token="title-lg">Paradas da viagem #57</h2>
+                  <a href="../relatorios/RelatoriosMotorista.html" class="font-label text-label-md text-light-primary hover:underline shrink-0" data-design-text-token="label-md">Relatório</a>
+                </div>
+
+                <ul id="stops-timeline-list" class="flex flex-col gap-gutter-sm">
+                  <!-- Populated dynamically from real JSON stops -->
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Driver Pairing Modal ("Conectar Motorista") -->
+  <div id="pairing-modal" class="hidden fixed inset-0 z-50 bg-light-inverse-surface/60 flex items-center justify-center p-gutter-xl" role="dialog" aria-modal="true" aria-labelledby="pairing-modal-title">
+    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl max-w-md w-full shadow-lg flex flex-col gap-gutter-lg">
+      <div class="flex items-start justify-between gap-gutter-md">
+        <div>
+          <h2 id="pairing-modal-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Conectar motorista</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs" data-design-text-token="body-md">Peça ao motorista para abrir o app Rota em Mãos e digitar o código abaixo.</p>
+        </div>
+        <button type="button" onclick="closePairingModal()" aria-label="Fechar janela" class="w-9 h-9 rounded-full border border-light-outline-variant flex items-center justify-center text-light-on-surface hover:bg-light-surface-container-low">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+        <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Código de pareamento</span>
+        <p class="font-mono text-display-lg text-light-primary tabular-nums" data-design-text-token="display-lg">SD-4829</p>
+        <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Válido por 15 minutos • Sincroniza GPS e caixas</span>
+      </div>
+
+      <div class="flex items-center justify-end gap-gutter-sm">
+        <button type="button" onclick="closePairingModal()" class="px-gutter-xl py-gutter-md rounded-full bg-light-primary text-light-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">Concluir</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DRIVERS_DATA = {
+      maua: {
+        title: "Rota ativa: Entregas • Massas Mauá",
+        timelineTitle: "Paradas da viagem #57 (04/12 13:20)",
+        coords: "-23.6769, -46.4306",
+        gpsCount: "3 pontos GPS • Viagem #57",
+        badgeText: "Carlos • 34 km/h",
+        markerPos: [445, 198],
+        stops: [
+          { pos: 1, name: "Leandro", address: "Rua Bartolomeu de Gusmão, 397", status: "Entregue", pay: "Dinheiro", note: "Retirando 4 caixas e o valor de 3 notas no total de 307,25", x: 250, y: 165 },
+          { pos: 2, name: "Natália Roma", address: "Rua Brás Cubas, 1188", status: "Entregue", pay: "PIX", note: "Deixando 3 telas de 25 e recolhendo as telas da noite e 2 caixas", x: 280, y: 140 },
+          { pos: 3, name: "Fátima", address: "Rua Manoel Patrício dos Réis, 332", status: "Entregue", pay: "Dinheiro", note: "Deixando 1 tela de 25 e recolhendo as telas da noite, pagou a nota", x: 410, y: 265 },
+          { pos: 4, name: "Armazém", address: "Rua Caetano Aletto, 318", status: "Entregue", pay: "PIX", note: "Deixando 6 telas de 25 e recolhendo as telas da noite e 1 caixa", x: 415, y: 190 },
+          { pos: 5, name: "Jéssica do Kennedy", address: "Rua Vitor Antonio, 188", status: "Entregue", pay: "PIX", note: "Deixando 5 telas de 25 e recolhendo as telas da noite e 3 caixas", x: 445, y: 198 }
+        ]
+      },
+      ribeirao: {
+        title: "Rota ativa: Entregas • Massas Ribeirão",
+        timelineTitle: "Paradas da viagem #56 (04/12 11:04)",
+        coords: "-23.7049, -46.3972",
+        gpsCount: "12 pontos GPS • Viagem #56",
+        badgeText: "Marcos • 42 km/h",
+        markerPos: [680, 285],
+        stops: [
+          { pos: 1, name: "Claudia", address: "Rua Cap. Rufino Ângelo Ramos, 36", status: "Entregue", pay: "PIX", note: "Deixando 5 telas de 25 e recolhendo as telas da noite", x: 445, y: 210 },
+          { pos: 2, name: "Bela Rosa / Jéssica", address: "Rua Frederico Maziero, 27", status: "Entregue", pay: "PIX", note: "Deixando 10 telas de 25 e recolhendo as telas da noite e 1 caixa", x: 395, y: 295 },
+          { pos: 3, name: "Padaria Vitória", address: "Av. Francisco Monteiro, 1804B", status: "Entregue", pay: "PIX", note: "Deixando 3 telas de 25 e recolhendo as telas da noite", x: 645, y: 395 },
+          { pos: 4, name: "Padaria Dos Sonhos", address: "Rua Babilônia, 190", status: "Entregue", pay: "PIX", note: "Deixando 3 telas de 25 e recolhendo as telas da noite e 1 caixa", x: 615, y: 360 },
+          { pos: 5, name: "Bom Sabor", address: "Rua Prof. Antônio Nunes, 170", status: "Parcial", pay: "Pendente", note: "Recolhe das telas da noite e 3 caixas", x: 680, y: 285 }
+        ]
+      },
+      confeitaria: {
+        title: "Rota ativa: Entregas • Confeitaria",
+        timelineTitle: "Paradas da viagem #55 (04/12 06:31)",
+        coords: "-23.6733, -46.4747",
+        gpsCount: "120 pontos GPS • Viagem #55",
+        badgeText: "Rafael • 29 km/h",
+        markerPos: [380, 220],
+        stops: [
+          { pos: 1, name: "Medalhão", address: "Rua Ceará, 95 • Cidade São Jorge", status: "Entregue", pay: "PIX", note: "Deixando 4 caixas e recolhendo 1, faltou 2 tira pizza", x: 110, y: 155 },
+          { pos: 2, name: "Boa Sorte", address: "Rua Jorge Tibiriçá, 2-68", status: "Entregue", pay: "Boleto", note: "Deixando 5 caixas e recolhendo 5 caixas", x: 170, y: 135 },
+          { pos: 3, name: "Priscila", address: "Rua Amador Bueno, 475", status: "Entregue", pay: "Dinheiro", note: "Deixando 2 caixas e recolhendo 2 caixas", x: 230, y: 120 },
+          { pos: 4, name: "Leandro", address: "Rua Bartolomeu de Gusmão, 397", status: "Entregue", pay: "Pendente", note: "Deixando 4 caixas e recolhendo 2 caixas, pagamento pendente", x: 250, y: 165 },
+          { pos: 5, name: "Capital Itapark", address: "Rua José Romeu da Silva, 1", status: "Entregue", pay: "PIX", note: "Deixando 3 caixas e recolhendo 4 caixas", x: 380, y: 220 }
+        ]
+      }
+    };
+
+    let activeDriverKey = "maua";
+
+    function selectDriver(key) {
+      activeDriverKey = key;
+      const data = DRIVERS_DATA[key];
+      document.getElementById("map-route-title").textContent = data.title;
+      document.getElementById("timeline-title").textContent = data.timelineTitle;
+      document.getElementById("map-coords-pill").textContent = data.coords;
+      document.getElementById("map-gps-count").textContent = data.gpsCount;
+      document.getElementById("live-driver-badge-text").textContent = data.badgeText;
+      document.getElementById("live-driver-marker").setAttribute("transform", `translate(${data.markerPos[0]}, ${data.markerPos[1]})`);
+
+      // Highlight selected driver card
+      ["maua", "ribeirao", "confeitaria"].forEach((k) => {
+        const card = document.getElementById(`driver-card-${k}`);
+        if (k === key) {
+          card.classList.add("bg-light-surface-variant", "border-light-primary");
+          card.classList.remove("bg-light-surface-container-lowest", "border-light-outline-variant");
+        } else {
+          card.classList.remove("bg-light-surface-variant", "border-light-primary");
+          card.classList.add("bg-light-surface-container-lowest", "border-light-outline-variant");
+        }
+        const path = document.getElementById(`route-path-${k}`);
+        path.setAttribute("opacity", k === key ? "1" : "0.25");
+        path.setAttribute("stroke-width", k === key ? "4.5" : "2.5");
+      });
+
+      // Render SVG stop pins
+      const stopsLayer = document.getElementById("map-stops-layer");
+      stopsLayer.innerHTML = data.stops.map((s) => {
+        const fill = s.status === "Entregue" ? "#1F6E58" : "#A65A00";
+        return `<g transform="translate(${s.x}, ${s.y})">
+          <circle cx="0" cy="0" r="10" fill="${fill}" stroke="#FFFFFF" stroke-width="2" />
+          <text x="0" y="3.5" text-anchor="middle" fill="#FFFFFF" font-family="Source Code Pro, monospace" font-size="10" font-weight="600">${s.pos}</text>
+        </g>`;
+      }).join("");
+
+      // Render timeline list
+      const listEl = document.getElementById("stops-timeline-list");
+      listEl.innerHTML = data.stops.map((s) => {
+        const badgeClass = s.status === "Entregue"
+          ? "bg-success-container text-on-success-container"
+          : "bg-warning-container text-on-warning-container";
+        return `<li class="p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="w-6 h-6 rounded-full bg-light-primary text-light-on-primary font-mono text-mono-sm flex items-center justify-center shrink-0 tabular-nums">${s.pos}</span>
+              <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">${s.name}</span>
+            </div>
+            <div class="flex items-center gap-gutter-xs shrink-0">
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">${s.pay}</span>
+              <span class="px-gutter-sm py-gutter-xs rounded-full ${badgeClass} font-label text-label-sm" data-design-text-token="label-sm">${s.status}</span>
+            </div>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">${s.address}</p>
+          <p class="font-body text-body-sm text-light-on-surface text-balance" data-design-text-token="body-sm">${s.note}</p>
+        </li>`;
+      }).join("");
+    }
+
+    function openPairingModal() {
+      document.getElementById("pairing-modal").classList.remove("hidden");
+    }
+    function closePairingModal() {
+      document.getElementById("pairing-modal").classList.add("hidden");
+    }
+
+    selectDriver("maua");
+  </script>
+
+
+</body></html>
