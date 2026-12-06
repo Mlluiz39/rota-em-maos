@@ -1,37 +1,134 @@
 package br.com.mlluiz.rota;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
 import android.location.*;
 import android.os.*;
 
 /**
- * Grava o rastro do itinerário. Usa GPS como fonte principal e a rede (Wi-Fi/celular)
- * como reserva: em galpão, rua estreita ou embaixo de telhado o GPS perde o fix e,
- * sem a rede, o mapa e a sugestão de cliente paravam junto.
+ * Grava o rastro do itinerário em primeiro plano. A notificação mantém o GPS ativo
+ * com a tela apagada ou outro aplicativo (Waze, Maps) na frente.
  */
 public final class TrackingService extends Service implements LocationListener {
     public static volatile boolean running=false;
     public static volatile String status="Gravação parada";
+
+    private static final String CHANNEL_ID="rastreamento";
+    private static final int NOTIFICATION_ID=42;
+    public static final String ACTION_STOP="br.com.mlluiz.rota.action.STOP_TRACKING";
+
     private Store db; private LocationManager lm; private long trip,segment; private Location last;
     private long gpsFixAt=0,networkFixAt=0;
-    @Override public void onCreate(){super.onCreate(); db=new Store(this);lm=(LocationManager)getSystemService(LOCATION_SERVICE);}
-    @Override public IBinder onBind(Intent i){return null;}
-    @Override public int onStartCommand(Intent i,int flags,int startId){
-        if(i==null){stopSelf();return START_NOT_STICKY;}
-        if("STOP".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}
-        if(running)return START_NOT_STICKY;
-        trip=i.getLongExtra("trip",0);
-        if(trip==0||db.trip(trip)==null||"done".equals(db.trip(trip).optString("state"))){stopSelf();return START_NOT_STICKY;}
-        if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){status="Permita localização precisa";stopSelf();return START_NOT_STICKY;}
-        segment=System.currentTimeMillis();
-        if(!register()){status="Ative o GPS para gravar";stopSelf();return START_NOT_STICKY;}
-        status="Aguardando sinal de GPS";
-        db.exec("UPDATE trips SET state='active' WHERE id=?",trip);running=true;
-        return START_NOT_STICKY;
+
+    @Override public void onCreate(){
+        super.onCreate();
+        db=new Store(this);
+        lm=(LocationManager)getSystemService(LOCATION_SERVICE);
+        createChannel();
     }
+
+    @Override public IBinder onBind(Intent i){return null;}
+
+    @SuppressLint("MissingPermission")
+    @Override public int onStartCommand(Intent i,int flags,int startId){
+        if(i!=null&&ACTION_STOP.equals(i.getAction())){
+            stopTracking();
+            return START_NOT_STICKY;
+        }
+        if(running){
+            try{startForegroundCompat();}catch(Exception ignored){}
+            return START_STICKY;
+        }
+        long requested=i==null?0:i.getLongExtra("trip",0);
+        if(requested==0)requested=db.openTrip();
+        if(requested==0||db.trip(requested)==null||"done".equals(db.trip(requested).optString("state"))){
+            status="Nenhuma rota aberta";
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        trip=requested;
+        if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
+            status="Permita localização precisa";
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        try{
+            startForegroundCompat();
+        }catch(Exception e){
+            status="Não foi possível manter o GPS em segundo plano";
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        segment=System.currentTimeMillis();
+        if(!register()){
+            status="Ative o GPS para gravar";
+            stopTracking();
+            return START_NOT_STICKY;
+        }
+        status="Aguardando sinal de GPS";
+        db.exec("UPDATE trips SET state='active' WHERE id=?",trip);
+        running=true;
+        return START_STICKY;
+    }
+
+    @Override public void onTaskRemoved(Intent rootIntent){
+        // stopWithTask=false: continuar gravando quando o usuário fecha a tela de tarefas.
+        super.onTaskRemoved(rootIntent);
+    }
+
+    private void createChannel(){
+        NotificationChannel channel=new NotificationChannel(CHANNEL_ID,"Rastreamento",NotificationManager.IMPORTANCE_LOW);
+        channel.setDescription("Aviso enquanto o GPS registra a rota");
+        channel.setShowBadge(false);
+        channel.setSound(null,null);
+        channel.enableVibration(false);
+        NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+        if(manager!=null)manager.createNotificationChannel(channel);
+    }
+
+    private Notification notification(){
+        Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent content=PendingIntent.getActivity(this,0,open,
+            PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        Intent stop=new Intent(this,TrackingService.class).setAction(ACTION_STOP);
+        PendingIntent stopIntent=PendingIntent.getService(this,1,stop,
+            PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder builder=new Notification.Builder(this,CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("SaintDeni Rotas")
+            .setContentText("Registrando sua rota • toque para abrir")
+            .setContentIntent(content)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .addAction(android.R.drawable.ic_media_pause,"Pausar",stopIntent);
+        if(Build.VERSION.SDK_INT>=31)builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        return builder.build();
+    }
+
+    @SuppressLint("MissingPermission")
+    private void startForegroundCompat(){
+        Notification n=notification();
+        if(Build.VERSION.SDK_INT>=29){
+            startForeground(NOTIFICATION_ID,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+        }else{
+            startForeground(NOTIFICATION_ID,n);
+        }
+        running=true;
+    }
+
+    private void stopTracking(){
+        running=false;
+        try{lm.removeUpdates(this);}catch(Exception ignored){}
+        try{stopForeground(STOP_FOREGROUND_REMOVE);}catch(Exception ignored){}
+        stopSelf();
+    }
+
     /** Registra GPS e rede; devolve false só quando nenhum provedor está disponível. */
     @SuppressWarnings("MissingPermission") private boolean register(){
         boolean registered=false;
@@ -53,6 +150,7 @@ public final class TrackingService extends Service implements LocationListener {
         }
         return registered;
     }
+
     @Override public void onLocationChanged(Location l){
         long now=SystemClock.elapsedRealtimeNanos()/1_000_000;
         boolean gps=TrackRules.fromGps(l.getProvider());
@@ -66,13 +164,17 @@ public final class TrackingService extends Service implements LocationListener {
         last=l;
         status=(gps?"GPS ativo":"Rede (GPS sem sinal)")+" • precisão de "+Math.round(l.getAccuracy())+" m";
     }
+
     @Override public void onProviderDisabled(String p){status=TrackRules.fromGps(p)?"GPS desligado • gravando pela rede":"GPS desligado • gravação sem novos pontos";}
     @Override public void onProviderEnabled(String p){if(running)register();status="Aguardando sinal de GPS";}
     @Override public void onStatusChanged(String p,int s,Bundle b){}
+
     @Override public void onDestroy(){
         try{lm.removeUpdates(this);}catch(Exception ignored){}
         running=false;
         if(trip!=0)db.exec("UPDATE trips SET state='interrupted' WHERE id=? AND state='active'",trip);
-        db.close();super.onDestroy();
+        try{stopForeground(STOP_FOREGROUND_REMOVE);}catch(Exception ignored){}
+        db.close();
+        super.onDestroy();
     }
 }

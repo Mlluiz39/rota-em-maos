@@ -30,7 +30,7 @@ Se alguma premissa estiver errada (por exemplo, motoristas com iPhone ou aparelh
 
 O mapa é a parte fácil. Os quatro bloqueios reais são:
 
-- **Localização contínua em segundo plano**: o app atual usa um `Service` comum, sem `startForeground`, e o próprio README documenta que a gravação para quando o app sai da frente. Para rastrear um turno inteiro é obrigatório um **foreground service de localização**, com notificação permanente.
+- **Localização contínua em segundo plano**: o app usava um `Service` comum, sem `startForeground`; a versão 0.23 implementou um **foreground service de localização** com notificação permanente. O bloqueio original está resolvido no app; falta validar em campo com tela apagada/Waze e em fabricantes agressivos.
 - **Identidade e multiempresa**: hoje não há login, empresa, motorista nem veículo. Tudo precisa de `company_id`, `driver_id`, `shift_id` e permissões.
 - **Sincronização offline-first**: o SQLite local é a única verdade. No sistema novo ele continua sendo a verdade **no aparelho**, mas precisa de fila de envio, idempotência e resolução de conflito.
 - **Custódia e acerto**: com vários motoristas, embalagens e dinheiro deixam de ser "um saldo do cliente" e passam a ser **custódia por motorista/veículo**, com transferência, conferência cega e acerto no fim do turno.

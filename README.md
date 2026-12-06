@@ -1,7 +1,15 @@
-# SaintDeni Rotas 0.22.1 — rotas, chegada automática e painel do gestor
+# SaintDeni Rotas 0.23.0 — GPS em segundo plano, rotas e painel do gestor
 
 Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário, carga do dia, conferência de nota com assinatura e relatório em PDF. O app funciona sozinho; opcionalmente envia a operação para o painel do gestor em Go (`backend/`). A única chamada externa opcional do app é a leitura de nota por foto, que usa a chave Gemini informada por você em Configurações e pode ser desligada.
 
+
+## Novidades da versão 0.23
+
+- **GPS em primeiro plano**: o rastreamento agora usa um **foreground service de localização** com notificação fixa. O motorista pode apagar a tela ou abrir o Waze/Maps que o rastro continua sendo gravado.
+- **Notificação com Pausar**: toque em **Pausar** na notificação para encerrar a gravação sem abrir o app; toque na notificação para voltar ao app.
+- **Android 14/15**: declara `foregroundServiceType="location"` e as permissões `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` e `POST_NOTIFICATIONS`; o app pede a permissão de notificação ao iniciar.
+- **Fechar a tela de tarefas não para mais o GPS**: o serviço continua com `stopWithTask="false"`. Para parar de verdade, use **Pausar** na notificação, **Pausar GPS** no mapa ou **Sair do aplicativo → Sair e parar**.
+- **Envio ao painel**: 5 s com rota aberta, 30 s sem rota, com recuo de 30 s quando o servidor está fora.
 
 ## Novidades da versão 0.22
 
@@ -35,6 +43,8 @@ Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário
 - **Backup v4**: inclui rotas habituais, pedidos, movimentações de embalagens, notas fiscais e situação das paradas. Backups v1, v2 e v3 continuam sendo aceitos na restauração.
 ## Novidades da versão 0.3 (mantidas neste build)
 
+> **Atualização 0.23:** o serviço em primeiro plano voltou, agora com notificação e tipo `location`, para o GPS continuar com a tela apagada.
+
 - **Rotas com nome**: ao finalizar um percurso, o app oferece **Novo itinerário** e pede o nome da rota (ex.: `Pães decorados`, `Pães frescos • Mauá`). Assim as várias rotas do mesmo dia ficam separadas no histórico. **Reutilizar itinerário** mantém o mesmo nome, em vez de acrescentar “• nova saída”.
 - **Ficha do cliente**: toque em um cliente na aba **Clientes** para ver o endereço/observações, as entregas registradas por rota (com data e pagamento) e os botões **Navegar**, **Calcular caminho até aqui**, **Editar** e **Adicionar ao itinerário**.
 - **Modo paisagem**: o mapa fica à esquerda e os controles em uma coluna rolável à direita; as demais telas rolam normalmente. O itinerário, a aba e a rota azul calculada são preservados ao girar o aparelho.
@@ -45,7 +55,7 @@ Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário
 
 ## Painel do gestor (Go)
 
-O painel é opcional e fica em [`backend/`](backend/README.md). Ele é compatível com o app 0.22.1 e com os dados do antigo servidor Python.
+O painel é opcional e fica em [`backend/`](backend/README.md). Ele é compatível com o app 0.23.0 e com os dados do antigo servidor Python.
 
 ```sh
 cd backend
@@ -89,8 +99,8 @@ Referências de integração: https://developers.google.com/maps/documentation/u
 Se recebeu o APK, transfira-o para o Android e abra para instalar. É uma compilação de teste (debug). Autorize a instalação desse arquivo quando o Android solicitar. Android mínimo: 8.0.
 
 1. Abra o aplicativo com o GPS ligado. Na tela inicial toque em **Abrir o mapa** e depois em **Iniciar / retomar**.
-2. Autorize a localização **precisa**, durante o uso. Toque novamente em iniciar.
-3. Aguarde o sinal em local aberto. Mantenha o app aberto: a gravação para quando o Android coloca o app em segundo plano ou a tela é apagada.
+2. Autorize a localização **precisa** e as **notificações**. Toque novamente em iniciar.
+3. Aguarde o sinal em local aberto. O GPS fica em primeiro plano com uma notificação fixa: pode apagar a tela ou abrir o Waze/Maps que o rastro continua. Para parar, use **Pausar** na notificação ou **Pausar GPS** no mapa.
 4. Ao chegar ao cliente, o app pergunta “Você chegou?”. Confirme, escreva a anotação e salve. Se a sugestão não aparecer, use **Cheguei**.
 5. Para um cliente novo, toque em **Cadastrar cliente aqui**, informe o nome e as observações. O cliente também entra no itinerário atual.
 5. Em **Clientes**, adicione clientes conhecidos ao itinerário. Em **Entregas**, ajuste a ordem com as setas e toque em **Calcular pendentes**.
@@ -148,7 +158,7 @@ Saída: `app/build/outputs/apk/debug/app-debug.apk`. Não há dependência de No
 ## Organização
 
 - `MainActivity.java`: quatro telas nativas, mapa, permissões, planejamento, backup.
-- `TrackingService.java`: serviço de GPS em segundo plano (sem notificação), gravação incremental.
+- `TrackingService.java`: foreground service de localização com notificação, gravação incremental e ação Pausar.
 - `Store.java`: SQLite, itinerários, entregas e restauração transacional.
 - `Router.java`: cliente HTTPS OSRM com timeout e limites de leitura.
 - `TrackRules.java`: regras puras de aceitação de pontos.

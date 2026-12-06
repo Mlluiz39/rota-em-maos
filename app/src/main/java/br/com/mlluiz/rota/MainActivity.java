@@ -94,6 +94,7 @@ public final class MainActivity extends Activity implements LocationListener {
     private boolean precise(){return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
     private void permissions(){
         ArrayList<String> p=new ArrayList<>();p.add(Manifest.permission.ACCESS_COARSE_LOCATION);p.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        if(Build.VERSION.SDK_INT>=33)p.add(Manifest.permission.POST_NOTIFICATIONS);
         requestPermissions(p.toArray(new String[0]),5);
     }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(precise()){listen();toast("Localização liberada. Aguarde o GPS e toque em iniciar.");}else new AlertDialog.Builder(this).setMessage("É necessária a localização precisa para registrar o rastro.").setPositiveButton("Configurações",(d,w)->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))).setNegativeButton("Voltar",null).show();}
@@ -116,7 +117,7 @@ public final class MainActivity extends Activity implements LocationListener {
     }
     @Override protected void onResume(){super.onResume();resumed=true;listen();if(map!=null)map.onResume();handler.post(tick);}
     @Override protected void onPause(){resumed=false;handler.removeCallbacks(tick);lm.removeUpdates(this);if(map!=null)map.onPause();super.onPause();}
-    @Override protected void onDestroy(){if(isFinishing())stopService(new Intent(this,TrackingService.class));handler.removeCallbacksAndMessages(null);worker.execute(db::close);worker.shutdown();if(map!=null)map.onDetach();super.onDestroy();}
+    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);worker.execute(db::close);worker.shutdown();if(map!=null)map.onDetach();super.onDestroy();}
     @Override public void onBackPressed(){if(tab<0)super.onBackPressed();else show(-1);}
     @Override public void onLocationChanged(Location l){
         if(!l.hasAccuracy()||!TrackRules.usable(SystemClock.elapsedRealtimeNanos()/1_000_000,l.getElapsedRealtimeNanos()/1_000_000,l.getAccuracy()))return;
@@ -225,8 +226,14 @@ public final class MainActivity extends Activity implements LocationListener {
             if(TrackingService.running){stopService(new Intent(this,TrackingService.class));handler.postDelayed(()->show(0),300);return;}
             if(!precise()){permissions();return;}
             if(!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)){startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));return;}
+            if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},6);
             boolean created=ensureTrip();
-            try{startService(new Intent(this,TrackingService.class).putExtra("trip",trip));handler.postDelayed(()->show(0),500);if(created)editTripName();}catch(RuntimeException e){error(e);}
+            try{
+                Intent service=new Intent(this,TrackingService.class).putExtra("trip",trip);
+                if(Build.VERSION.SDK_INT>=26)startForegroundService(service);else startService(service);
+                handler.postDelayed(()->show(0),500);if(created)editTripName();
+            }catch(RuntimeException e){error(e);}
         });
         Button arrived=button("Cheguei",this::arrived);arrived.setTextSize(20);controls.addView(arrived,new LinearLayout.LayoutParams(-1,dp(64)));
         row(controls,gpsButton,button("Mais",()->mapOptions()));

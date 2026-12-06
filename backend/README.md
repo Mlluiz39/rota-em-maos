@@ -1,6 +1,6 @@
 # Painel do gestor · Go
 
-Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesmos endpoints, as mesmas credenciais e o mesmo banco SQLite — o aplicativo Android **0.22.1** continua funcionando sem alteração.
+Backend em Go do SaintDeni Rotas. Substitui o protótipo Python mantendo os mesmos endpoints, as mesmas credenciais e o mesmo banco SQLite — o aplicativo Android **0.23.0** continua funcionando sem alteração.
 
 ## O que muda em relação ao Python
 

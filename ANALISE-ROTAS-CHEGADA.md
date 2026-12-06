@@ -194,7 +194,7 @@ se agora − desde ≥ 5 s e não silenciado: mostra aviso
 | **Dois clientes no mesmo endereço** | Lista para escolher; não escolhe sozinho |
 | **Cliente já entregue** | Não avisa |
 | **Cliente de outra rota** | Não avisa; “Cheguei” manual ainda sugere clientes próximos |
-| **Motorista abre o Waze** | App vai para segundo plano e para de receber posição; o aviso só aparece ao voltar, se ainda estiver parado no local |
+| **Motorista abre o Waze** | O foreground service continua gravando a posição; o banner não aparece enquanto o app está atrás. Ao voltar, se ainda estiver parado, avisa. |
 | **Rota aberta e fábrica perto** | Aviso da fábrica tem prioridade; cliente não avisa |
 | **Motorista está na tela de atendimento** | Não avisa de novo para o mesmo cliente |
 | **Aviso ignorado** | Some em ~20 s; pode voltar depois de sair e retornar |
@@ -279,7 +279,7 @@ Recomendação: começar pelo caminho 1 e, se a bateria reclamar, evoluir para o
 
 | Limitação | Efeito | Mitigação |
 |---|---|---|
-| **App em segundo plano** | Com o Waze na frente, o Android interrompe a posição; o aviso não aparece na hora | Ao voltar, se ainda estiver parado, avisa; futuro foreground service + notificação |
+| **App em segundo plano** | Com o Waze na frente, o foreground service continua a posição; o banner não aparece na hora | Ao voltar, se ainda estiver parado, avisa; notificação permite pausar |
 | **GPS impreciso** | Pode não avisar ou avisar o cliente errado | Precisão ≤ 40 m; lista quando há dúvida; **Cheguei** manual |
 | **5 s parado** | Aviso não é instantâneo | É o comportamento pedido; 5–10 s é aceitável |
 | **Raio de 50 m** | Pode ser pouco para pátios grandes | Ajuste por cliente ou 50–100 m |
@@ -296,6 +296,6 @@ Recomendação: começar pelo caminho 1 e, se a bateria reclamar, evoluir para o
 3. **Ajustar `listen()`** para 5 s com o app visível e rota aberta.
 4. **Criar o banner** de chegada com **Atender / Só anotar / Agora não**.
 5. **Testar em campo** com o TECNO, incluindo Waze na frente e GPS fraco.
-6. **Só depois** avaliar notificação em segundo plano (foreground service), se o motorista precisar do aviso com o app fechado.
+6. **Validar em campo** o foreground service da 0.23 com tela apagada, Waze na frente e economia de bateria do TECNO.
 
 Se quiser, o próximo artefato pode ser o **protótipo das duas telas** (seletor de rotas e banner de chegada) ou a **regra `ArrivalRules` com testes** para entrar direto no código.
