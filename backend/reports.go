@@ -18,6 +18,7 @@ var reportsHTML string
 var reportsTmpl = template.Must(template.New("relatorios").Funcs(template.FuncMap{
 	"money":       money,
 	"stamp":       stamp,
+	"stampFull":   stampFull,
 	"status":      statusLabel,
 	"night":       nightLabel,
 	"state":       stateLabel,
@@ -31,6 +32,7 @@ type reportData struct {
 	Stats    reportStats
 	Rows     []reportRow
 	Selected *reportRow
+	Events   []stopEvent
 	Filter   string
 	Filters  []filterLink
 	Tab      string
@@ -62,6 +64,8 @@ type reportRow struct {
 	Pending   int
 	Cash      int64
 	Points    int
+	Versions  int
+	Changes   int
 	BoxesLeft int
 	BoxesBack int
 	Tray25    int
@@ -92,6 +96,14 @@ func (s *Server) buildReport(ctx context.Context, tab, filter, device string, id
 	if err != nil {
 		return reportData{}, err
 	}
+	versions, err := s.store.VersionCounts(ctx)
+	if err != nil {
+		return reportData{}, err
+	}
+	changes, err := s.store.EventCounts(ctx)
+	if err != nil {
+		return reportData{}, err
+	}
 	if tab != "caixas" {
 		tab = "viagens"
 	}
@@ -103,6 +115,8 @@ func (s *Server) buildReport(ctx context.Context, tab, filter, device string, id
 			Route:    row.Route,
 			Updated:  row.Updated,
 			Points:   counts[pointKey(row.Device, row.Route.ID)],
+			Versions: versions[pointKey(row.Device, row.Route.ID)],
+			Changes:  changes[pointKey(row.Device, row.Route.ID)],
 			State:    stateLabel(row.Route.State),
 			StateKey: reportStateClass(row.Route.State),
 			Total:    len(row.Route.Stops),
@@ -209,6 +223,9 @@ func (s *Server) buildReport(ctx context.Context, tab, filter, device string, id
 	}
 	if data.Selected != nil {
 		data.Selected.Selected = true
+		if events, err := s.store.StopEvents(ctx, data.Selected.Device, data.Selected.Route.ID, 30); err == nil {
+			data.Events = events
+		}
 	}
 	return data, nil
 }
@@ -249,6 +266,13 @@ func filterLabel(name string) string {
 		return "Sem nome"
 	}
 	return name
+}
+
+func stampFull(seconds int64) string {
+	if seconds <= 0 {
+		return "—"
+	}
+	return time.Unix(seconds, 0).Local().Format("02/01/2006 15:04:05")
 }
 
 func reportStateClass(state string) string {

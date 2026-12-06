@@ -91,3 +91,47 @@ func TestStoreListAndNotFound(t *testing.T) {
 		t.Fatalf("esperava 2 rotas, veio %d", len(rows))
 	}
 }
+
+func TestStoreRecordsVersionsAndStopEvents(t *testing.T) {
+	store, err := OpenStore(filepath.Join(t.TempDir(), "rotas.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+
+	route := sampleRoute(10, 100)
+	if err := store.Save(ctx, "Van 1", route); err != nil {
+		t.Fatal(err)
+	}
+	route.Stops[0].Status = "done"
+	route.Stops[0].Payment = "PIX"
+	route.Stops[0].Cash = 2500
+	if err := store.Save(ctx, "Van 1", route); err != nil {
+		t.Fatal(err)
+	}
+	versions, err := store.VersionCounts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := versions[pointKey("Van 1", 10)]; got != 2 {
+		t.Fatalf("esperava 2 versões, veio %d", got)
+	}
+	events, err := store.StopEvents(ctx, "Van 1", 10, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := map[string]stopEvent{}
+	for _, e := range events {
+		fields[e.Field] = e
+	}
+	if e, ok := fields["Situação"]; !ok || e.Before != "Pendente" || e.After != "Entregue" {
+		t.Fatalf("evento de situação inesperado: %+v", e)
+	}
+	if e, ok := fields["Pagamento"]; !ok || e.After != "PIX" {
+		t.Fatalf("evento de pagamento inesperado: %+v", e)
+	}
+	if e, ok := fields["Dinheiro"]; !ok || e.After != "R$ 25,00" {
+		t.Fatalf("evento de dinheiro inesperado: %+v", e)
+	}
+}

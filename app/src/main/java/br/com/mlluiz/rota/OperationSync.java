@@ -26,7 +26,7 @@ final class OperationSync {
     static JSONObject snapshot(Store db,JSONObject trip,Location live) throws Exception {
         long id=trip.getLong("id");
         JSONArray stops=new JSONArray();
-        for(JSONObject row:db.rows("SELECT c.name,c.address,s.payment_method AS payment,s.status,s.delivered,s.missing_items AS missing,s.cash_cents AS cash,s.night_trays AS night,"+
+        for(JSONObject row:db.rows("SELECT c.name,c.address,s.client,s.payment_method AS payment,s.status,s.delivered,s.missing_items AS missing,s.cash_cents AS cash,s.night_trays AS night,"+
             "COALESCE(SUM(CASE WHEN m.container='caixa' AND m.kind='left' THEN m.qty END),0) boxesLeft,"+
             "COALESCE(SUM(CASE WHEN m.container='caixa' AND m.kind='collected' THEN m.qty END),0) boxesBack,"+
             "COALESCE(SUM(CASE WHEN m.container='tela25' AND m.kind='left' THEN m.qty END),0) tray25,"+

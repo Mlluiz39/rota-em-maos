@@ -144,6 +144,10 @@
               <span>{{stamp .Updated}}</span>
               <span>{{.Done}}/{{.Total}} paradas</span>
               <span class="mono">{{.Points}} ponto{{if ne .Points 1}}s{{end}} GPS</span>
+              <span>{{if eq .Versions 1}}1 versão{{else}}{{.Versions}} versões{{end}}</span>
+              <span>{{.Changes}} alteraç{{if eq .Changes 1}}ão{{else}}ões{{end}}</span>
+              <a class="ghost" href="/relatorios/pontos.csv?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}">Pontos CSV</a>
+              <a class="ghost" href="/relatorios/historico.csv?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}">Histórico CSV</a>
             </div>
             <div class="methods">
               {{range $.Methods}}<span class="method"><b>{{.Count}}</b> {{.Label}} · {{money .Cash}}</span>{{else}}<span class="method">Sem recebimentos</span>{{end}}
@@ -170,6 +174,22 @@
               <li class="empty">Nenhuma parada nesta viagem.</li>
               {{end}}
             </ol>
+            {{if $.Events}}
+            <section class="history">
+              <header class="history-head">
+                <h3>Histórico de alterações</h3>
+                <span>Últimas {{len $.Events}}</span>
+              </header>
+              <ol class="history-list">
+                {{range $.Events}}
+                <li>
+                  <time>{{stampFull .Received}}</time>
+                  <div><strong>{{.Name}}</strong><span>{{.Field}}: {{.Before}} → {{.After}}</span></div>
+                </li>
+                {{end}}
+              </ol>
+            </section>
+            {{end}}
           </section>
           {{else}}
           <section class="panel">

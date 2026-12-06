@@ -30,7 +30,7 @@ func (s *Server) handleReportCSV(w http.ResponseWriter, r *http.Request) {
 	out := csv.NewWriter(&buf)
 	out.Comma = ';'
 	if q.Get("formato") == "resumo" || q.Get("aba") == "caixas" {
-		out.Write([]string{"Viagem", "ID", "Motorista", "Atualizado", "Estado", "Paradas", "Atendidas", "Parciais", "Pendentes", "Dinheiro (R$)", "Caixas deixadas", "Caixas recolhidas", "Telas 25", "Telas 30", "Pontos GPS"})
+		out.Write([]string{"Viagem", "ID", "Motorista", "Atualizado", "Estado", "Paradas", "Atendidas", "Parciais", "Pendentes", "Dinheiro (R$)", "Caixas deixadas", "Caixas recolhidas", "Telas 25", "Telas 30", "Pontos GPS", "Versões", "Alterações"})
 		for _, row := range data.Rows {
 			out.Write([]string{
 				row.Route.Name,
@@ -48,6 +48,8 @@ func (s *Server) handleReportCSV(w http.ResponseWriter, r *http.Request) {
 				fmt.Sprintf("%d", row.Tray25),
 				fmt.Sprintf("%d", row.Tray30),
 				fmt.Sprintf("%d", row.Points),
+				fmt.Sprintf("%d", row.Versions),
+				fmt.Sprintf("%d", row.Changes),
 			})
 		}
 		out.Flush()

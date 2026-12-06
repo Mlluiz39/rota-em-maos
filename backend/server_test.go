@@ -318,3 +318,45 @@ func TestReportsCSV(t *testing.T) {
 		t.Fatalf("resumo CSV inesperado: %s", body)
 	}
 }
+
+func TestAuditExports(t *testing.T) {
+	srv, _ := testServer(t)
+	post := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	post.Body.Close()
+
+	changed := strings.Replace(validRouteJSON, `"status":"done"`, `"status":"partial"`, 1)
+	changed = strings.Replace(changed, `"cash":2850`, `"cash":3000`, 1)
+	changed = strings.Replace(changed, `"payment":"Dinheiro"`, `"payment":"PIX"`, 1)
+	changed = strings.Replace(changed, `"time": 10000`, `"time": 20000`, 1)
+	post = do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(changed))
+	post.Body.Close()
+
+	resp := doBasic(t, "GET", srv.URL+"/relatorios/pontos.csv?motorista=Van%201&rota=1", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !strings.Contains(resp.Header.Get("Content-Type"), "text/csv") {
+		t.Fatalf("pontos CSV: %d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	if !bytes.Contains(body, []byte("Latitude;Longitude")) || bytes.Count(body, []byte("\n")) < 3 {
+		t.Fatalf("pontos CSV inesperado: %s", body)
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/relatorios/historico.csv?motorista=Van%201&rota=1", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("histórico CSV: %d", resp.StatusCode)
+	}
+	for _, want := range []string{"Campo;Antes;Depois", "Situação;Entregue;Parcial", "Pagamento;Dinheiro;PIX"} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Fatalf("histórico CSV sem %q: %s", want, body)
+		}
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/relatorios", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !bytes.Contains(body, []byte("Histórico de alterações")) {
+		t.Fatal("a tela de relatórios não exibiu o histórico")
+	}
+}

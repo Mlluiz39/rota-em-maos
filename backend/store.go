@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -86,13 +89,34 @@ func (s *Store) init() error {
 			PRIMARY KEY(device, route_id, time)
 		);
 		CREATE INDEX IF NOT EXISTS route_points_route ON route_points(device, route_id, time);
+		CREATE TABLE IF NOT EXISTS route_versions(
+			id       INTEGER PRIMARY KEY,
+			device   TEXT    NOT NULL,
+			route_id INTEGER NOT NULL,
+			received INTEGER NOT NULL,
+			hash     TEXT    NOT NULL,
+			payload  TEXT    NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS route_versions_route ON route_versions(device, route_id, id);
+		CREATE TABLE IF NOT EXISTS stop_events(
+			id       INTEGER PRIMARY KEY,
+			device   TEXT    NOT NULL,
+			route_id INTEGER NOT NULL,
+			client   INTEGER NOT NULL DEFAULT 0,
+			name     TEXT    NOT NULL,
+			field    TEXT    NOT NULL,
+			before   TEXT    NOT NULL DEFAULT '',
+			after    TEXT    NOT NULL DEFAULT '',
+			received INTEGER NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS stop_events_route ON stop_events(device, route_id, id);
 	`)
 	return err
 }
 
 func (s *Store) Close() error { return s.db.Close() }
 
-// Save grava o snapshot e preserva a posição mais nova já conhecida.
+// Save grava o snapshot, o histórico de GPS e a auditoria de alterações.
 func (s *Store) Save(ctx context.Context, device string, route Route) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -103,40 +127,185 @@ func (s *Store) Save(ctx context.Context, device string, route Route) error {
 	}
 	defer tx.Rollback()
 
-	var oldPayload string
+	var (
+		oldPayload string
+		old        Route
+		hadOld     bool
+	)
 	err = tx.QueryRowContext(ctx, `SELECT payload FROM routes WHERE device=? AND id=?`, device, route.ID).Scan(&oldPayload)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err
-	}
 	if err == nil {
-		var old Route
+		hadOld = true
 		if json.Unmarshal([]byte(oldPayload), &old) == nil && old.Location != nil {
 			if route.Location == nil || old.Location.Time > route.Location.Time {
 				route.Location = old.Location
 			}
 		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return err
 	}
 
 	payload, err := marshalStable(route)
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `
+	now := time.Now().Unix()
+
+	// A posição muda a cada 5 s; ela entra em route_points, não em uma versão nova.
+	var lastHash string
+	err = tx.QueryRowContext(ctx, `SELECT hash FROM route_versions WHERE device=? AND route_id=? ORDER BY id DESC LIMIT 1`, device, route.ID).Scan(&lastHash)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	hash := operationalHash(route)
+	if errors.Is(err, sql.ErrNoRows) || lastHash != hash {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO route_versions(device, route_id, received, hash, payload) VALUES(?,?,?,?,?)
+		`, device, route.ID, now, hash, string(payload)); err != nil {
+			return err
+		}
+	}
+	if hadOld {
+		if err := insertStopEvents(ctx, tx, device, route, old, now); err != nil {
+			return err
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO routes(device, id, updated, payload) VALUES(?,?,?,?)
 		ON CONFLICT(device, id) DO UPDATE SET updated=excluded.updated, payload=excluded.payload
-	`, device, route.ID, time.Now().Unix(), string(payload))
-	if err != nil {
+	`, device, route.ID, now, string(payload)); err != nil {
 		return err
 	}
 	if route.Location != nil {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT OR IGNORE INTO route_points(device, route_id, time, lat, lon, received)
 			VALUES(?,?,?,?,?,?)
-		`, device, route.ID, route.Location.Time, route.Location.Lat, route.Location.Lon, time.Now().Unix()); err != nil {
+		`, device, route.ID, route.Location.Time, route.Location.Lat, route.Location.Lon, now); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
+}
+
+func operationalHash(route Route) string {
+	copyRoute := route
+	copyRoute.Location = nil
+	data, _ := marshalStable(copyRoute)
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+type stopEvent struct {
+	Device   string
+	RouteID  int64
+	Client   int64
+	Name     string
+	Field    string
+	Before   string
+	After    string
+	Received int64
+}
+
+func stopKey(s Stop, index int) string {
+	if s.Client > 0 {
+		return fmt.Sprintf("c:%d", s.Client)
+	}
+	return "n:" + strings.ToLower(strings.TrimSpace(s.Name))
+}
+
+func insertStopEvents(ctx context.Context, tx *sql.Tx, device string, route Route, old Route, now int64) error {
+	oldByKey := map[string]Stop{}
+	oldByName := map[string]bool{}
+	for i, s := range old.Stops {
+		oldByKey[stopKey(s, i)] = s
+		oldByName[normalizeName(s.Name)] = true
+	}
+	newByName := map[string]bool{}
+	newByKey := map[string]bool{}
+	for i, s := range route.Stops {
+		newByName[normalizeName(s.Name)] = true
+		newByKey[stopKey(s, i)] = true
+	}
+
+	for i, s := range route.Stops {
+		before, ok := oldByKey[stopKey(s, i)]
+		if !ok {
+			// Compatibilidade com payloads antigos, que não tinham o id do cliente.
+			for _, candidate := range old.Stops {
+				if strings.EqualFold(strings.TrimSpace(candidate.Name), strings.TrimSpace(s.Name)) {
+					before, ok = candidate, true
+					break
+				}
+			}
+		}
+		if !ok {
+			if err := addStopEvent(ctx, tx, device, route.ID, s, "Parada", "", "adicionada", now); err != nil {
+				return err
+			}
+			continue
+		}
+		events := []struct {
+			field  string
+			before string
+			after  string
+		}{
+			{"Cliente", before.Name, s.Name},
+			{"Endereço", display(before.Address), display(s.Address)},
+			{"Situação", statusLabel(before.Status), statusLabel(s.Status)},
+			{"Pagamento", paymentLabel(before.Payment), paymentLabel(s.Payment)},
+			{"Dinheiro", money(before.Cash), money(s.Cash)},
+			{"Falta", display(before.Missing), display(s.Missing)},
+			{"Caixas deixadas", fmt.Sprintf("%d", before.BoxesLeft), fmt.Sprintf("%d", s.BoxesLeft)},
+			{"Caixas recolhidas", fmt.Sprintf("%d", before.BoxesBack), fmt.Sprintf("%d", s.BoxesBack)},
+			{"Telas 25", fmt.Sprintf("%d", before.Tray25), fmt.Sprintf("%d", s.Tray25)},
+			{"Telas 30", fmt.Sprintf("%d", before.Tray30), fmt.Sprintf("%d", s.Tray30)},
+			{"Telas à noite", nightLabel(before.Night), nightLabel(s.Night)},
+		}
+		for _, e := range events {
+			if e.before == e.after {
+				continue
+			}
+			if err := addStopEvent(ctx, tx, device, route.ID, s, e.field, e.before, e.after, now); err != nil {
+				return err
+			}
+		}
+	}
+
+	for i, s := range old.Stops {
+		if newByKey[stopKey(s, i)] || newByName[normalizeName(s.Name)] {
+			continue
+		}
+		if err := addStopEvent(ctx, tx, device, route.ID, s, "Parada", "presente", "removida", now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func addStopEvent(ctx context.Context, tx *sql.Tx, device string, routeID int64, s Stop, field, before, after string, now int64) error {
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO stop_events(device, route_id, client, name, field, before, after, received)
+		VALUES(?,?,?,?,?,?,?,?)
+	`, device, routeID, s.Client, s.Name, field, before, after, now)
+	return err
+}
+
+func normalizeName(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
+}
+
+func display(value string) string {
+	if strings.TrimSpace(value) == "" {
+		return "—"
+	}
+	return value
+}
+
+func paymentLabel(value string) string {
+	if strings.TrimSpace(value) == "" {
+		return "Não informado"
+	}
+	return value
 }
 
 // PointCounts devolve quantos pontos de GPS cada rota acumulou.
@@ -206,4 +375,111 @@ func (s *Store) Get(ctx context.Context, device string, id int64) (StoredRoute, 
 		return StoredRoute{}, fmt.Errorf("payload inválido: %w", err)
 	}
 	return StoredRoute{Device: device, Updated: updated, Route: route}, nil
+}
+
+// VersionCounts devolve quantas versões operacionais cada rota teve.
+func (s *Store) VersionCounts(ctx context.Context) (map[string]int, error) {
+	return s.groupCounts(ctx, `SELECT device, route_id, COUNT(*) FROM route_versions GROUP BY device, route_id`)
+}
+
+// EventCounts devolve quantas alterações de parada cada rota teve.
+func (s *Store) EventCounts(ctx context.Context) (map[string]int, error) {
+	return s.groupCounts(ctx, `SELECT device, route_id, COUNT(*) FROM stop_events GROUP BY device, route_id`)
+}
+
+func (s *Store) groupCounts(ctx context.Context, query string) (map[string]int, error) {
+	rows, err := s.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := map[string]int{}
+	for rows.Next() {
+		var device string
+		var id int64
+		var n int
+		if err := rows.Scan(&device, &id, &n); err != nil {
+			return nil, err
+		}
+		counts[pointKey(device, id)] = n
+	}
+	return counts, rows.Err()
+}
+
+func (s *Store) StopEvents(ctx context.Context, device string, id int64, limit int) ([]stopEvent, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT device, route_id, client, name, field, before, after, received
+		FROM stop_events WHERE device=? AND route_id=? ORDER BY id DESC LIMIT ?
+	`, device, id, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []stopEvent
+	for rows.Next() {
+		var e stopEvent
+		if err := rows.Scan(&e.Device, &e.RouteID, &e.Client, &e.Name, &e.Field, &e.Before, &e.After, &e.Received); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) AllStopEvents(ctx context.Context, device string, id int64, limit int) ([]stopEvent, error) {
+	if limit <= 0 {
+		limit = 20000
+	}
+	query := `SELECT device, route_id, client, name, field, before, after, received FROM stop_events`
+	args := []any{}
+	if device != "" && id > 0 {
+		query += ` WHERE device=? AND route_id=?`
+		args = append(args, device, id)
+	}
+	query += ` ORDER BY id DESC LIMIT ?`
+	args = append(args, limit)
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []stopEvent
+	for rows.Next() {
+		var e stopEvent
+		if err := rows.Scan(&e.Device, &e.RouteID, &e.Client, &e.Name, &e.Field, &e.Before, &e.After, &e.Received); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+type Point struct {
+	Time     int64
+	Lat      float64
+	Lon      float64
+	Received int64
+}
+
+func (s *Store) Points(ctx context.Context, device string, id int64) ([]Point, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT time, lat, lon, received FROM route_points
+		WHERE device=? AND route_id=? ORDER BY time
+	`, device, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Point
+	for rows.Next() {
+		var p Point
+		if err := rows.Scan(&p.Time, &p.Lat, &p.Lon, &p.Received); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
