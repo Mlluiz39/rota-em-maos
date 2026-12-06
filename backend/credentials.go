@@ -326,23 +326,22 @@ func initAccess(path, deviceName string) error {
 	})
 }
 
-func addDevice(path, name string) error {
+func (c *credentials) addDevice(name string) error {
+	name = strings.TrimSpace(name)
 	if name == "" {
-		return errors.New("informe --name")
+		return errors.New("informe o nome do motorista")
 	}
-	data, err := os.ReadFile(path)
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	a, err := c.get()
 	if err != nil {
-		return err
-	}
-	var a accessFile
-	if err := json.Unmarshal(data, &a); err != nil {
 		return err
 	}
 	if a.Aparelhos == nil {
 		a.Aparelhos = map[string]string{}
 	}
 	if _, exists := a.Aparelhos[name]; exists {
-		return fmt.Errorf("aparelho %q já cadastrado", name)
+		return fmt.Errorf("motorista %q já cadastrado", name)
 	}
 	token, err := newToken()
 	if err != nil {
@@ -363,13 +362,32 @@ func addDevice(path, name string) error {
 		a.Codigos = map[string]string{}
 	}
 	a.Codigos[name] = code
-	out, err := json.MarshalIndent(a, "", "  ")
+	return c.saveAccess(a)
+}
+
+func (c *credentials) removeDevice(name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return errors.New("informe o nome do motorista")
+	}
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	a, err := c.get()
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(out, '\n'), 0o600); err != nil {
-		return err
+	if _, exists := a.Aparelhos[name]; !exists {
+		return fmt.Errorf("motorista %q não encontrado", name)
 	}
-	return os.Rename(tmp, path)
+	delete(a.Aparelhos, name)
+	delete(a.Codigos, name)
+	return c.saveAccess(a)
+}
+
+func addDevice(path, name string) error {
+	return newCredentials(path).addDevice(name)
+}
+
+func removeDevice(path, name string) error {
+	return newCredentials(path).removeDevice(name)
 }

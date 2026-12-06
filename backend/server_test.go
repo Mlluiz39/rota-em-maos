@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -379,7 +380,7 @@ func TestPairPageAndRotate(t *testing.T) {
 	}
 
 	client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
-	req, _ := http.NewRequest("POST", srv.URL+"/parear", strings.NewReader("nome=Van+1"))
+	req, _ := http.NewRequest("POST", srv.URL+"/parear", strings.NewReader("acao=rotate&nome=Van+1"))
 	req.SetBasicAuth("gestor", "secret")
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := client.Do(req)
@@ -415,5 +416,50 @@ func TestBadDeviceCodesAreRateLimited(t *testing.T) {
 	}
 	if resp.Header.Get("Retry-After") == "" {
 		t.Fatal("Retry-After ausente")
+	}
+}
+
+func TestPairAddAndRemoveDevice(t *testing.T) {
+	srv, _ := testServer(t)
+	add := func(name string) *http.Response {
+		req, _ := http.NewRequest("POST", srv.URL+"/parear", strings.NewReader("acao=add&nome="+url.QueryEscape(name)))
+		req.SetBasicAuth("gestor", "secret")
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	resp := add("Motorista Novo")
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("cadastro: %d", resp.StatusCode)
+	}
+	page := doBasic(t, "GET", srv.URL+"/parear", nil)
+	body, _ := io.ReadAll(page.Body)
+	page.Body.Close()
+	if !bytes.Contains(body, []byte("Motorista Novo")) {
+		t.Fatal("motorista novo não apareceu")
+	}
+
+	req, _ := http.NewRequest("POST", srv.URL+"/parear", strings.NewReader("acao=remove&nome=Motorista+Novo"))
+	req.SetBasicAuth("gestor", "secret")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("remoção: %d", resp.StatusCode)
+	}
+	page = doBasic(t, "GET", srv.URL+"/parear", nil)
+	body, _ = io.ReadAll(page.Body)
+	page.Body.Close()
+	if bytes.Contains(body, []byte("Motorista Novo")) {
+		t.Fatal("motorista removido ainda aparece")
 	}
 }

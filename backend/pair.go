@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	_ "embed"
+	"fmt"
 	"html/template"
 	"net"
 	"net/http"
@@ -44,16 +45,29 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "formulário inválido", http.StatusBadRequest)
 			return
 		}
+		action := strings.TrimSpace(r.FormValue("acao"))
 		name := strings.TrimSpace(r.FormValue("nome"))
-		if name == "" {
-			http.Error(w, "informe o aparelho", http.StatusBadRequest)
+		var err error
+		switch action {
+		case "add":
+			err = s.creds.addDevice(name)
+		case "remove":
+			err = s.creds.removeDevice(name)
+		case "rotate":
+			if name == "" {
+				err = fmt.Errorf("informe o aparelho")
+			} else {
+				_, err = s.creds.rotateCode(name)
+			}
+		default:
+			http.Error(w, "ação inválida", http.StatusBadRequest)
 			return
 		}
-		if _, err := s.creds.rotateCode(name); err != nil {
+		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		http.Redirect(w, r, "/parear", http.StatusSeeOther)
+		http.Redirect(w, r, "/parear?ok="+action, http.StatusSeeOther)
 		return
 	}
 

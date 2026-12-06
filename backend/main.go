@@ -26,6 +26,8 @@ func main() {
 		initCommand(os.Args[2:])
 	case "add-device":
 		addDeviceCommand(os.Args[2:])
+	case "remove-device":
+		removeDeviceCommand(os.Args[2:])
 	case "serve":
 		serveCommand(os.Args[2:])
 	case "help", "-h", "--help":
@@ -43,6 +45,7 @@ func usage() {
 Uso:
   painel init [--data ./data] [--name "Motorista 1"]
   painel add-device --name "Motorista 2" [--data ./data]
+  painel remove-device --name "Motorista 2" [--data ./data]
   painel serve [--data ./data] [--addr 127.0.0.1:8765]
 
 Para reaproveitar as credenciais e rotas do backend Python:
@@ -79,6 +82,21 @@ func addDeviceCommand(args []string) {
 		log.Fatal(err)
 	}
 	fmt.Println("Aparelho adicionado:", *name)
+}
+
+func removeDeviceCommand(args []string) {
+	fs := flag.NewFlagSet("remove-device", flag.ExitOnError)
+	data := fs.String("data", "./data", "pasta de dados")
+	name := fs.String("name", "", "nome do aparelho")
+	fs.Parse(args)
+	if *name == "" {
+		fs.Usage()
+		os.Exit(2)
+	}
+	if err := removeDevice(filepath.Join(*data, "acesso.json"), *name); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("Acesso removido:", *name)
 }
 
 func serveCommand(args []string) {

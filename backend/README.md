@@ -33,7 +33,7 @@ cd backend
 
 O painel fica em `http://127.0.0.1:8765`. Entre com usuário **gestor** e a senha do campo `gestor` em `data/acesso.json`.
 
-Cadastre os outros cinco motoristas, cada um com um código próprio:
+Cadastre os outros cinco motoristas, cada um com um código próprio. Também é possível cadastrar e remover motoristas pela tela **`/parear`**; a remoção tira o acesso, mas mantém o histórico de rotas.
 
 ```sh
 ./painel add-device --name "Motorista 2"
@@ -41,6 +41,12 @@ Cadastre os outros cinco motoristas, cada um com um código próprio:
 ./painel add-device --name "Motorista 4"
 ./painel add-device --name "Motorista 5"
 ./painel add-device --name "Motorista 6"
+```
+
+Para remover o acesso sem apagar o histórico:
+
+```sh
+./painel remove-device --name "Motorista 6"
 ```
 
 As chaves longas e os códigos de 6 dígitos ficam em `data/acesso.json` (permissão `0600`). Não versione essa pasta. Abra **`/parear`** no painel para ver os códigos.

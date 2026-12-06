@@ -57,7 +57,7 @@ sudo -u saintdeni /opt/saintdeni/painel add-device --data /var/lib/saintdeni --n
 # repita para os outros quatro
 ```
 
-A senha do gestor e as chaves ficam em `/var/lib/saintdeni/acesso.json` (modo `0600`). Os **códigos de 6 dígitos** aparecem depois em `/parear`.
+A senha do gestor e as chaves ficam em `/var/lib/saintdeni/acesso.json` (modo `0600`). Os **códigos de 6 dígitos** aparecem depois em `/parear`, onde também é possível **cadastrar e remover motoristas**. Remover o acesso não apaga o histórico de rotas.
 
 ### Reaproveitar o banco atual
 

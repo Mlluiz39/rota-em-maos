@@ -43,6 +43,19 @@
         <button class="ghost" type="button" data-copy="{{.Address}}">Copiar endereço</button>
       </section>
 
+      <section class="panel pair-add">
+        <div>
+          <p class="eyebrow">Novo motorista</p>
+          <h2>Cadastrar motorista</h2>
+          <p class="pair-note">O código de 6 dígitos será gerado automaticamente.</p>
+        </div>
+        <form method="post" action="/parear" class="pair-add-form">
+          <input type="hidden" name="acao" value="add">
+          <input type="text" name="nome" placeholder="Nome do motorista" maxlength="80" required>
+          <button class="primary" type="submit">Cadastrar</button>
+        </form>
+      </section>
+
       <section class="pair-grid" aria-label="Aparelhos">
         {{range .Devices}}
         <article class="panel pair-card">
@@ -55,8 +68,14 @@
           <div class="pair-actions">
             <button class="ghost" type="button" data-copy="{{.Code}}">Copiar código</button>
             <form method="post" action="/parear">
+              <input type="hidden" name="acao" value="rotate">
               <input type="hidden" name="nome" value="{{.Name}}">
               <button class="ghost" type="submit">Gerar novo código</button>
+            </form>
+            <form method="post" action="/parear" onsubmit="return confirm('Remover este acesso? O histórico de rotas será mantido.');">
+              <input type="hidden" name="acao" value="remove">
+              <input type="hidden" name="nome" value="{{.Name}}">
+              <button class="ghost danger" type="submit">Remover acesso</button>
             </form>
           </div>
         </article>

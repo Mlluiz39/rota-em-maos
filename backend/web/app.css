@@ -246,3 +246,8 @@ button{font:inherit;cursor:pointer}
 .pair-help code{font-family:var(--font-mono);font-size:12px;background:var(--container);padding:2px 5px;border-radius:5px;color:var(--ink)}
 .pair-note{color:var(--muted);font-size:12px;margin:12px 0 0}
 .pair-actions .ghost{background:var(--surface)}
+.pair-add{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;margin-bottom:14px;flex-wrap:wrap}
+.pair-add h2{font-family:var(--font-head);font-size:18px;margin:2px 0 0}
+.pair-add-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pair-add-form input{min-height:42px;border:1px solid var(--outline);border-radius:10px;padding:0 12px;font:inherit;min-width:220px;background:var(--surface)}
+.pair-actions .danger{color:var(--danger);border-color:var(--danger-bg);background:#FFF7F6}
