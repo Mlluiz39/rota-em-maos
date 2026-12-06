@@ -55,6 +55,9 @@ public class MainActivityTest {
     findText(screen,"Atender").performClick();
     stop=ShadowAlertDialog.getLatestAlertDialog();
     form=stop.getWindow().getDecorView();
+    findText(form,"Não informado").performClick();
+    AlertDialog payment=ShadowAlertDialog.getLatestAlertDialog();
+    shadowOf(payment).clickOnItem(0);
     findText(form,"Recebi em dinheiro").performClick();
     ((EditText)findText(form,"Valor recebido (R$)")).setText("28,50");
     stop.getButton(DialogInterface.BUTTON_POSITIVE).performClick();

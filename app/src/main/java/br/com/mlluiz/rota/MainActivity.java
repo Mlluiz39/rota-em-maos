@@ -1375,13 +1375,31 @@ public final class MainActivity extends Activity implements LocationListener {
             if(hasTrays){
                 fields.addView(text("As telas recolhidas não entram na conta: o gestor só precisa saber quantas foram deixadas e se as telas da noite voltaram.",12,MUTED));
             }
+            long savedCash=stop.optLong("cash_cents");
+            String savedMethod=stop.optString("payment_method").trim();
+            String initialMethod=savedCash>0?"Dinheiro":(savedMethod.isEmpty()?"Não informado":savedMethod);
+            final String[] chosenMethod={initialMethod.equals("Não informado")?"":initialMethod};
+            fields.addView(text("Forma de pagamento",16,INK));
+            Button payment=button(initialMethod,()->{});
+            payment.setTextSize(16);
+            payment.setContentDescription("Escolher forma de pagamento");
+            final LinearLayout[] cashBlock={column()};
+            payment.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Forma de pagamento")
+                .setItems(new String[]{"Dinheiro","PIX","Boleto","Não informado"},(d,w)->{
+                    String selected=new String[]{"Dinheiro","PIX","Boleto","Não informado"}[w];
+                    chosenMethod[0]=selected.equals("Não informado")?"":selected;
+                    payment.setText(selected);
+                    cashBlock[0].setVisibility(selected.equals("Dinheiro")?View.VISIBLE:View.GONE);
+                }).setNegativeButton("Cancelar",null).show());
+            fields.addView(payment);
             EditText cash=new EditText(this);
             cash.setSingleLine(true);
             cash.setHint("Valor recebido (R$)");
             cash.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
-            long savedCash=stop.optLong("cash_cents");
             if(savedCash>0)cash.setText(java.math.BigDecimal.valueOf(savedCash,2).toPlainString().replace('.',','));
-            addDriverField(fields,"Recebi em dinheiro",cash,savedCash>0);
+            addDriverField(cashBlock[0],"Recebi em dinheiro",cash,savedCash>0);
+            fields.addView(cashBlock[0]);
+            cashBlock[0].setVisibility(initialMethod.equals("Dinheiro")?View.VISIBLE:View.GONE);
             EditText missing=new EditText(this);
             missing.setHint("Produto e quantidade");
             missing.setText(stop.optString("missing_items"));
@@ -1396,19 +1414,20 @@ public final class MainActivity extends Activity implements LocationListener {
             dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
                 try{
-                    String choice=stop.optString("payment_method");
+                    String choice=chosenMethod[0];
                     long amount=0;
-                    String entered=cash.getText().toString().trim();
-                    if(!entered.isEmpty()){
-                        try{
-                            if(!entered.matches("[0-9]+([,.][0-9]{1,2})?"))throw new NumberFormatException();
-                            amount=new java.math.BigDecimal(entered.replace(',','.')).movePointRight(2).longValueExact();
-                        }catch(ArithmeticException|NumberFormatException invalid){
-                            cash.setError("Informe um valor como 25,50.");return;
+                    if("Dinheiro".equals(choice)){
+                        String entered=cash.getText().toString().trim();
+                        if(!entered.isEmpty()){
+                            try{
+                                if(!entered.matches("[0-9]+([,.][0-9]{1,2})?"))throw new NumberFormatException();
+                                amount=new java.math.BigDecimal(entered.replace(',','.')).movePointRight(2).longValueExact();
+                            }catch(ArithmeticException|NumberFormatException invalid){
+                                cash.setError("Informe um valor como 25,50.");return;
+                            }
                         }
                     }
-                    if(amount>0)choice="Dinheiro";
-                    boolean received=amount>0||(savedCash==0&&stop.optLong("paid_at")>0);
+                    boolean received="PIX".equals(choice)||"Cartão".equals(choice)||"Dinheiro".equals(choice)&&amount>0;
                     for(int i=0;i<leftFields.length;i++){
                         if(leftFields[i]!=null&&!readDriverQuantity(leftFields[i],out,i))return;
                     }
