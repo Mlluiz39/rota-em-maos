@@ -531,3 +531,95 @@ func (s *Store) DeleteDeviceData(ctx context.Context, device string) (int64, err
 	}
 	return routes, nil
 }
+
+// UpdateRoute salva uma edição do relatório sem mover a posição nem
+// atualizar a data de recebimento; a alteração fica na auditoria.
+func (s *Store) UpdateRoute(ctx context.Context, device string, route Route) error {
+	if err := route.validate(); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var oldPayload string
+	if err := tx.QueryRowContext(ctx, `SELECT payload FROM routes WHERE device=? AND id=?`, device, route.ID).Scan(&oldPayload); err != nil {
+		return err
+	}
+	var old Route
+	if err := json.Unmarshal([]byte(oldPayload), &old); err != nil {
+		return err
+	}
+	// A localização não é editada no relatório.
+	route.Location = old.Location
+	payload, err := marshalStable(route)
+	if err != nil {
+		return err
+	}
+	now := time.Now().Unix()
+	var lastHash string
+	err = tx.QueryRowContext(ctx, `SELECT hash FROM route_versions WHERE device=? AND route_id=? ORDER BY id DESC LIMIT 1`, device, route.ID).Scan(&lastHash)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	hash := operationalHash(route)
+	if errors.Is(err, sql.ErrNoRows) || lastHash != hash {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO route_versions(device, route_id, received, hash, payload) VALUES(?,?,?,?,?)`, device, route.ID, now, hash, string(payload)); err != nil {
+			return err
+		}
+	}
+	if err := insertStopEvents(ctx, tx, device, route, old, now); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE routes SET payload=? WHERE device=? AND id=?`, string(payload), device, route.ID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// DeleteRoute apaga uma viagem e todo o histórico ligado a ela.
+func (s *Store) DeleteRoute(ctx context.Context, device string, id int64) (bool, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `DELETE FROM routes WHERE device=? AND id=?`, device, id)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	for _, table := range []string{"stop_events", "route_versions", "route_points"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE device=? AND route_id=?`, device, id); err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+// ClearReports apaga todas as viagens, pontos e auditoria, mantendo os acessos.
+func (s *Store) ClearReports(ctx context.Context) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, table := range []string{"stop_events", "route_versions", "route_points", "routes"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}

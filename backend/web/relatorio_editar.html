@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Editar relatório · SaintDeni</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V9l6-4 5 3 5-2v9l-5 2-5-3-6 3z"/><path d="M10 5v9M15 8v9"/></svg></div>
+        <div><strong>Saint Deni</strong><small>Rota em Mãos</small></div>
+      </div>
+      <nav aria-label="Principal">
+        <a class="nav" href="/">Painel ao vivo</a>
+        <a class="nav active" href="/relatorios" aria-current="page">Relatórios</a>
+        <a class="nav" href="/parear">Parear aparelho</a>
+      </nav>
+    </div>
+    <div class="sidebar-foot"><span class="dot"></span><div><strong>Edição</strong><small>As alterações ficam na auditoria</small></div></div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div><h1>Editar relatório</h1><p>Viagem #{{.Route.ID}} · {{.Device}}</p></div>
+      <div class="top-actions"><a class="ghost" href="/relatorios">Voltar aos relatórios</a><a class="ghost" href="/logout">Sair</a></div>
+    </header>
+    <main class="content">
+      {{if .Error}}<p class="edit-error" role="alert">{{.Error}}</p>{{end}}
+      <form method="post" action="/relatorios/editar?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}" class="edit-form">
+        <section class="panel edit-route">
+          <h2>Dados da viagem</h2>
+          <div class="edit-grid">
+            <label>Nome da rota<input name="name" value="{{.Route.Name}}" required></label>
+            <label>Estado
+              <select name="state">
+                <option value="planned"{{if eq .Route.State "planned"}} selected{{end}}>Planejada</option>
+                <option value="active"{{if eq .Route.State "active"}} selected{{end}}>Em andamento</option>
+                <option value="interrupted"{{if eq .Route.State "interrupted"}} selected{{end}}>Interrompida</option>
+                <option value="done"{{if eq .Route.State "done"}} selected{{end}}>Finalizada</option>
+              </select>
+            </label>
+            <label>Saída<input type="datetime-local" name="started" value="{{dtInput .Route.Started}}"></label>
+            <label>Término<input type="datetime-local" name="ended" value="{{dtInput .Route.Ended}}"></label>
+          </div>
+        </section>
+
+        {{range $i, $s := .Route.Stops}}
+        <section class="panel edit-stop">
+          <h2><span class="edit-num">{{inc $i}}.</span> {{$s.Name}}</h2>
+          <div class="edit-grid">
+            <label>Cliente<input name="stop_{{$i}}_name" value="{{$s.Name}}" required></label>
+            <label>Endereço<input name="stop_{{$i}}_address" value="{{$s.Address}}"></label>
+            <label>Forma de pagamento<input name="stop_{{$i}}_payment" value="{{$s.Payment}}" placeholder="PIX, Dinheiro..."></label>
+            <label>Situação
+              <select name="stop_{{$i}}_status">
+                <option value="pending"{{if eq $s.Status "pending"}} selected{{end}}>Pendente</option>
+                <option value="done"{{if eq $s.Status "done"}} selected{{end}}>Entregue</option>
+                <option value="partial"{{if eq $s.Status "partial"}} selected{{end}}>Parcial</option>
+                <option value="later"{{if eq $s.Status "later"}} selected{{end}}>Voltar depois</option>
+                <option value="closed"{{if eq $s.Status "closed"}} selected{{end}}>Fechado</option>
+                <option value="failed"{{if eq $s.Status "failed"}} selected{{end}}>Não entregue</option>
+              </select>
+            </label>
+            <label>Dinheiro recebido (R$)<input name="stop_{{$i}}_cash" value="{{cashInput $s.Cash}}" inputmode="decimal" placeholder="0,00"></label>
+            <label>Caixas deixadas<input type="number" min="0" name="stop_{{$i}}_boxes_left" value="{{$s.BoxesLeft}}"></label>
+            <label>Caixas recolhidas<input type="number" min="0" name="stop_{{$i}}_boxes_back" value="{{$s.BoxesBack}}"></label>
+            <label>Telas 25 deixadas<input type="number" min="0" name="stop_{{$i}}_tray25" value="{{$s.Tray25}}"></label>
+            <label>Telas 30 deixadas<input type="number" min="0" name="stop_{{$i}}_tray30" value="{{$s.Tray30}}"></label>
+            <label>Telas à noite
+              <select name="stop_{{$i}}_night">
+                <option value="-1"{{if eq $s.Night -1}} selected{{end}}>Não informado</option>
+                <option value="0"{{if eq $s.Night 0}} selected{{end}}>Não</option>
+                <option value="1"{{if eq $s.Night 1}} selected{{end}}>Sim</option>
+              </select>
+            </label>
+            <label>Chegada<input type="datetime-local" name="stop_{{$i}}_stopped" value="{{dtInput $s.Stopped}}"></label>
+            <label>Entrega<input type="datetime-local" name="stop_{{$i}}_delivered" value="{{dtInput $s.Delivered}}"></label>
+          </div>
+          <div class="edit-wide">
+            <label>Observação do cliente<textarea name="stop_{{$i}}_client_note" rows="2">{{$s.ClientNote}}</textarea></label>
+            <label>Observação da entrega<textarea name="stop_{{$i}}_note" rows="2">{{$s.Note}}</textarea></label>
+            <label>Itens faltantes<textarea name="stop_{{$i}}_missing" rows="2">{{$s.Missing}}</textarea></label>
+          </div>
+        </section>
+        {{end}}
+
+        <div class="edit-actions">
+          <a class="ghost" href="/relatorios">Cancelar</a>
+          <button class="primary" type="submit">Salvar alterações</button>
+        </div>
+      </form>
+    </main>
+  </div>
+</div>
+</body>
+</html>

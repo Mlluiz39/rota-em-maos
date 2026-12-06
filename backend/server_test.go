@@ -638,9 +638,86 @@ func TestReportPrintLayout(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("relatórios: %d", resp.StatusCode)
 	}
-	for _, want := range []string{"print-report", "SAINTDENI ROTAS", "Confeitaria", "concluída às 07:41", "Obs. do cliente", "Recolhi 2 caixas"} {
+	for _, want := range []string{"print-report", "SAINTDENI ROTAS", "Confeitaria", "concluída às 07:41", "Obs. do cliente", "Recolhi 2 caixas", "Limpar relatórios", "Editar", "Apagar viagem"} {
 		if !bytes.Contains(body, []byte(want)) {
 			t.Fatalf("impressão sem %q", want)
 		}
+	}
+}
+
+func TestReportEditDeleteAndClear(t *testing.T) {
+	srv, store := testServer(t)
+	post := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	post.Body.Close()
+
+	resp := doBasic(t, "GET", srv.URL+"/relatorios/editar?motorista=Van%201&rota=1", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("Salvar alterações")) || !bytes.Contains(body, []byte("stop_0_name")) {
+		t.Fatalf("edição: %d", resp.StatusCode)
+	}
+
+	form := url.Values{}
+	form.Set("name", "Rota editada")
+	form.Set("state", "active")
+	form.Set("started", "2026-12-05T06:51")
+	form.Set("ended", "")
+	for i, stop := range []map[string]string{
+		{"name": "Padaria Editada", "address": "Rua A, 10", "client_note": "Confeitaria", "payment": "Dinheiro", "status": "done", "cash": "30,00", "boxes_left": "4", "boxes_back": "2", "tray25": "1", "tray30": "0", "night": "1", "delivered": "2026-12-05T07:41", "stopped": "2026-12-05T07:35", "missing": "", "note": "Recolhi 2 caixas"},
+		{"name": "Mercado", "address": "Rua B, 20", "client_note": "", "payment": "PIX", "status": "pending", "cash": "0", "boxes_left": "2", "boxes_back": "0", "tray25": "0", "tray30": "2", "night": "-1", "delivered": "", "stopped": "", "missing": "", "note": ""},
+	} {
+		for key, value := range stop {
+			form.Set(fmt.Sprintf("stop_%d_%s", i, key), value)
+		}
+	}
+	req, _ := http.NewRequest("POST", srv.URL+"/relatorios/editar?motorista=Van%201&rota=1", strings.NewReader(form.Encode()))
+	req.SetBasicAuth("gestor", "secret")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("salvar edição: %d", resp.StatusCode)
+	}
+	rows, err := store.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Route.Name != "Rota editada" || rows[0].Route.Stops[0].Cash != 3000 {
+		t.Fatalf("edição não aplicada: %+v", rows)
+	}
+
+	req, _ = http.NewRequest("POST", srv.URL+"/relatorios/apagar?motorista=Van%201&rota=1", nil)
+	req.SetBasicAuth("gestor", "secret")
+	resp, err = client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("apagar: %d", resp.StatusCode)
+	}
+	rows, err = store.List(context.Background())
+	if err != nil || len(rows) != 0 {
+		t.Fatalf("viagem não apagada: %v %v", rows, err)
+	}
+
+	post = do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	post.Body.Close()
+	req, _ = http.NewRequest("POST", srv.URL+"/relatorios/limpar", nil)
+	req.SetBasicAuth("gestor", "secret")
+	resp, err = client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("limpar: %d", resp.StatusCode)
+	}
+	if rows, err = store.List(context.Background()); err != nil || len(rows) != 0 {
+		t.Fatalf("relatórios não limpos: %v %v", rows, err)
 	}
 }

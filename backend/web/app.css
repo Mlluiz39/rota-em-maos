@@ -303,3 +303,18 @@ button{font:inherit;cursor:pointer}
 }
 @media print{.print-block-line{font-size:10.5px;line-height:1.5;margin:0;color:#222}}
 @media print{.print-arrival{margin-left:12px}}
+.edit-form{display:flex;flex-direction:column;gap:14px}
+.edit-route,.edit-stop{padding:16px}
+.edit-route h2,.edit-stop h2{font-family:var(--font-head);font-size:18px;margin:0 0 12px}
+.edit-num{color:var(--copper)}
+.edit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px}
+.edit-grid label,.edit-wide label{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:600;color:var(--muted)}
+.edit-grid input,.edit-grid select,.edit-wide textarea{border:1px solid var(--outline);border-radius:9px;padding:9px 10px;font:inherit;font-size:13px;color:var(--ink);background:var(--surface)}
+.edit-grid input:focus,.edit-grid select:focus,.edit-wide textarea:focus{outline:2px solid var(--pine);outline-offset:1px}
+.edit-wide{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 14px;margin-top:10px}
+.edit-wide textarea{resize:vertical;min-height:58px}
+.edit-actions{display:flex;justify-content:flex-end;gap:8px;padding:4px 0 20px}
+.edit-error{background:var(--danger-bg);color:#93000A;border-radius:10px;padding:10px 12px;font-size:12px;margin:0}
+.report-actions form{margin:0}
+.report-actions .danger,.detail-meta .danger{color:var(--danger);border-color:var(--danger-bg);background:#FFF7F6}
+.detail-meta form{margin:0}

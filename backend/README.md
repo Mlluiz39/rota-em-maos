@@ -92,6 +92,8 @@ A aba **Relatórios** está disponível em `/relatorios`, com o mesmo layout: re
 - **Baixar CSV** exporta uma linha por parada no mesmo formato do relatório impresso: data, rota, saída, número, cliente, situação, pagamento, entrega, chegada, observação do cliente, observação da entrega e telas à noite. **Resumo CSV** exporta uma linha por viagem; na aba **Caixas e Telas**, o download sai como resumo de embalagens por viagem. Os arquivos usam UTF-8 com BOM e separador `;`.
 - **Pontos CSV** baixa o histórico de GPS da viagem selecionada; **Histórico CSV** baixa as alterações de parada dessa viagem.
 - **Imprimir / PDF** gera o relatório consolidado no layout do PDF de exemplo: cabeçalho SaintDeni, rotas em maiúsculas, cartões numerados por parada, situação de pagamento, entrega/chegada, observações e caixas/telas.
+- **Editar** abre a viagem e todas as paradas para corrigir nome, endereço, situação, pagamento, dinheiro, caixas, telas, faltas, observações e horários; **Salvar alterações** grava e registra a mudança na auditoria.
+- **Apagar viagem** remove a viagem selecionada com pontos e auditoria; **Limpar relatórios** remove todo o histórico. As duas ações pedem confirmação e são irreversíveis.
 - O filtro por rota e a seleção da viagem são feitos por query string; o painel ao vivo continua em `/`.
 
 ## Tempo real
