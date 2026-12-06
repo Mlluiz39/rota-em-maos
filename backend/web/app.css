@@ -328,3 +328,40 @@ button{font:inherit;cursor:pointer}
 .confirm-danger{border:0;border-radius:999px;padding:10px 16px;background:#A33B2B;color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .confirm-danger:hover{background:#8E2F21}
 .confirm-open{overflow:hidden}
+.client-hero{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;padding:18px;flex-wrap:wrap;margin-bottom:14px}
+.client-hero h2{font-family:var(--font-head);font-size:22px;margin:2px 0 3px}
+.client-hero p{color:var(--muted);font-size:12px;margin:0}
+.client-totals{display:flex;gap:8px;flex-wrap:wrap;max-width:520px}
+.client-totals span{background:var(--container);border-radius:999px;padding:6px 10px;font-size:11px;color:var(--muted)}
+.client-totals b{color:var(--ink)}
+.client-list{display:flex;flex-direction:column;gap:9px}
+.client-visit{padding:0;overflow:hidden}
+.client-visit-head{display:flex;align-items:baseline;gap:8px;background:var(--container);border-bottom:1px solid var(--outline);padding:8px 12px;flex-wrap:wrap}
+.client-visit-num{font-weight:700;color:var(--copper)}
+.client-visit-head strong{font-size:12px}
+.client-date{color:var(--muted);font-size:10.5px}
+.client-visit-head .print-pay{margin-left:auto}
+.client-visit-body{padding:9px 12px}
+.client-visit-body p{font-size:11px;line-height:1.55;margin:0 0 4px;color:var(--ink)}
+.client-visit-body b{color:var(--ink)}
+.client-arrival{margin-left:12px}
+.client-sep{color:var(--outline);margin:0 5px}
+.client-line{margin-left:0}
+.client-missing{color:#93000A}
+.client-footer{color:var(--muted);font-size:10px;padding:14px 2px 4px;border-top:1px solid var(--outline);margin-top:14px}
+@media print{
+  .client-actions,.sidebar,.topbar .top-actions{display:none!important}
+  .client-hero{box-shadow:none;border:0;padding:0 0 10px;margin-bottom:10px}
+  .client-hero h2{font-size:24px}
+  .client-totals span{border:1px solid var(--outline);background:#fff}
+  .client-visit{box-shadow:none;border:1px solid #CFCFCF;break-inside:avoid}
+  .client-visit-head{background:#F3F3F3}
+  .client-footer{position:fixed;bottom:0;left:0;right:0;background:#fff}
+  .content{padding:0;max-width:none}
+}
+.client-link{color:inherit;text-decoration:none;border-bottom:1px dashed var(--outline)}
+.client-link:hover{color:var(--pine);border-bottom-color:var(--pine)}
+.client-visit .print-pay{margin-left:auto;font-weight:700;white-space:nowrap}
+.client-visit .print-pay.paid{color:#1D6B4C}
+.client-visit .print-pay.pending{color:#B36B05}
+@media print{.client-page .topbar,.topbar{display:none!important}}

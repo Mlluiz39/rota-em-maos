@@ -164,7 +164,7 @@
               {{range .Route.Stops}}
               <li class="stop {{statusClass .Status}}">
                 <div class="stop-head">
-                  <strong>{{.Name}}</strong>
+                  <strong><a class="client-link" href="{{clientURL .}}">{{.Name}}</a></strong>
                   <span class="chips">
                     {{if .Payment}}<span class="chip">{{.Payment}}</span>{{end}}
                     <span class="chip money">{{if .Cash}}{{money .Cash}}{{else}}—{{end}}</span>

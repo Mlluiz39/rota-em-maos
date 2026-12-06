@@ -93,6 +93,7 @@ A aba **Relatórios** está disponível em `/relatorios`, com o mesmo layout: re
 - **Pontos CSV** baixa o histórico de GPS da viagem selecionada; **Histórico CSV** baixa as alterações de parada dessa viagem.
 - **Imprimir / PDF** gera o relatório consolidado no layout do PDF de exemplo: cabeçalho SaintDeni, rotas em maiúsculas, cartões numerados por parada, situação de pagamento, entrega/chegada, observações e caixas/telas.
 - **Editar** abre a viagem e todas as paradas para corrigir nome, endereço, situação, pagamento, dinheiro, caixas, telas, faltas, observações e horários; **Salvar alterações** grava e registra a mudança na auditoria.
+- Clique no **nome do cliente** na linha do tempo para abrir o histórico consolidado dele, com totais e botões **Baixar CSV** e **Imprimir / PDF**.
 - **Apagar viagem** remove a viagem selecionada com pontos e auditoria; **Limpar relatórios** remove todo o histórico. As duas ações pedem confirmação e são irreversíveis.
 - O filtro por rota e a seleção da viagem são feitos por query string; o painel ao vivo continua em `/`.
 

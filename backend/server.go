@@ -88,6 +88,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/relatorios/editar", s.handleReportEdit)
 	mux.HandleFunc("/relatorios/apagar", s.handleReportDelete)
 	mux.HandleFunc("/relatorios/limpar", s.handleReportsClear)
+	mux.HandleFunc("/relatorios/cliente", s.handleClientReport)
+	mux.HandleFunc("/relatorios/cliente.csv", s.handleClientCSV)
 	mux.HandleFunc("/parear", s.handlePair)
 	mux.HandleFunc("/relatorios.csv", s.handleReportCSV)
 	mux.HandleFunc("/relatorios/pontos.csv", s.handlePointsCSV)

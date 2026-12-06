@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{{.Name}} · SaintDeni</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V9l6-4 5 3 5-2v9l-5 2-5-3-6 3z"/><path d="M10 5v9M15 8v9"/></svg></div>
+        <div><strong>Saint Deni</strong><small>Rota em Mãos</small></div>
+      </div>
+      <nav aria-label="Principal">
+        <a class="nav" href="/">Painel ao vivo</a>
+        <a class="nav active" href="/relatorios" aria-current="page">Relatórios</a>
+        <a class="nav" href="/parear">Parear aparelho</a>
+      </nav>
+    </div>
+    <div class="sidebar-foot"><span class="dot"></span><div><strong>Cliente</strong><small>{{len .Visits}} visita(s)</small></div></div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Histórico do cliente</p>
+        <h1>{{.Name}}</h1>
+        <p>{{if .Address}}{{.Address}}{{else}}Sem endereço cadastrado{{end}}</p>
+      </div>
+      <div class="top-actions client-actions">
+        <a class="ghost" href="/relatorios">Voltar aos relatórios</a>
+        <a class="primary" href="/relatorios/cliente.csv?{{if .QueryCliente}}cliente={{.QueryCliente}}&amp;{{end}}nome={{.QueryNome | urlquery}}">Baixar CSV</a>
+        <button class="ghost" type="button" onclick="window.print()">Imprimir / PDF</button>
+        <a class="ghost" href="/logout">Sair</a>
+      </div>
+    </header>
+    <main class="content">
+      <section class="panel client-hero">
+        <div>
+          <p class="eyebrow">Cliente</p>
+          <h2>{{.Name}}</h2>
+          <p>{{if .Address}}{{.Address}}{{else}}Sem endereço cadastrado{{end}}</p>
+        </div>
+        <div class="client-totals">
+          <span><b>{{len .Visits}}</b> visitas</span>
+          <span><b>{{money .Cash}}</b> em dinheiro</span>
+          <span><b>{{.BoxesLeft}}</b> caixas deixadas</span>
+          <span><b>{{.BoxesBack}}</b> recolhidas</span>
+          <span><b>{{.Tray25}}</b> telas 25</span>
+          <span><b>{{.Tray30}}</b> telas 30</span>
+        </div>
+      </section>
+
+      <section class="client-list" aria-label="Visitas">
+        {{range $i, $v := .Visits}}
+        <article class="panel client-visit">
+          <header class="client-visit-head">
+            <span class="client-visit-num">{{inc $i}}.</span>
+            <strong>{{$v.RouteName}}</strong>
+            <span class="client-date">{{msDate $v.Started}} · {{msClock $v.Started}}</span>
+            <span class="print-pay {{paymentClass $v.Stop}}">{{paymentStatus $v.Stop}} · {{paymentMethod $v.Stop}}</span>
+          </header>
+          <div class="client-visit-body">
+            <p><b>Entrega:</b> {{deliveryLine $v.Stop}}{{with arrivalClock $v.Stop}} <span class="client-arrival"><b>Chegada:</b> {{.}}</span>{{end}}</p>
+            <p><b>Obs. do cliente:</b> {{clientObs $v.Stop}}</p>
+            <p><b>Obs. da entrega:</b> {{index (deliveryLines $v.Stop) 0}}</p>
+            {{range $j, $line := deliveryLines $v.Stop}}{{if $j}}<p class="client-line">{{$line}}</p>{{end}}{{end}}
+            <p><b>Caixas:</b> {{$v.Stop.BoxesLeft}} deixadas · {{$v.Stop.BoxesBack}} recolhidas
+              <span class="client-sep">|</span> <b>Telas:</b> {{$v.Stop.Tray25}} de 25 · {{$v.Stop.Tray30}} de 30
+              <span class="client-sep">|</span> <b>Noite:</b> {{night $v.Stop.Night}}</p>
+            {{if $v.Stop.Missing}}<p class="client-missing"><b>Faltou:</b> {{$v.Stop.Missing}}</p>{{end}}
+          </div>
+        </article>
+        {{else}}
+        <section class="panel"><div class="empty-state"><h2>Nenhuma visita encontrada</h2><p>Esse cliente ainda não tem entregas registradas.</p></div></section>
+        {{end}}
+      </section>
+      <footer class="client-footer">SaintDeni Rotas · Histórico do cliente · {{today}}</footer>
+    </main>
+  </div>
+</div>
+</body>
+</html>

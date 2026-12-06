@@ -312,7 +312,7 @@ func TestReportsCSV(t *testing.T) {
 	if !strings.Contains(resp.Header.Get("Content-Disposition"), ".csv") {
 		t.Fatalf("disposition: %s", resp.Header.Get("Content-Disposition"))
 	}
-	for _, want := range []string{"Data;Rota;Saída", "Padaria Central", "Confeitaria", "Pago;PIX", "concluída às 07:41", "Dinheiro", "R$"} {
+	for _, want := range []string{"Data;Rota;Saída", "Padaria Central", "Confeitaria", "Pago;Dinheiro", "concluída às 07:41", "Dinheiro", "R$"} {
 		if !bytes.Contains(body, []byte(want)) {
 			t.Fatalf("CSV sem %q", want)
 		}
@@ -740,5 +740,42 @@ func TestCustomConfirmModalReplacesBrowserConfirm(t *testing.T) {
 		if !bytes.Contains(page, []byte("/static/app.js")) {
 			t.Fatalf("%s não carrega o modal", path)
 		}
+	}
+}
+
+func TestClientReportCSVAndPDF(t *testing.T) {
+	srv, _ := testServer(t)
+	post := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	post.Body.Close()
+
+	resp := doBasic(t, "GET", srv.URL+"/relatorios/cliente?nome=Padaria+Central", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("cliente: %d", resp.StatusCode)
+	}
+	for _, want := range []string{"Padaria Central", "Baixar CSV", "Imprimir / PDF", "Histórico do cliente"} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Fatalf("cliente sem %q", want)
+		}
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/relatorios/cliente.csv?nome=Padaria+Central", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !strings.Contains(resp.Header.Get("Content-Type"), "text/csv") {
+		t.Fatalf("CSV cliente: %d", resp.StatusCode)
+	}
+	for _, want := range []string{"Data;Rota;Motorista", "Padaria Central", "Confeitaria", "Pago;Dinheiro"} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Fatalf("CSV cliente sem %q: %s", want, body)
+		}
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/relatorios", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !bytes.Contains(body, []byte("/relatorios/cliente?")) {
+		t.Fatal("relatório não linka o cliente")
 	}
 }
