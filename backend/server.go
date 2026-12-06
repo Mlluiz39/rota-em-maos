@@ -80,6 +80,8 @@ type livePayload struct {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("/login", s.handleLogin)
+	mux.HandleFunc("/logout", s.handleLogout)
 	mux.HandleFunc("/", s.handleRoot)
 	mux.HandleFunc("/acompanhar", s.handleAcompanhar)
 	mux.HandleFunc("/relatorios", s.handleReports)
@@ -133,7 +135,7 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "método não permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	if !s.managerAllowed(w, r) {
+	if !s.pageAllowed(w, r) {
 		return
 	}
 	device, id := selectionQuery(r)
@@ -196,7 +198,7 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "método não permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	if !s.managerAllowed(w, r) {
+	if !s.pageAllowed(w, r) {
 		return
 	}
 	q := r.URL.Query()
@@ -235,7 +237,7 @@ func (s *Server) handleAcompanhar(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "método não permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	if !s.managerAllowed(w, r) {
+	if !s.pageAllowed(w, r) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

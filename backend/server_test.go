@@ -89,11 +89,16 @@ func TestAuthAndPanel(t *testing.T) {
 	}
 	resp.Body.Close()
 
-	resp = do(t, "GET", srv.URL+"/", "", nil)
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("painel sem login: %d", resp.StatusCode)
+	noRedirect := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
+	reqPage, _ := http.NewRequest("GET", srv.URL+"/", nil)
+	pageResp, err := noRedirect.Do(reqPage)
+	if err != nil {
+		t.Fatal(err)
 	}
-	resp.Body.Close()
+	if pageResp.StatusCode != http.StatusSeeOther || !strings.Contains(pageResp.Header.Get("Location"), "/login") {
+		t.Fatalf("painel sem login deveria redirecionar: %d %s", pageResp.StatusCode, pageResp.Header.Get("Location"))
+	}
+	pageResp.Body.Close()
 
 	resp = doBasic(t, "GET", srv.URL+"/", nil)
 	body, _ := io.ReadAll(resp.Body)
@@ -461,5 +466,41 @@ func TestPairAddAndRemoveDevice(t *testing.T) {
 	page.Body.Close()
 	if bytes.Contains(body, []byte("Motorista Novo")) {
 		t.Fatal("motorista removido ainda aparece")
+	}
+}
+
+func TestLoginFormCreatesSession(t *testing.T) {
+	srv, _ := testServer(t)
+	resp := do(t, "GET", srv.URL+"/login", "", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("Painel do gestor")) {
+		t.Fatalf("login: %d", resp.StatusCode)
+	}
+
+	client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
+	req, _ := http.NewRequest("POST", srv.URL+"/login", strings.NewReader("senha=secret&next=%2Frelatorios"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/relatorios" {
+		t.Fatalf("login POST: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	cookies := resp.Cookies()
+	if len(cookies) == 0 {
+		t.Fatal("cookie de sessão ausente")
+	}
+	req, _ = http.NewRequest("GET", srv.URL+"/relatorios", nil)
+	req.AddCookie(cookies[0])
+	resp, err = client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("relatórios com sessão: %d", resp.StatusCode)
 	}
 }

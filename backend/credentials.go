@@ -78,15 +78,30 @@ func (c *credentials) get() (accessFile, error) {
 }
 
 func (c *credentials) managerBasic(r *http.Request) bool {
-	a, err := c.get()
-	if err != nil {
-		return false
-	}
 	user, pass, ok := r.BasicAuth()
 	if !ok || user != "gestor" {
 		return false
 	}
-	return subtle.ConstantTimeCompare([]byte(pass), []byte(a.Gestor)) == 1
+	return c.checkPassword(pass)
+}
+
+func (c *credentials) checkPassword(password string) bool {
+	a, err := c.get()
+	if err != nil {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(password), []byte(a.Gestor)) == 1
+}
+
+func (c *credentials) clearSession(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func (c *credentials) manager(r *http.Request) bool {

@@ -251,3 +251,19 @@ button{font:inherit;cursor:pointer}
 .pair-add-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pair-add-form input{min-height:42px;border:1px solid var(--outline);border-radius:10px;padding:0 12px;font:inherit;min-width:220px;background:var(--surface)}
 .pair-actions .danger{color:var(--danger);border-color:var(--danger-bg);background:#FFF7F6}
+.login-page{min-height:100vh;display:grid;place-items:center;background:
+  radial-gradient(circle at 15% 15%,rgba(31,110,88,.10),transparent 34%),
+  radial-gradient(circle at 85% 85%,rgba(149,74,8,.08),transparent 32%),var(--sage);padding:24px}
+.login-card{width:min(420px,100%);background:var(--surface);border:1px solid var(--outline);border-radius:20px;box-shadow:var(--shadow);padding:26px}
+.login-brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.login-brand strong{display:block;font-family:var(--font-head);font-size:17px;line-height:1.1}
+.login-brand small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.login-card h1{font-family:var(--font-head);font-size:26px;letter-spacing:-.4px;margin:0 0 4px}
+.login-sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+.login-form{display:flex;flex-direction:column;gap:8px}
+.login-form label{font-size:12px;font-weight:600;color:var(--muted)}
+.login-form input{min-height:46px;border:1px solid var(--outline);border-radius:10px;padding:0 12px;font:inherit;background:var(--surface);color:var(--ink)}
+.login-form input:focus{outline:2px solid var(--pine);outline-offset:1px;border-color:var(--pine)}
+.login-form .primary{margin-top:6px;width:100%;min-height:46px}
+.login-error{background:var(--danger-bg);color:#93000A;border-radius:10px;padding:9px 11px;font-size:12px;margin:0 0 12px}
+.login-note{color:var(--muted);font-size:11px;margin:16px 0 0;text-align:center}

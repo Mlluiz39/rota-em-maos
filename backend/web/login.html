@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Entrar · SaintDeni</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="login-page">
+<main class="login-card">
+  <div class="login-brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V9l6-4 5 3 5-2v9l-5 2-5-3-6 3z"/><path d="M10 5v9M15 8v9"/></svg>
+    </div>
+    <div><strong>Saint Deni</strong><small>Rota em Mãos</small></div>
+  </div>
+  <h1>Painel do gestor</h1>
+  <p class="login-sub">Entre para acompanhar as rotas e os relatórios.</p>
+  {{if .Error}}<p class="login-error" role="alert">{{.Error}}</p>{{end}}
+  <form method="post" action="/login" class="login-form">
+    <input type="hidden" name="next" value="{{.Next}}">
+    <label for="senha">Senha do gestor</label>
+    <input id="senha" name="senha" type="password" autocomplete="current-password" autofocus required>
+    <button class="primary" type="submit">Entrar</button>
+  </form>
+  <p class="login-note">Usuário <b>gestor</b>. A sessão dura 12 horas.</p>
+</main>
+</body>
+</html>

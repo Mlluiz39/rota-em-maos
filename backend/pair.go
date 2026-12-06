@@ -33,7 +33,7 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "método não permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	if !s.managerAllowed(w, r) {
+	if !s.pageAllowed(w, r) {
 		return
 	}
 	if r.Method == http.MethodPost {
