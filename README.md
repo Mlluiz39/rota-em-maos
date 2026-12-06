@@ -66,7 +66,7 @@ go build -o painel .
 ./painel serve
 ```
 
-O painel abre em `http://127.0.0.1:8765`, com tela de login (usuário `gestor` e a senha de `acesso.json`). Abra **`/parear`** para ver o código de 6 dígitos de cada aparelho. Para o celular por USB:
+O painel abre em `http://127.0.0.1:8765`, com tela de login (usuário `gestor` e a senha de `acesso.json`). Em produção: **https://painel.saintdenialimentos.com.br**. Abra **`/parear`** para ver o código de 6 dígitos de cada aparelho. Para o celular por USB:
 
 ```sh
 adb reverse tcp:8765 tcp:8765
