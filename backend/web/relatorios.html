@@ -87,7 +87,7 @@
           <a class="primary" href="/relatorios.csv?aba={{.Tab}}&amp;filtro={{.Filter | urlquery}}">Baixar CSV</a>
           <a class="ghost" href="/relatorios.csv?formato=resumo&amp;aba={{.Tab}}&amp;filtro={{.Filter | urlquery}}">Resumo CSV</a>
           <button class="ghost" type="button" onclick="window.print()">Imprimir / PDF</button>
-          <form method="post" action="/relatorios/limpar" onsubmit="return confirm('Apagar TODOS os relatórios? Rotas, paradas, GPS, versões e histórico serão removidos. Esta ação não pode ser desfeita.');">
+          <form method="post" action="/relatorios/limpar" data-confirm-title="Limpar relatórios?" data-confirm="Apagar TODOS os relatórios? Rotas, paradas, GPS, versões e histórico serão removidos. Esta ação não pode ser desfeita.">
             <button class="ghost danger" type="submit">Limpar relatórios</button>
           </form>
         </div>
@@ -153,7 +153,7 @@
               <a class="ghost" href="/relatorios/pontos.csv?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}">Pontos CSV</a>
               <a class="ghost" href="/relatorios/historico.csv?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}">Histórico CSV</a>
               <a class="ghost" href="/relatorios/editar?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}">Editar</a>
-              <form method="post" action="/relatorios/apagar?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}" onsubmit="return confirm('Apagar esta viagem e todo o histórico dela? Esta ação não pode ser desfeita.');">
+              <form method="post" action="/relatorios/apagar?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}" data-confirm-title="Apagar viagem?" data-confirm="Apagar esta viagem e todo o histórico dela? Esta ação não pode ser desfeita.">
                 <button class="ghost danger" type="submit">Apagar viagem</button>
               </form>
             </div>
@@ -254,5 +254,6 @@
 </div>
 
 
+<script src="/static/app.js" defer></script>
 </body>
 </html>{{end}}

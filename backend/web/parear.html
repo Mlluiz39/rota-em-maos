@@ -72,7 +72,7 @@
               <input type="hidden" name="nome" value="{{.Name}}">
               <button class="ghost" type="submit">Gerar novo código</button>
             </form>
-            <form method="post" action="/parear" onsubmit="return confirm('Remover este acesso? O histórico de rotas será mantido.');">
+            <form method="post" action="/parear" data-confirm-title="Remover acesso?" data-confirm="Remover este acesso? O histórico de rotas será mantido.">
               <input type="hidden" name="acao" value="remove">
               <input type="hidden" name="nome" value="{{.Name}}">
               <button class="ghost danger" type="submit">Remover acesso</button>
@@ -95,7 +95,7 @@
           {{range .Orphans}}
           <div class="orphan-row">
             <strong>{{.}}</strong>
-            <form method="post" action="/parear" onsubmit="return confirm('Apagar todo o histórico deste aparelho? Esta ação não pode ser desfeita.');">
+            <form method="post" action="/parear" data-confirm-title="Apagar histórico?" data-confirm="Apagar todo o histórico deste aparelho? Esta ação não pode ser desfeita.">
               <input type="hidden" name="acao" value="purge">
               <input type="hidden" name="nome" value="{{.}}">
               <button class="ghost danger" type="submit">Remover histórico</button>
@@ -130,5 +130,6 @@ document.querySelectorAll("[data-copy]").forEach(function(button){
   });
 });
 </script>
+<script src="/static/app.js" defer></script>
 </body>
 </html>

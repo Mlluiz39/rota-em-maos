@@ -721,3 +721,24 @@ func TestReportEditDeleteAndClear(t *testing.T) {
 		t.Fatalf("relatórios não limpos: %v %v", rows, err)
 	}
 }
+
+func TestCustomConfirmModalReplacesBrowserConfirm(t *testing.T) {
+	srv, _ := testServer(t)
+	resp := do(t, "GET", srv.URL+"/static/app.js", "", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("confirm-overlay")) {
+		t.Fatalf("app.js: %d", resp.StatusCode)
+	}
+	for _, path := range []string{"/parear", "/relatorios"} {
+		resp = doBasic(t, "GET", srv.URL+path, nil)
+		page, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if bytes.Contains(page, []byte("onsubmit=\"return confirm(")) {
+			t.Fatalf("%s ainda usa confirm nativo", path)
+		}
+		if !bytes.Contains(page, []byte("/static/app.js")) {
+			t.Fatalf("%s não carrega o modal", path)
+		}
+	}
+}

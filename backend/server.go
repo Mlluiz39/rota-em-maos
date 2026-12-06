@@ -93,6 +93,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/relatorios/pontos.csv", s.handlePointsCSV)
 	mux.HandleFunc("/relatorios/historico.csv", s.handleHistoryCSV)
 	mux.HandleFunc("/static/app.css", s.handleCSS)
+	mux.HandleFunc("/static/app.js", s.handleJS)
 	mux.HandleFunc("/api/posicao", s.handlePosition)
 	mux.HandleFunc("/api/painel", s.handlePanel)
 	mux.HandleFunc("/api/events", s.handleEvents)
@@ -232,6 +233,17 @@ func (s *Server) handleCSS(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Write(appCSS)
+}
+
+func (s *Server) handleJS(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "método não permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Write(appJS)
 }
 
 func (s *Server) handleAcompanhar(w http.ResponseWriter, r *http.Request) {
