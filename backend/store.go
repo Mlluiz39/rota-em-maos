@@ -66,12 +66,21 @@ func OpenStore(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := s.initCatalog(); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return s, nil
 }
 
 func (s *Store) init() error {
 	_, err := s.db.Exec(`
-		CREATE TABLE IF NOT EXISTS routes(
+		CREATE TABLE IF NOT EXISTS directory_clients(
+            id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+            name TEXT NOT NULL, address TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL,
+            revision INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE IF NOT EXISTS routes(
 			device  TEXT    NOT NULL,
 			id      INTEGER NOT NULL,
 			updated INTEGER NOT NULL,

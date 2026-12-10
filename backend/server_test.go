@@ -779,3 +779,168 @@ func TestClientReportCSVAndPDF(t *testing.T) {
 		t.Fatal("relatório não linka o cliente")
 	}
 }
+
+func TestProductCatalog(t *testing.T) {
+	srv, _ := testServer(t)
+	url := srv.URL + "/api/produtos"
+	refused := do(t, "GET", url, "", nil)
+	refused.Body.Close()
+	if refused.StatusCode != 401 {
+		t.Fatalf("sem chave: %d", refused.StatusCode)
+	}
+	result := do(t, "GET", url, "key1", nil)
+	defer result.Body.Close()
+	var products []catalogProduct
+	if err := json.NewDecoder(result.Body).Decode(&products); err != nil {
+		t.Fatal(err)
+	}
+	if result.StatusCode != 200 || len(products) != 230 {
+		t.Fatalf("status %d, produtos %d", result.StatusCode, len(products))
+	}
+}
+
+func TestDirectoryPanelAndDevice(t *testing.T) {
+	srv, _ := testServer(t)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	form := url.Values{"action": {"create"}, "name": {"Padaria A"}, "address": {"Rua A, 10"}}
+	submit := func(want int, site string) {
+		req, _ := http.NewRequest("POST", srv.URL+"/clientes", strings.NewReader(form.Encode()))
+		req.SetBasicAuth("gestor", "secret")
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Sec-Fetch-Site", site)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Fatalf("POST %v: %d", form.Get("action"), resp.StatusCode)
+		}
+	}
+	fetch := func() []directoryClient {
+		resp := do(t, "GET", srv.URL+"/api/clientes", "key1", nil)
+		defer resp.Body.Close()
+		var list []directoryClient
+		if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
+			t.Fatal(err)
+		}
+		return list
+	}
+	refused := do(t, "GET", srv.URL+"/api/clientes", "", nil)
+	refused.Body.Close()
+	if refused.StatusCode != 401 {
+		t.Fatal(refused.StatusCode)
+	}
+	submit(403, "cross-site")
+	submit(303, "same-origin")
+	list := fetch()
+	if len(list) != 1 || list[0].Address != "Rua A, 10" {
+		t.Fatal(list)
+	}
+	page := doBasic(t, "GET", srv.URL+"/clientes", nil)
+	body, _ := io.ReadAll(page.Body)
+	page.Body.Close()
+	if !bytes.Contains(body, []byte("Rua A, 10")) || !bytes.Contains(body, []byte("</html>")) {
+		t.Fatal(string(body))
+	}
+	form.Set("id", list[0].ID)
+	form.Set("revision", "1")
+	form.Set("action", "edit")
+	form.Set("address", "Rua B, 20")
+	form.Set("lat", "-23,55")
+	form.Set("lon", "-46.63")
+	submit(303, "same-origin")
+	list = fetch()
+	if list[0].Address != "Rua B, 20" || list[0].Lat != -23.55 {
+		t.Fatal(list)
+	}
+	form.Set("action", "delete")
+	submit(409, "same-origin")
+	form.Set("revision", "2")
+	submit(303, "same-origin")
+	if len(fetch()) != 0 {
+		t.Fatal("Cliente excluído ainda visível")
+	}
+}
+
+func TestManageCatalogAndDeviceList(t *testing.T) {
+	srv, store := testServer(t)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	form := url.Values{"action": {"create"}, "code": {"98001"}, "name": {"Pão integral"}, "unit": {"UN"}}
+	post := func(site string, manager bool, want int) {
+		req, _ := http.NewRequest("POST", srv.URL+"/produtos", strings.NewReader(form.Encode()))
+		if manager {
+			req.SetBasicAuth("gestor", "secret")
+		} else {
+			req.Header.Set("Authorization", "Bearer key1")
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Sec-Fetch-Site", site)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Fatalf("POST %s: %d, esperado %d", form.Get("action"), resp.StatusCode, want)
+		}
+	}
+	check := func(code int, name, unit string) {
+		resp := do(t, "GET", srv.URL+"/api/produtos", "key1", nil)
+		defer resp.Body.Close()
+		var list []catalogProduct
+		if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range list {
+			if p.Code == code {
+				if p.Name != name || p.Unit != unit {
+					t.Fatal(p)
+				}
+				return
+			}
+		}
+		if name != "" {
+			t.Fatal("Produto ausente", code)
+		}
+	}
+	post("same-origin", false, 303)
+	post("cross-site", true, 403)
+	check(98001, "", "")
+	post("same-origin", true, 303)
+	post("same-origin", true, 409)
+	check(98001, "Pão integral", "UN")
+	page := doBasic(t, "GET", srv.URL+"/produtos", nil)
+	body, _ := io.ReadAll(page.Body)
+	page.Body.Close()
+	if !bytes.Contains(body, []byte("Pão integral")) || !bytes.Contains(body, []byte("</html>")) {
+		t.Fatal("Falha ao renderizar produtos")
+	}
+	form.Set("action", "edit")
+	form.Set("old_name", "Pão integral")
+	form.Set("old_unit", "UN")
+	form.Set("name", "Pão de leite")
+	form.Set("unit", "KG")
+	post("same-origin", true, 303)
+	check(98001, "Pão de leite", "KG")
+	form.Set("action", "delete")
+	post("same-origin", true, 409)
+	form.Set("old_name", "Pão de leite")
+	form.Set("old_unit", "KG")
+	post("same-origin", true, 303)
+	check(98001, "", "")
+	// Um produto da lista inicial excluído pelo gestor permanece excluído após reiniciar.
+	list, err := store.listProducts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed := list[0]
+	form.Set("code", fmt.Sprint(seed.Code))
+	form.Set("old_name", seed.Name)
+	form.Set("old_unit", seed.Unit)
+	post("same-origin", true, 303)
+	if err := store.initCatalog(); err != nil {
+		t.Fatal(err)
+	}
+	check(seed.Code, "", "")
+}

@@ -101,6 +101,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/events", s.handleEvents)
 	mux.HandleFunc("/api/rota", s.handleRoute)
 	mux.HandleFunc("/api/conexao", s.handleConnection)
+	mux.HandleFunc("/produtos", s.handleManageProducts)
+	mux.HandleFunc("/clientes", s.handleDirectory)
+	mux.HandleFunc("/api/clientes", s.handleDirectoryAPI)
+	mux.HandleFunc("/api/produtos", s.handleProducts)
 	return securityHeaders(mux)
 }
 

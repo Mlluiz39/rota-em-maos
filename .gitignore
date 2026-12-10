@@ -10,6 +10,7 @@ local.properties
 *.aab
 *.json
 !app/src/main/assets/**/*.json
+!backend/catalogo.json
 rota-em-maos-backup*.json
 pdf/
 Roteiro_*.pdf

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Produtos · Saint Deni</title><link rel="stylesheet" href="/static/app.css"></head>
+<body><header class="topbar"><h1>Produtos</h1><div class="top-actions"><a class="ghost" href="/clientes">Clientes</a><a class="ghost" href="/">Voltar ao painel</a></div></header>
+<main class="content">
+<section class="panel edit-route"><h2>Novo produto</h2>
+<form method="post" class="edit-form"><input type="hidden" name="action" value="create">
+<div class="edit-grid"><label>Código<input name="code" type="number" min="1" max="2147483647" required></label>{{template "fields"}}</div>
+<div><button class="primary">Adicionar produto</button></div></form></section>
+<section class="panel edit-route"><h2>Produtos cadastrados ({{len .}})</h2>
+<div class="edit-grid"><label>Buscar por nome ou código<input id="busca" type="search"></label></div>
+{{range .}}<article class="edit-stop" data-product="{{.Code}} {{.Name}}">
+<details><summary><strong>{{.Name}}</strong> · {{.Code}} · {{.Unit}}</summary>
+<form method="post" class="edit-form">{{template "key" .}}<input type="hidden" name="action" value="edit">
+<div class="edit-grid">{{template "fields" .}}</div><div><button class="primary">Salvar alterações</button></div></form>
+<form method="post" onsubmit="return confirm('Excluir este produto do catálogo?')">{{template "key" .}}<input type="hidden" name="action" value="delete"><button class="ghost">Excluir produto</button></form>
+</details></article>{{end}}
+<p id="vazio" {{if .}}hidden{{end}}>Nenhum produto encontrado.</p></section></main>
+<script>
+const busca=document.getElementById('busca');
+const normalizar=texto=>texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+busca.addEventListener('input',()=>{
+ const termo=normalizar(busca.value.trim());
+ let visiveis=0;
+ for(const item of document.querySelectorAll('[data-product]')){
+   item.hidden=!normalizar(item.dataset.product).includes(termo);
+   if(!item.hidden)visiveis++;
+ }
+ document.getElementById('vazio').hidden=visiveis>0;
+});
+</script></body></html>
+{{define "fields"}}<label>Nome do produto<input name="name" maxlength="160" required value="{{with .}}{{.Name}}{{end}}"></label>
+<label>Unidade<input name="unit" maxlength="24" required placeholder="Ex. UN ou KG" value="{{with .}}{{.Unit}}{{end}}"></label>{{end}}
+{{define "key"}}<input type="hidden" name="code" value="{{.Code}}"><input type="hidden" name="old_name" value="{{.Name}}"><input type="hidden" name="old_unit" value="{{.Unit}}">{{end}}
