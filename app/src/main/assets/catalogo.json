@@ -1,0 +1,1152 @@
+[
+  {
+    "code": 200,
+    "name": "CAIXA PLASTICA DE TRANSPORTE",
+    "unit": "UN"
+  },
+  {
+    "code": 1,
+    "name": "BAGUETE DE 3 QUEIJOS",
+    "unit": "UN"
+  },
+  {
+    "code": 2,
+    "name": "BAGUETE DE ATUM",
+    "unit": "UN"
+  },
+  {
+    "code": 3,
+    "name": "BAGUETE DE CALABRESA",
+    "unit": "UN"
+  },
+  {
+    "code": 6,
+    "name": "BAGUETE DE FRANGO COM CATUPIRY",
+    "unit": "UN"
+  },
+  {
+    "code": 7,
+    "name": "BAGUETE DE LOMBO CANADENSE",
+    "unit": "UN"
+  },
+  {
+    "code": 8,
+    "name": "BAGUETE DE PALMITO",
+    "unit": "UN"
+  },
+  {
+    "code": 4,
+    "name": "BAGUETE DE PEITO DE PERU",
+    "unit": "UN"
+  },
+  {
+    "code": 9,
+    "name": "BAGUETE DE PRESUNTO E QUEIJO",
+    "unit": "UN"
+  },
+  {
+    "code": 10,
+    "name": "BAGUETE DE SALAME",
+    "unit": "UN"
+  },
+  {
+    "code": 5,
+    "name": "BAGUETE DE SALSICHA",
+    "unit": "UN"
+  },
+  {
+    "code": 16,
+    "name": "BAGUETINHA SIMPLES DE FRANGO COM CATUPIRY",
+    "unit": "UN"
+  },
+  {
+    "code": 11,
+    "name": "BAGUETINHA SIMPLES DE CALABRESA COM QUEIJO",
+    "unit": "UN"
+  },
+  {
+    "code": 12,
+    "name": "BAGUETINHA SIMPLES DE PEITO DE PERU",
+    "unit": "UN"
+  },
+  {
+    "code": 13,
+    "name": "BAGUETINHA SIMPLES DE PRESUNTO E QUEIJO",
+    "unit": "UN"
+  },
+  {
+    "code": 14,
+    "name": "BAGUETINHA SIMPLES DE QUEIJO COM RICOTA TEMPERADA",
+    "unit": "UN"
+  },
+  {
+    "code": 15,
+    "name": "BAGUETINHA SIMPLES DE SALSICHA",
+    "unit": "UN"
+  },
+  {
+    "code": 17,
+    "name": "BAURUZINHO FOLHADO",
+    "unit": "UN"
+  },
+  {
+    "code": 18,
+    "name": "BEIJINHO SOMENTE VENDIDO A CADA 100 UNIDADES",
+    "unit": "UN"
+  },
+  {
+    "code": 215,
+    "name": "BISNAGA BRIGADEIRO",
+    "unit": "UN"
+  },
+  {
+    "code": 19,
+    "name": "BISNAGA DE ACUCAR E LEITE CONDENSADO",
+    "unit": "UN"
+  },
+  {
+    "code": 20,
+    "name": "BISNAGA DE COCO COM CREME 60G",
+    "unit": "UN"
+  },
+  {
+    "code": 21,
+    "name": "BISNAGA DE COCO QUEIMADO",
+    "unit": "UN"
+  },
+  {
+    "code": 24,
+    "name": "BISNAGA DE CREME - 80G",
+    "unit": "UN"
+  },
+  {
+    "code": 23,
+    "name": "BISNAGA DE CREME COM FAROFA DE AMENDOIM",
+    "unit": "UN"
+  },
+  {
+    "code": 194,
+    "name": "BISNAGA DE CREME COM FLOCOS DE COCO",
+    "unit": "UN"
+  },
+  {
+    "code": 22,
+    "name": "BISNAGA DE FAROFA COM GOTAS DE CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 248,
+    "name": "BOLO SAINTDENI CHURROS - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 236,
+    "name": "BOLO SAINTDENI SABOR ABACAXI - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 244,
+    "name": "BOLO SAINTDENI SABOR AIPIM - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 238,
+    "name": "BOLO SAINTDENI SABOR AMENDOIN - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 242,
+    "name": "BOLO SAINTDENI SABOR BAUNILHA - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 253,
+    "name": "BOLO SAINTDENI SABOR BAUNILHA COM DOCE DE LEITE - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 254,
+    "name": "BOLO SAINTDENI SABOR BAUNILHA COM GOIABADA",
+    "unit": "UN"
+  },
+  {
+    "code": 255,
+    "name": "BOLO SAINTDENI SABOR CENOURA COM CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 250,
+    "name": "BOLO SAINTDENI SABOR CHOCOLATE - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 241,
+    "name": "BOLO SAINTDENI SABOR COCO - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 237,
+    "name": "BOLO SAINTDENI SABOR FORMIGUEIRO - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 246,
+    "name": "BOLO SAINTDENI SABOR FUBA - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 245,
+    "name": "BOLO SAINTDENI SABOR GOTAS - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 239,
+    "name": "BOLO SAINTDENI SABOR LARANJA - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 259,
+    "name": "BOLO SAINTDENI SABOR LARANJA COM FRUTAS CRISTALIZADAS",
+    "unit": "UN"
+  },
+  {
+    "code": 235,
+    "name": "BOLO SAINTDENI SABOR LIMAO - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 243,
+    "name": "BOLO SAINTDENI SABOR MILHO - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 234,
+    "name": "BOLO SAINTDENI SABOR NINHO - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 240,
+    "name": "BOLO SAINTDENI SABOR PACOQUINHA - 500GR",
+    "unit": "UN"
+  },
+  {
+    "code": 249,
+    "name": "BOLO SAINTDENI SABOR REDVELVET - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 25,
+    "name": "BRIGADEIRO PRONTO 100 UNIDADES",
+    "unit": "UN"
+  },
+  {
+    "code": 26,
+    "name": "BRIOCHE CHOCOLATE COM CREME",
+    "unit": "UN"
+  },
+  {
+    "code": 27,
+    "name": "BRIOCHE DE CREME COM CREME",
+    "unit": "UN"
+  },
+  {
+    "code": 28,
+    "name": "BRIOCHE DE GOIABADA",
+    "unit": "UN"
+  },
+  {
+    "code": 29,
+    "name": "BRIOCHE DE MORANGO",
+    "unit": "UN"
+  },
+  {
+    "code": 30,
+    "name": "BRIOCHE DOCE DE LEITE COM CREME",
+    "unit": "UN"
+  },
+  {
+    "code": 31,
+    "name": "BROA CAXAMBU GOIABADA",
+    "unit": "UN"
+  },
+  {
+    "code": 32,
+    "name": "BROA CAXAMBU GOTAS DE CHOCOLATE 100G",
+    "unit": "UN"
+  },
+  {
+    "code": 34,
+    "name": "BROA CAXAMBU ERVA DOCE 100G",
+    "unit": "UN"
+  },
+  {
+    "code": 33,
+    "name": "BROA CAXAMBU DE DOCE DE LEITE",
+    "unit": "UN"
+  },
+  {
+    "code": 35,
+    "name": "BROA DE FUBA - 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 36,
+    "name": "CAJUZINHO VENDIDO A CADA 100 UNIDADES",
+    "unit": "UN"
+  },
+  {
+    "code": 37,
+    "name": "CALZONE DE 3 QUEIJOS",
+    "unit": "UN"
+  },
+  {
+    "code": 38,
+    "name": "CALZONE DE CALABRESA TEMPERADA",
+    "unit": "UN"
+  },
+  {
+    "code": 39,
+    "name": "CALZONE DE CARNE",
+    "unit": "UN"
+  },
+  {
+    "code": 40,
+    "name": "CALZONE DE FRANGO COM CATUPIRY",
+    "unit": "UN"
+  },
+  {
+    "code": 41,
+    "name": "CALZONE DE PRESUNTO E QUEIJO",
+    "unit": "UN"
+  },
+  {
+    "code": 214,
+    "name": "CANOLLI RECHEADO SABOR CREME DE CHOCOLATE",
+    "unit": "CJ"
+  },
+  {
+    "code": 213,
+    "name": "CANOLLI RECHEADO SABOR DOCE DE LEITE",
+    "unit": "CJ"
+  },
+  {
+    "code": 42,
+    "name": "CANUDO RECHEADO DE CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 43,
+    "name": "CANUDO RECHEADO DE CREME DE CONFEITEIRO",
+    "unit": "UN"
+  },
+  {
+    "code": 44,
+    "name": "CANUDO RECHEADO DE CREME DE MORANGO",
+    "unit": "UN"
+  },
+  {
+    "code": 45,
+    "name": "CANUDO RECHEADO DE DOCE DE LEITE",
+    "unit": "UN"
+  },
+  {
+    "code": 46,
+    "name": "CARACOLES DE COCO COM CREME",
+    "unit": "UN"
+  },
+  {
+    "code": 47,
+    "name": "CARACOLES DE FRUTAS CRISTALIZADAS",
+    "unit": "UN"
+  },
+  {
+    "code": 48,
+    "name": "CARACOLES DE GOTAS DE CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 49,
+    "name": "CARAMETADE DE CHOCOLATE E CREME",
+    "unit": "UN"
+  },
+  {
+    "code": 50,
+    "name": "CARAMETADE DE DOCE DE LEITE E CREME DE BAUNILHA",
+    "unit": "UN"
+  },
+  {
+    "code": 51,
+    "name": "CAROLINA RECHEADAS - SABORES",
+    "unit": "KG"
+  },
+  {
+    "code": 52,
+    "name": "CATARINA",
+    "unit": "UN"
+  },
+  {
+    "code": 261,
+    "name": "CHOCOTTONE GOTAS DE CHOCO SAINTDENI 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 223,
+    "name": "CORANTE AMARELO CM ICEBERG - AMARELO GEMA",
+    "unit": "LT"
+  },
+  {
+    "code": 54,
+    "name": "CROASSAINT DE 3 QUEIJOS",
+    "unit": "UN"
+  },
+  {
+    "code": 55,
+    "name": "CROASSAINT DE BRIGADEIRO",
+    "unit": "UN"
+  },
+  {
+    "code": 53,
+    "name": "CROASSAINT DE CALABRESA",
+    "unit": "UN"
+  },
+  {
+    "code": 60,
+    "name": "CROASSAINT DE FRANGO COM CATUPIRY",
+    "unit": "UN"
+  },
+  {
+    "code": 56,
+    "name": "CROASSAINT DE LOMBO",
+    "unit": "UN"
+  },
+  {
+    "code": 57,
+    "name": "CROASSAINT DE PEITO DE FRANGO",
+    "unit": "UN"
+  },
+  {
+    "code": 61,
+    "name": "CROASSAINT DE PRESUNTO E QUEIJO",
+    "unit": "UN"
+  },
+  {
+    "code": 58,
+    "name": "CROASSAINT DE SALAME COM QUEIJO",
+    "unit": "UN"
+  },
+  {
+    "code": 59,
+    "name": "CROASSAINT DOCE DE COCO COM CREME E DOCE DE LEITE",
+    "unit": "UN"
+  },
+  {
+    "code": 265,
+    "name": "DIESEL S10",
+    "unit": "LT"
+  },
+  {
+    "code": 62,
+    "name": "DISCO DE PIZZA",
+    "unit": "UN"
+  },
+  {
+    "code": 63,
+    "name": "DOGUINHO FOLHADO",
+    "unit": "UN"
+  },
+  {
+    "code": 69,
+    "name": "DONUTS DO HOMER",
+    "unit": "UN"
+  },
+  {
+    "code": 66,
+    "name": "DONUTS RECHEADO COM CREMEFRUIT DE FRUTAS VERMELHAS",
+    "unit": "UN"
+  },
+  {
+    "code": 64,
+    "name": "DONUTS RECHEADO DE CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 65,
+    "name": "DONUTS RECHEADO DE CREME BAUNILHA",
+    "unit": "UN"
+  },
+  {
+    "code": 68,
+    "name": "DONUTS RECHEADO DE CREME DE MORANGO",
+    "unit": "UN"
+  },
+  {
+    "code": 70,
+    "name": "DONUTS RECHEADO DE DOCE DE LEITE",
+    "unit": "UN"
+  },
+  {
+    "code": 67,
+    "name": "DONUTS RECHEADO DE GOIABADA CREMOSA",
+    "unit": "UN"
+  },
+  {
+    "code": 233,
+    "name": "EMPADA DE CALABRESA",
+    "unit": "UN"
+  },
+  {
+    "code": 226,
+    "name": "EMPADA RECHEADA SABOR PRESUNTO",
+    "unit": "UN"
+  },
+  {
+    "code": 211,
+    "name": "EMPADINHA RECHEADA SABOR FRANGO",
+    "unit": "UN"
+  },
+  {
+    "code": 212,
+    "name": "EMPADINHA RECHEADA SABOR PALMITO",
+    "unit": "UN"
+  },
+  {
+    "code": 71,
+    "name": "ESFIRRA DE CALABRESA COM CHEDDAR 175-190G",
+    "unit": "UN"
+  },
+  {
+    "code": 72,
+    "name": "ESFIRRA DE CARNE - 175-190GR",
+    "unit": "UN"
+  },
+  {
+    "code": 73,
+    "name": "ESFIRRA DE FRANGO 170-190G",
+    "unit": "UN"
+  },
+  {
+    "code": 74,
+    "name": "ESTEIRA COM 25 MASSAS DE PAO FRANCES",
+    "unit": "UN"
+  },
+  {
+    "code": 104,
+    "name": "ESTEIRA DE MASSA DE PAO FRANCES COM 30 UNIDADES",
+    "unit": "UN"
+  },
+  {
+    "code": 217,
+    "name": "FATIA HUNGARA - DOCE DE LEITE COM COCO",
+    "unit": "UN"
+  },
+  {
+    "code": 76,
+    "name": "FATIA HUNGARA DE FRUTAS CRISTALIZADAS",
+    "unit": "UN"
+  },
+  {
+    "code": 77,
+    "name": "FATIA HUNGARA DE GOTAS DE CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 75,
+    "name": "FATIA HUNGARA TRADICIONAL",
+    "unit": "UN"
+  },
+  {
+    "code": 78,
+    "name": "FOLHADINHO PRESUNTO E QUEIJO",
+    "unit": "UN"
+  },
+  {
+    "code": 79,
+    "name": "FOLHADO DE CALABRESA",
+    "unit": "UN"
+  },
+  {
+    "code": 80,
+    "name": "FOLHADO DE FRANGO CREAMCHEESE",
+    "unit": "UN"
+  },
+  {
+    "code": 81,
+    "name": "FOLHADO DE FRIOS TEMPERADO",
+    "unit": "UN"
+  },
+  {
+    "code": 82,
+    "name": "FOLHADO DE FRUTAS COM FOUNDANT",
+    "unit": "UN"
+  },
+  {
+    "code": 83,
+    "name": "FOLHADO DE GOTAS COM RICOTA",
+    "unit": "UN"
+  },
+  {
+    "code": 84,
+    "name": "GRAVATA FOLHADA DE CREME COM DOCE DE LEITE",
+    "unit": "UN"
+  },
+  {
+    "code": 85,
+    "name": "GRAVATA FOLHADA DE GOIABADA COM CREME",
+    "unit": "UN"
+  },
+  {
+    "code": 86,
+    "name": "HAMBURGAO RECHEADO",
+    "unit": "UN"
+  },
+  {
+    "code": 87,
+    "name": "LANCHE MERCADAO - MORTADELA COM QUEIJO",
+    "unit": "UN"
+  },
+  {
+    "code": 257,
+    "name": "LIMPEZA E HIGIENIZACAO DE CAIXAS",
+    "unit": "PC"
+  },
+  {
+    "code": 92,
+    "name": "LUA DE MEL DE BANANA",
+    "unit": "UN"
+  },
+  {
+    "code": 91,
+    "name": "LUA DE MEL DE CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 205,
+    "name": "LUA DE MEL DE CREME DE ABACAXI",
+    "unit": "UN"
+  },
+  {
+    "code": 88,
+    "name": "LUA DE MEL DE CREME DE BAUNILHA",
+    "unit": "UN"
+  },
+  {
+    "code": 99,
+    "name": "LUA DE MEL DE CREME DE MARACUJA",
+    "unit": "UN"
+  },
+  {
+    "code": 204,
+    "name": "LUA DE MEL DE CREME DE NOZES",
+    "unit": "UN"
+  },
+  {
+    "code": 90,
+    "name": "LUA DE MEL DE CREMEFRUIT DE FRUTAS VERMELHAS",
+    "unit": "UN"
+  },
+  {
+    "code": 89,
+    "name": "LUA DE MEL DE DOCE DE LEITE",
+    "unit": "UN"
+  },
+  {
+    "code": 93,
+    "name": "LUA DE MEL DE GOIABADA CREMOSA",
+    "unit": "UN"
+  },
+  {
+    "code": 94,
+    "name": "LUA DE MEL DE LEITE CONDENSADO",
+    "unit": "UN"
+  },
+  {
+    "code": 95,
+    "name": "LUA DE MEL DE LEITE NINHO CREMOSO",
+    "unit": "UN"
+  },
+  {
+    "code": 96,
+    "name": "LUA DE MEL DE LIMAO",
+    "unit": "UN"
+  },
+  {
+    "code": 97,
+    "name": "LUA DE MEL DE MACA E CANELA",
+    "unit": "UN"
+  },
+  {
+    "code": 98,
+    "name": "LUA DE MEL DE MORANGO",
+    "unit": "UN"
+  },
+  {
+    "code": 100,
+    "name": "LUA NOVA 3LEITES",
+    "unit": "UN"
+  },
+  {
+    "code": 216,
+    "name": "LUVA DESCARTAVEL -V TAMANHO UNICO",
+    "unit": "PC"
+  },
+  {
+    "code": 218,
+    "name": "LUVA PARA FORNO GRAFOTEX - PATA DE GATO CANO LONGO",
+    "unit": "CJ"
+  },
+  {
+    "code": 101,
+    "name": "MARGARIDA DE CREME E COCO",
+    "unit": "UN"
+  },
+  {
+    "code": 102,
+    "name": "MARGARIDA DE INVERNO",
+    "unit": "UN"
+  },
+  {
+    "code": 103,
+    "name": "MARGARIDA RECHEADA",
+    "unit": "UN"
+  },
+  {
+    "code": 105,
+    "name": "MINI BAURUZINHO KITUT",
+    "unit": "UN"
+  },
+  {
+    "code": 106,
+    "name": "MINI CALZONE DE 3 QUEIJOS",
+    "unit": "UN"
+  },
+  {
+    "code": 107,
+    "name": "MINI CALZONE DE CALABRESA",
+    "unit": "UN"
+  },
+  {
+    "code": 108,
+    "name": "MINI CALZONE DE CARNE",
+    "unit": "UN"
+  },
+  {
+    "code": 109,
+    "name": "MINI CALZONE DE FRANGO",
+    "unit": "UN"
+  },
+  {
+    "code": 202,
+    "name": "MINI CROASSAINT DE 3 QUEIJOS",
+    "unit": "UN"
+  },
+  {
+    "code": 206,
+    "name": "MINI CROASSAINT DE CALABRESA",
+    "unit": "UN"
+  },
+  {
+    "code": 207,
+    "name": "MINI CROASSAINT DE FRANGO COM CATUPIRY",
+    "unit": "UN"
+  },
+  {
+    "code": 111,
+    "name": "MINI CROASSAINT DE PRESUNTO E QUEIJO",
+    "unit": "UN"
+  },
+  {
+    "code": 112,
+    "name": "MINI ENROLADINHO DE SALSICHA",
+    "unit": "UN"
+  },
+  {
+    "code": 113,
+    "name": "MINI ESFIRRA DE CALABRESA",
+    "unit": "UN"
+  },
+  {
+    "code": 114,
+    "name": "MINI ESFIRRA DE CARNE",
+    "unit": "UN"
+  },
+  {
+    "code": 115,
+    "name": "MINI ESFIRRA DE FRANGO COM CATUPIRY",
+    "unit": "UN"
+  },
+  {
+    "code": 117,
+    "name": "MINI PAO DE HAMBURGUER COM GERGELIM",
+    "unit": "UN"
+  },
+  {
+    "code": 118,
+    "name": "MINI PAO FRANCES",
+    "unit": "UN"
+  },
+  {
+    "code": 120,
+    "name": "MINI PRETZEL CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 230,
+    "name": "MINI PUDIM DE LEITE CONDENSADO",
+    "unit": "UN"
+  },
+  {
+    "code": 121,
+    "name": "MINI ROSCA DECORADA",
+    "unit": "UN"
+  },
+  {
+    "code": 122,
+    "name": "MINI SONHO DE CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 123,
+    "name": "MINI SONHO DE FRUTAS VERMELHAS",
+    "unit": "UN"
+  },
+  {
+    "code": 124,
+    "name": "MINI SONHO DE GOIABADA",
+    "unit": "UN"
+  },
+  {
+    "code": 125,
+    "name": "MINI SONHO DE LEITE NINHO",
+    "unit": "UN"
+  },
+  {
+    "code": 126,
+    "name": "MINI SONHO DE MORANGO",
+    "unit": "UN"
+  },
+  {
+    "code": 127,
+    "name": "MINI SONHO FRITO 40G CREME",
+    "unit": "UN"
+  },
+  {
+    "code": 128,
+    "name": "MINI SONHO FRITO 40G DOCE DE LEITE",
+    "unit": "UN"
+  },
+  {
+    "code": 129,
+    "name": "MINI TRANCA CREME DECORADA",
+    "unit": "UN"
+  },
+  {
+    "code": 130,
+    "name": "MINI VANDERLEIA",
+    "unit": "UN"
+  },
+  {
+    "code": 231,
+    "name": "MOUSSE DE MARACUJA",
+    "unit": "UN"
+  },
+  {
+    "code": 263,
+    "name": "PANETONNE SALGADO SAINTDENI",
+    "unit": "UN"
+  },
+  {
+    "code": 260,
+    "name": "PANNETONE DE FRUTAS SAINTDENI 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 262,
+    "name": "PANNETONE SALGADO SAINTDENI 500G",
+    "unit": "UN"
+  },
+  {
+    "code": 132,
+    "name": "PAO CANOA DE ACUCAR",
+    "unit": "UN"
+  },
+  {
+    "code": 133,
+    "name": "PAO CARTEIRA",
+    "unit": "UN"
+  },
+  {
+    "code": 134,
+    "name": "PAO CASEIRO",
+    "unit": "UN"
+  },
+  {
+    "code": 135,
+    "name": "PAO COLEGIAL",
+    "unit": "UN"
+  },
+  {
+    "code": 136,
+    "name": "PAO COLEGIAL DE CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 137,
+    "name": "PAO DE BANHA",
+    "unit": "UN"
+  },
+  {
+    "code": 256,
+    "name": "PAO DE BANHA - PAC COM 30 UNIDADES",
+    "unit": "PC"
+  },
+  {
+    "code": 208,
+    "name": "PAO DE BANHA COM ACUCAR CRISTAL - PACOTE COM 30 UNIDADES",
+    "unit": "FD"
+  },
+  {
+    "code": 138,
+    "name": "PAO DE BATATA CATUPIRY",
+    "unit": "UN"
+  },
+  {
+    "code": 139,
+    "name": "PAO DE BATATA RECHEIO DE FRANGO - 180-210 GR.",
+    "unit": "UN"
+  },
+  {
+    "code": 140,
+    "name": "PAO DE BATATA DE CALABRESA 180 - 220GR",
+    "unit": "UN"
+  },
+  {
+    "code": 141,
+    "name": "PAO DE BATATA DE PRESUNTO E QUEIJO 180-220GR",
+    "unit": "UN"
+  },
+  {
+    "code": 142,
+    "name": "PAO DE COCO",
+    "unit": "UN"
+  },
+  {
+    "code": 143,
+    "name": "PAO DE FRANGO COM CATUPIRY",
+    "unit": "UN"
+  },
+  {
+    "code": 144,
+    "name": "PAO DE FRIOS",
+    "unit": "UN"
+  },
+  {
+    "code": 145,
+    "name": "PAO DE HAMBURGUER",
+    "unit": "UN"
+  },
+  {
+    "code": 146,
+    "name": "PAO DE LEITE",
+    "unit": "UN"
+  },
+  {
+    "code": 147,
+    "name": "PAO DE MILHO",
+    "unit": "UN"
+  },
+  {
+    "code": 224,
+    "name": "PAO DE TORRESMO - 100G",
+    "unit": "UN"
+  },
+  {
+    "code": 148,
+    "name": "PAO DO PADRE",
+    "unit": "UN"
+  },
+  {
+    "code": 149,
+    "name": "PAO FRANCES 25 MASSAS CRUA PARA ASSAR",
+    "unit": "UN"
+  },
+  {
+    "code": 150,
+    "name": "PAO FRANCES 30 MASSAS CRUAS PARA ASSAR",
+    "unit": "UN"
+  },
+  {
+    "code": 151,
+    "name": "PAO FRANCES ASSADO",
+    "unit": "UN"
+  },
+  {
+    "code": 152,
+    "name": "PAO FRANCES LANCHONETE",
+    "unit": "UN"
+  },
+  {
+    "code": 153,
+    "name": "PAO FRANCES INTEGRAL ESTEIRA COM 25 MASSAS",
+    "unit": "UN"
+  },
+  {
+    "code": 154,
+    "name": "PAO KUKA CANELA",
+    "unit": "UN"
+  },
+  {
+    "code": 157,
+    "name": "PAO PIZZA",
+    "unit": "UN"
+  },
+  {
+    "code": 158,
+    "name": "PAO SOVADO",
+    "unit": "UN"
+  },
+  {
+    "code": 210,
+    "name": "PEGADOR DE PAO",
+    "unit": "UN"
+  },
+  {
+    "code": 258,
+    "name": "PEGADOR UNIVERSAL INOX - 18CM",
+    "unit": "UN"
+  },
+  {
+    "code": 159,
+    "name": "PIZZA DE TIRA",
+    "unit": "UN"
+  },
+  {
+    "code": 160,
+    "name": "PRETZEL ORIGINAL",
+    "unit": "UN"
+  },
+  {
+    "code": 161,
+    "name": "ROSCA COLEGIAL",
+    "unit": "UN"
+  },
+  {
+    "code": 162,
+    "name": "ROSCA DE ACUCAR GRANDE",
+    "unit": "UN"
+  },
+  {
+    "code": 163,
+    "name": "ROSCA DE COCO COM CREME GRANDE",
+    "unit": "UN"
+  },
+  {
+    "code": 164,
+    "name": "ROSCA DE FRUTAS CRISTALIZADAS COM FOUNDANT GRANDE MINIMO 2",
+    "unit": "UN"
+  },
+  {
+    "code": 225,
+    "name": "ROSCA DE TORRESMO - GRANDE",
+    "unit": "UN"
+  },
+  {
+    "code": 165,
+    "name": "ROSCA FOLHADA DE FRANGO",
+    "unit": "UN"
+  },
+  {
+    "code": 166,
+    "name": "ROSCA FRITA ACUCARADA COM CANELA",
+    "unit": "UN"
+  },
+  {
+    "code": 167,
+    "name": "ROSCA FRITA DECORADA COM CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 168,
+    "name": "ROSCA NOBRE",
+    "unit": "UN"
+  },
+  {
+    "code": 169,
+    "name": "ROSQUINHA DE LEITE CONDENSADO",
+    "unit": "UN"
+  },
+  {
+    "code": 170,
+    "name": "SONHO ASSADO CHOCOLATE",
+    "unit": "UN"
+  },
+  {
+    "code": 171,
+    "name": "SONHO ASSADO DOCE DE LEITE",
+    "unit": "UN"
+  },
+  {
+    "code": 172,
+    "name": "SONHO ASSADO DE CREME DECORADO",
+    "unit": "UN"
+  },
+  {
+    "code": 173,
+    "name": "SONHO FRITO BAUNILHA GRANDE 80G",
+    "unit": "UN"
+  },
+  {
+    "code": 174,
+    "name": "SONHO FRITO CHOCOLATE GRANDE 80G",
+    "unit": "UN"
+  },
+  {
+    "code": 175,
+    "name": "SONHO FRITO DOCE DE LEITE GRANDE 80G",
+    "unit": "UN"
+  },
+  {
+    "code": 176,
+    "name": "SONHO FRITO GOIABADA GRANDE 80G",
+    "unit": "UN"
+  },
+  {
+    "code": 177,
+    "name": "SONHO FRITO GRANDE 80G MORANGO",
+    "unit": "UN"
+  },
+  {
+    "code": 178,
+    "name": "SONHO FRITO GRANDE LEITE NINHO",
+    "unit": "UN"
+  },
+  {
+    "code": 179,
+    "name": "SONHO FRITO GRANDE 80G FRUTAS VERMELHAS",
+    "unit": "UN"
+  },
+  {
+    "code": 181,
+    "name": "TORTA DE MORANGO",
+    "unit": "UN"
+  },
+  {
+    "code": 182,
+    "name": "TRANCA DE COCO COM CREME GRANDE",
+    "unit": "UN"
+  },
+  {
+    "code": 183,
+    "name": "TRANCA FOLHADA DE CALABRESA",
+    "unit": "UN"
+  },
+  {
+    "code": 184,
+    "name": "TROUXINHA DE COCO COM CREME DE BAUNILHA",
+    "unit": "UN"
+  },
+  {
+    "code": 185,
+    "name": "VANDERLEIA",
+    "unit": "UN"
+  }
+]

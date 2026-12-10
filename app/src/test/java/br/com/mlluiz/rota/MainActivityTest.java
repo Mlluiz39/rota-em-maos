@@ -40,19 +40,29 @@ public class MainActivityTest {
    store.addStop(trip,second);
    try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()){
     View screen=controller.get().getWindow().getDecorView();
+    assertNotNull(findText(screen,"Cheguei"));
+    findText(screen,"Entregas").performClick();
     findText(screen,"Atender").performClick();
     AlertDialog stop=ShadowAlertDialog.getLatestAlertDialog();
     View form=stop.getWindow().getDecorView();
     findText(form,"Faltou item").performClick();
-    ((EditText)findText(form,"Produto e quantidade")).setText("2 broas");
+    AlertDialog picker=ShadowAlertDialog.getLatestAlertDialog();
+    android.widget.ListView products=findType(picker.getWindow().getDecorView(),android.widget.ListView.class);
+    assertEquals(230,products.getCount());
+    products.performItemClick(products,0,0);
+    AlertDialog qty=ShadowAlertDialog.getLatestAlertDialog();
+    findType(qty.getWindow().getDecorView(),EditText.class).setText("2");
+    qty.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
     findText(form,"Sim").performClick();
     stop.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    assertTrue(store.stop(trip,first).optLong("visit_start")>0);
+    assertTrue(store.stop(trip,first).optLong("visit_end")>=store.stop(trip,first).optLong("visit_start"));
     assertEquals("partial",store.stop(trip,first).optString("status"));
-    assertEquals("2 broas",store.stop(trip,first).optString("missing_items"));
+    assertTrue(store.stop(trip,first).optString("missing_items").startsWith("2 UN × "));
     assertEquals(1,store.stop(trip,first).optInt("night_trays"));
     findText(screen,"Desfazer").performClick();
     assertEquals("pending",store.stop(trip,first).optString("status"));
-    findText(screen,"Atender").performClick();
+    findText(screen,"Retomar visita").performClick();
     stop=ShadowAlertDialog.getLatestAlertDialog();
     form=stop.getWindow().getDecorView();
     findText(form,"Não informado").performClick();
@@ -79,6 +89,34 @@ public class MainActivityTest {
    }
   }
  }
+ @Test public void arrivedOnMapTimesTheNamedVisitAndSavesNote() throws Exception {
+  try(Store store=new Store(RuntimeEnvironment.getApplication())){
+   long trip=store.createTrip("Teste de visita");
+   long id=store.insert("clients",Store.values("name","Cliente da chegada","note","","lat",-23.60,"lon",-46.40));
+   store.addStop(trip,id);
+   try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()){
+    MainActivity activity=controller.get();
+    android.location.Location location=new android.location.Location("gps");
+    location.setLatitude(-23.60);location.setLongitude(-46.40);location.setAccuracy(5);
+    location.setElapsedRealtimeNanos(android.os.SystemClock.elapsedRealtimeNanos());
+    activity.onLocationChanged(location);
+    findText(activity.getWindow().getDecorView(),"Cheguei").performClick();
+    AlertDialog visit=ShadowAlertDialog.getLatestAlertDialog();
+    assertEquals("Chegou em Cliente da chegada",shadowOf(visit).getTitle().toString());
+    long started=store.stop(trip,id).getLong("visit_start");
+    assertTrue(started>0);
+    store.exec("UPDATE stops SET visit_start=? WHERE trip=? AND client=?",started-90000,trip,id);
+    ((EditText)findText(visit.getWindow().getDecorView(),"Anotações da visita")).setText("Entrega na portaria");
+    visit.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    var saved=store.stop(trip,id);
+    assertEquals("Entrega na portaria",saved.getString("delivery_note"));
+    assertTrue(saved.getLong("visit_end")-saved.getLong("visit_start")>=90000);
+    assertNull(store.openVisit(trip));
+    store.restore(store.backup());
+    assertEquals(saved.getLong("visit_end"),store.stop(trip,id).getLong("visit_end"));
+   }
+  }
+ }
  @Test public void gpsUpdatesNextCustomerAndPendingOrder(){
   try(Store store=new Store(RuntimeEnvironment.getApplication())){
    long trip=store.createTrip("Teste de proximidade");
@@ -88,6 +126,7 @@ public class MainActivityTest {
    for(long id:new long[]{west,east,middle})store.addStop(trip,id);
    try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()){
     MainActivity activity=controller.get();
+    findText(activity.getWindow().getDecorView(),"Entregas").performClick();
     android.location.Location gps=new android.location.Location("gps");
     gps.setLatitude(-23.6);gps.setLongitude(-46.31);gps.setAccuracy(5);
     gps.setElapsedRealtimeNanos(android.os.SystemClock.elapsedRealtimeNanos());
@@ -102,6 +141,13 @@ public class MainActivityTest {
     assertNotNull(findText(activity.getWindow().getDecorView(),"Oeste"));
    }
   }
+ }
+ private static <T extends View>T findType(View view,Class<T> type){
+  if(type.isInstance(view))return type.cast(view);
+  if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++){
+   T found=findType(group.getChildAt(i),type);if(found!=null)return found;
+  }
+  return null;
  }
  private static View findText(View view,String label){
   if(view instanceof TextView text&&(label.contentEquals(text.getText())||label.equals(text.getHint())))return view;

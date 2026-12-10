@@ -1,6 +1,6 @@
-# SaintDeni Rotas 0.23.8 — GPS em segundo plano, rotas e relatórios
+# SaintDeni Rotas 0.27.0 — rotas, catálogo, clientes e relatórios
 
-Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário, carga do dia, conferência de nota com assinatura e relatório em PDF. O app funciona sozinho; opcionalmente envia a operação para o painel do gestor em Go (`backend/`). A única chamada externa opcional do app é a leitura de nota por foto, que usa a chave Gemini informada por você em Configurações e pode ser desligada.
+Aplicativo de rotas e entregas: cadastro de clientes, catálogo de produtos, itinerário, carga do dia, caixas/telas, formas de pagamento, visitas com horário e relatórios em PDF. O app funciona sozinho; opcionalmente sincroniza clientes, produtos e a operação com o painel do gestor em Go (`backend/`).
 
 
 ## Novidades da versão 0.23
@@ -40,7 +40,7 @@ Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário
 ## Novidades da versão 0.4
 - **Rota habitual e itinerário separados**: a rota habitual é o modelo (nome, clientes, sequência e pedido). O itinerário é a saída do dia. **Salvar como rota habitual** guarda o modelo a partir de um itinerário finalizado, e **Iniciar rota habitual** cria a saída do dia carregando clientes, sequência e pedidos — sem copiar pagamentos, recolhimentos nem observações da visita anterior. Ajustar a saída não altera o modelo.
 - **Pedido habitual e carga do dia**: cada cliente tem quantidades por tipo (caixas, telas de 25 e telas de 30). A tela **Carga do dia** mostra o previsto de cada cliente, permite ajustar o que foi realmente colocado no veículo, tem **Carregado** por cliente e **Marcar tudo como carregado**, e soma separadamente caixas, telas de 25, telas de 30 e o total de pães — 8 telas de 25 = 200 pães, 8 telas de 30 = 240 pães, total 16 telas e 440 pães. Caixas **não** são convertidas em pães.
-- **Tela rápida de atendimento**: mostra nome, endereço, itinerário, pedido habitual, saldo de embalagens do cliente e a observação da visita anterior (identificada como tal). Contadores com **−**, **+** e digitação direta para produto entregue/embalagem deixada e para recolhimento; **Entreguei tudo** preenche o previsto; **Nota fiscal deixada**; **Entrega parcial**; observação da visita; e o pagamento (Dinheiro, PIX, Boleto) numa seção secundária. **Confirmar entrega e recolhimento** grava tudo junto e tocar duas vezes não duplica: os movimentos daquela visita são substituídos, nunca somados de novo.
+- **Atendimento em duas abas**: **Deixei** para caixas e telas deixadas, **Recolhi** para caixas recolhidas e telas da noite; contadores com **− / +**; forma de pagamento **Dinheiro, PIX, Boleto ou Não informado**; faltas escolhidas no catálogo; observação da visita e horário de chegada/permanência.
 - **Saldos por tipo, sem misturar**: saldo = saldo inicial + deixadas − recolhidas + ajustes. Recolher zero, recolher mais do que entregou hoje ou recolher um tipo que não foi entregue são situações normais e nada bloqueia a finalização. **Saldo inicial** aceita quantidade conhecida, inclusive zero; sem informação o saldo aparece como **a conferir** em vez de zero. **Conferir saldo** guarda a contagem física com data, valor anterior, motivo e um ajuste — o histórico nunca é apagado para corrigir. Divergência é avisada (“faltam 2”, “sobram 3”) e não vira zero silenciosamente. Telas de 25 e de 30 têm saldos independentes.
 - **Retornos e resumo**: **Cliente fechado**, **Voltar depois**, **Não realizada** e **Entrega parcial** alimentam a tela **Retornos**; ao voltar, o que já foi entregue ou recolhido é mantido e só as movimentações novas são somadas. **Resumo do itinerário** e **Resumo do dia** mostram atendidos, pendentes, retornos, notas fiscais, carregado, entregue, recolhido e sobras no veículo.
 - **Backup v4**: inclui rotas habituais, pedidos, movimentações de embalagens, notas fiscais e situação das paradas. Backups v1, v2 e v3 continuam sendo aceitos na restauração.
@@ -56,9 +56,25 @@ Aplicativo pessoal de Marcelo: cadastro de clientes por GPS, rastro, itinerário
 - **Tela inicial**: o app abre em uma tela com **Abrir o mapa**, **Nova rota**, **Histórico**, **Anotações**, **Exportar/Restaurar backup**, **Configurações** e **Sair do aplicativo**. A tecla voltar do aparelho retorna para essa tela em vez de fechar o app.
 - **Bateria**: a gravação deixou de usar serviço em primeiro plano. Com o app aberto, o GPS grava a cada 5 segundos; o mapa só é redesenhado quando chega ponto novo, entrega marcada ou rota recalculada — antes ele se redesenhava a cada 5 segundos mesmo sem mudança, e o app pedia GPS a cada 3 segundos além do serviço. Com a tela apagada ou outro aplicativo na frente, o Android interrompe o serviço: o percurso fica marcado como interrompido e continua de onde parou ao tocar em **Iniciar / retomar**. **Na versão 0.23.3 isso mudou:** o GPS voltou a usar um foreground service com notificação e continua com a tela apagada/Waze.
 
+## Baixar o APK
+
+As versões publicadas ficam em:
+
+**https://github.com/Mlluiz39/rota-em-maos/releases**
+
+Cada tag `v*` dispara o GitHub Actions, que roda testes/lint, gera o APK de debug e o anexa à Release automaticamente. Para publicar uma atualização:
+
+```sh
+# ajuste versionCode/versionName em app/build.gradle, faça commit e então:
+git tag v0.27.0
+git push origin v0.27.0
+```
+
+O APK é assinado com a chave de teste `signing/test-debug.keystore`, para permitir atualização por cima da versão anterior. Para produção, configure uma chave de release própria.
+
 ## Painel do gestor (Go)
 
-O painel é opcional e fica em [`backend/`](backend/README.md). Para publicar em uma VPS com HTTPS, veja [`backend/DEPLOY.md`](backend/DEPLOY.md). Ele é compatível com o app 0.23.3 e com os dados do antigo servidor Python.
+O painel é opcional e fica em [`backend/`](backend/README.md). Para publicar em uma VPS com HTTPS, veja [`backend/DEPLOY.md`](backend/DEPLOY.md). Ele é compatível com o app 0.27.0 e com os dados do antigo servidor Python.
 
 ```sh
 cd backend

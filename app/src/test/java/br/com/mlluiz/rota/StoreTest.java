@@ -18,6 +18,42 @@ public class StoreTest {
   for(JSONObject m:db.tripTotals(trip))if(m.optString("container").equals(container))return m.optLong(column);
   return 0;
  }
+ @Test public void directoryUpdatesKeepSelectedStopsAndLocalClients() throws Exception {
+  long local=client("Cliente local");
+  JSONObject remote=new JSONObject().put("id","0123456789abcdef0123456789abcdef").put("name","Padaria").put("address","Rua A, 10").put("lat",0).put("lon",0);
+  JSONArray snapshot=new JSONArray().put(remote);
+  db.applyDirectory(snapshot);
+  long id=db.rows("SELECT id FROM clients WHERE directory_id!=''").get(0).getLong("id");
+  long trip=db.saveSelection(0,0,"Entrega",Set.of(id));
+  remote.put("address","Rua B, 20");
+  db.applyDirectory(snapshot);
+  assertEquals(2,db.activeClients().size());
+  assertEquals("Rua B, 20",db.stops(trip).get(0).getString("address"));
+  try{db.applyDirectory(new JSONArray().put(remote).put(remote));fail();}catch(JSONException expected){}
+  db.restore(db.backup());
+  db.applyDirectory(new JSONArray());
+  assertEquals(local,db.activeClients().get(0).getLong("id"));
+  assertEquals(1,db.activeClients().size());
+  assertNotNull(db.stop(trip,id));
+ }
+ @Test public void selectedStopsAndArchivePreserveTripHistory() throws Exception {
+  long a=client("Mercado A"),b=client("Mercado B"),c=client("Mercado C");
+  long route=db.saveRoute("Manhã","");
+  db.setRouteClient(route,a,1,4,0,0);db.setRouteClient(route,b,2,2,0,0);
+  long trip=db.saveSelection(0,route,"Manhã",new LinkedHashSet<>(List.of(a,c)));
+  assertEquals(2,db.stops(trip).size());assertNull(db.stop(trip,b));
+  assertEquals(2,db.routeClients(route).size());
+  db.beginVisit(trip,a);
+  try{db.saveSelection(trip,0,"",Set.of(b));fail("Visita em andamento deve permanecer");}
+  catch(IllegalStateException expected){}
+  assertNotNull(db.stop(trip,a));assertNotNull(db.stop(trip,c));assertNull(db.stop(trip,b));
+  db.saveSelection(trip,0,"",new LinkedHashSet<>(List.of(a,b)));
+  assertNull(db.stop(trip,c));
+  db.archiveClient(a);db.restore(db.backup());
+  assertEquals(2,db.activeClients().size());
+  assertEquals(1,db.routeClients(route).size());
+  assertNotNull(db.stop(trip,a));
+ }
  @Test public void operationSnapshotContainsOnlySelectedTrip() throws Exception {
   long client=client("Padaria"),trip=db.createTrip("Rota"),other=db.createTrip("Outra");
   db.addStop(trip,client);db.addStop(other,client);
@@ -48,15 +84,14 @@ public class StoreTest {
   db.setInvoiceConference(invoice,123456);
   JSONObject visit=db.visitReport(t,c);
   var report=DeliveryPdf.create(context,"Visita",List.of(visit));
-  var receipt=InvoicePdf.create(context,"Padaria de exemplo","123",items,List.of(2),null,123456,visit);
-  for(var file:List.of(report,receipt)){
-   try(var doc=com.tom_roush.pdfbox.pdmodel.PDDocument.load(file)){
+   try(var doc=com.tom_roush.pdfbox.pdmodel.PDDocument.load(report)){
     String text=new com.tom_roush.pdfbox.text.PDFTextStripper().getText(doc);
     assertFalse(text.matches("(?s).*Obs\\. da entrega:\\s*Sem observações.*"));
-    for(String expected:List.of("Entrega parcial","1 bauruzinho","1 × Pão doce","Deixei 4 caixas","Recolhi 2 caixas"))
+    assertFalse(text.contains("Pão doce"));
+    assertFalse(text.contains("Conferência:"));
+    for(String expected:List.of("Entrega parcial","1 bauruzinho","Deixei 4 caixas","Recolhi 2 caixas"))
      assertTrue(expected,text.contains(expected));
    }
-  }
   var sample=new java.io.File("build/reports/pdf-samples/visita-parcial.pdf");
   sample.getParentFile().mkdirs();
   java.nio.file.Files.copy(report.toPath(),sample.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);

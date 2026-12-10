@@ -23,10 +23,23 @@ final class OperationSync {
         return new URL(url,"/api/rota");
     }
 
+    static JSONArray directory(String origin,String token) throws Exception {
+        URL url=new URL(endpoint(origin),"/api/clientes");
+        HttpURLConnection connection=(HttpURLConnection)url.openConnection();
+        try{
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(4000);
+            connection.setReadTimeout(5000);
+            connection.setRequestProperty("Authorization","Bearer "+token);
+            if(connection.getResponseCode()!=200)throw new java.io.IOException("Cadastro indisponível");
+            return new JSONArray(ProductCatalog.read(connection.getInputStream()));
+        }finally{connection.disconnect();}
+    }
+
     static JSONObject snapshot(Store db,JSONObject trip,Location live) throws Exception {
         long id=trip.getLong("id");
         JSONArray stops=new JSONArray();
-        for(JSONObject row:db.rows("SELECT c.name,c.address,c.note AS clientNote,s.client,s.payment_method AS payment,s.status,s.delivered,s.stopped_at AS stopped,s.delivery_note AS note,s.missing_items AS missing,s.cash_cents AS cash,s.night_trays AS night,"+
+        for(JSONObject row:db.rows("SELECT c.name,c.address,c.note AS clientNote,s.client,s.payment_method AS payment,s.status,s.delivered,s.stopped_at AS stopped,s.visit_start AS arrivedAt,s.visit_end AS finishedAt,s.delivery_note AS note,s.missing_items AS missing,s.cash_cents AS cash,s.night_trays AS night,"+
             "COALESCE(SUM(CASE WHEN m.container='caixa' AND m.kind='left' THEN m.qty END),0) boxesLeft,"+
             "COALESCE(SUM(CASE WHEN m.container='caixa' AND m.kind='collected' THEN m.qty END),0) boxesBack,"+
             "COALESCE(SUM(CASE WHEN m.container='tela25' AND m.kind='left' THEN m.qty END),0) tray25,"+

@@ -81,13 +81,6 @@ public final class DeliveryPdf {
   }
  }
 
- static void appendVisit(PDDocument doc,PDFont normal,PDFont bold,JSONObject visit) throws IOException{
-  try(Layout layout=new Layout(doc,normal,bold,shortDate(System.currentTimeMillis()))){
-   layout.header("Visita do cliente");
-   layout.card(1,visit);
-  }
- }
-
  private static String time(long time){return new SimpleDateFormat("HH:mm",new Locale("pt","BR")).format(new Date(time));}
  private static String shortDate(long time){return new SimpleDateFormat("dd/MM/yyyy",new Locale("pt","BR")).format(new Date(time));}
 
@@ -144,18 +137,14 @@ public final class DeliveryPdf {
     if(recorded.equals("partial")&&s.optLong("delivered")>0)entrega+=" às "+time(s.optLong("delivered"));
    }
    long stopped=s.optLong("stopped_at");
-   String arrival=(stopped>0&&Math.abs(stopped-s.optLong("delivered"))>60000)?"   Chegada: "+time(stopped):"";
+   String arrival=(s.optLong("visit_start")==0&&stopped>0&&Math.abs(stopped-s.optLong("delivered"))>60000)?"   Chegada: "+time(stopped):"";
    List<String> clientLines=wrap("Obs. do cliente: ",s.optString("note"),size);
    List<String> observations=new ArrayList<>();
+   if(s.optLong("visit_start")>0)observations.add(Store.visitTime(s));
    String note=s.optString("delivery_note").trim();
    if(!note.isEmpty())observations.add(note);
    if(!s.optString("missing_items").isBlank())
     observations.add("Itens faltantes: "+s.optString("missing_items"));
-   org.json.JSONArray shortages=s.optJSONArray("faltas_nota");
-   for(int i=0;shortages!=null&&i<shortages.length();i++){
-    JSONObject item=shortages.optJSONObject(i);
-    observations.add("Faltou na nota: "+item.optInt("missing")+" × "+item.optString("description"));
-   }
    if(s.optLong("cash_cents")>0)observations.add("Dinheiro recebido: "+InvoiceParser.money(s.optLong("cash_cents")));
    org.json.JSONArray movements=s.optJSONArray("embalagens");
    for(int i=0;movements!=null&&i<movements.length();i++){
@@ -167,8 +156,7 @@ public final class DeliveryPdf {
    if(s.optInt("night_trays",-1)>=0)observations.add("Recolheu telas da noite? "+(s.optInt("night_trays")==1?"Sim":"Não"));
    List<String> details=wrap("Obs. da entrega: ",String.join("\n",observations),size);
    String firstObservation=details.remove(0);
-   float extra=s.optString("conference","").isEmpty()?0f:14f;
-   float cardHeight=72f+extra+(clientLines.size()-1)*LINE_GAP;
+   float cardHeight=72f+(clientLines.size()-1)*LINE_GAP;
    boolean fits=cardHeight+details.size()*LINE_GAP+CARD_GAP<=CONTENT_BOTTOM-42;
    if(fits)cardHeight+=details.size()*LINE_GAP;
    ensure(cardHeight+CARD_GAP);
@@ -181,20 +169,6 @@ public final class DeliveryPdf {
    draw("  •  "+methodText,MARGIN+CARD_W-CARD_INSET-payWidth+width(status,size,true),top+14,size,false,Color.BLACK);
    draw("Entrega:",MARGIN+CARD_INSET,top+30.5f,size,true,Color.BLACK);
    draw(" "+entrega+arrival,MARGIN+CARD_INSET+width("Entrega:",size,true),top+30.5f,size,false,Color.BLACK);
-   String conference=s.optString("conference","");
-   if(!conference.isEmpty()){
-    float crowded=width("Entrega:",size,true)+width(" "+entrega+arrival,size,false);
-    boolean nextLine=crowded>290;
-    float conferenceTop=nextLine?top+42f:top+30.5f;
-    if(nextLine){
-     draw("Conferência:",MARGIN+CARD_INSET,conferenceTop,size,true,0xff333333);
-     draw(" "+conference.substring("Conferência:".length()),MARGIN+CARD_INSET+width("Conferência:",size,true),conferenceTop,size,false,0xffb35900);
-    }else{
-     float x=MARGIN+CARD_INSET+crowded+16f;
-     draw("Conferência:",x,conferenceTop,size,true,0xff333333);
-     draw(" "+conference.substring("Conferência:".length()),x+width("Conferência:",size,true),conferenceTop,size,false,0xffb35900);
-    }
-   }
    float lineTop=top+48.5f;
    for(int i=0;i<clientLines.size();i++){
     if(i==0){draw("Obs. do cliente:",MARGIN+CARD_INSET,lineTop,size,true,Color.BLACK);
@@ -219,7 +193,7 @@ public final class DeliveryPdf {
   }
   void disclaimer() throws IOException {
    ensure(30);y+=6;
-   draw("Informações registradas manualmente. Este relatório não é comprovante bancário nem nota fiscal.",MARGIN,y,8,false,0xff7f7f7f);
+   draw("Informações registradas manualmente. Este relatório não é comprovante bancário.",MARGIN,y,8,false,0xff7f7f7f);
   }
   void ensure(float h) throws IOException{if(y+h>CONTENT_BOTTOM)newPage();}
 

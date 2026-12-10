@@ -19,3 +19,9 @@ relatorio-*.pdf
 
 # exemplo local de relatório (contém dados de clientes)
 example/
+
+# chave de teste estável para o APK de debug publicado no GitHub
+!signing/test-debug.keystore
+
+# lista comercial local; não versionar
+lista de produtos.pdf
