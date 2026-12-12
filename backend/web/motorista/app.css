@@ -169,3 +169,10 @@ dialog p{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 14px}
 .manual-grid input{padding:9px 8px;font-size:14px}
 .manual-missing .primary{width:100%;padding:10px}
 @media(max-width:420px){.manual-grid{grid-template-columns:1fr 1fr}.manual-grid .field:nth-child(2){grid-column:1/-1;grid-row:1}.manual-grid .field:nth-child(1){grid-row:2}.manual-grid .field:nth-child(3){grid-row:2}}
+.suggestions{margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.suggestion{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:#fff;padding:9px 10px;font:inherit;color:var(--ink)}
+.suggestion:last-child{border-bottom:0}
+.suggestion:active{background:#F0F6F2}
+.suggestion strong{display:block;font-size:12px;font-weight:700}
+.suggestion small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+.suggestion-empty{padding:9px 10px;font-size:11px;color:var(--muted)}

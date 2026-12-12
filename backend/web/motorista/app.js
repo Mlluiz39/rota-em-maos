@@ -514,6 +514,7 @@ function renderVisit() {
           <div class="field"><label for="visit-qty">Quantidade</label><input id="visit-qty" inputmode="decimal" value="1"></div>
         </div>
         <button id="visit-add-missing" class="primary" type="button">Adicionar falta</button>
+        <div id="visit-suggestions" class="suggestions" hidden></div>
       </div>
       <div class="row" style="margin-bottom:8px"><button class="ghost small" type="button" data-catalog>Escolher no catálogo</button></div>
       <div class="field"><label>Itens faltantes</label><textarea id="missing" placeholder="Produto e quantidade">${esc(stop.missing || "")}</textarea></div>
@@ -539,6 +540,7 @@ function renderVisit() {
   document.querySelector("[data-back]").onclick = () => { state.view = "route"; save(); render(); };
   document.querySelector("[data-catalog]").onclick = openCatalog;
   $("visit-code").oninput = syncVisitProduct;
+  $("visit-name").oninput = drawVisitSuggestions;
   $("visit-add-missing").onclick = addVisitMissing;
 }
 function updateCash() {
@@ -681,8 +683,18 @@ async function askConfirm(title, message) {
     dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true });
   });
 }
-function openCatalog() {
+async function ensureProducts() {
+  if (state.products && state.products.length) return true;
+  try {
+    const response = await api("/api/produtos");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    state.products = await response.json();
+    save(); return true;
+  } catch (_) { return false; }
+}
+async function openCatalog() {
   const dialog = $("catalog-dialog");
+  await ensureProducts();
   drawCatalog("");
   $("catalog-search").value = "";
   $("catalog-qty").value = "1";
@@ -696,11 +708,46 @@ function openCatalog() {
 function visitProductCode() {
   return String($("visit-code").value || "").replace(/\D/g, "");
 }
+function normalizeProductText(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+function drawVisitSuggestions() {
+  const box = $("visit-suggestions");
+  if (!box) return;
+  const code = visitProductCode();
+  const name = $("visit-name").value.trim();
+  const query = code || name;
+  if (!query) { box.hidden = true; box.innerHTML = ""; return; }
+  const products = state.products || [];
+  if (!products.length) {
+    box.hidden = false;
+    box.innerHTML = '<div class="suggestion-empty">Catálogo do servidor não carregado. Toque em “Escolher no catálogo” para tentar novamente.</div>';
+    return;
+  }
+  const qCode = code.replace(/\D/g, "");
+  const qName = normalizeProductText(name);
+  const matches = products.filter(product => {
+    if (qCode) return String(product.code).includes(qCode);
+    return normalizeProductText(product.name).includes(qName);
+  }).slice(0, 8);
+  box.hidden = false;
+  box.innerHTML = matches.length ? matches.map(product => `<button type="button" class="suggestion" data-suggest-code="${product.code}"><strong>${esc(product.name)}</strong><small>${esc(product.unit)} · código ${product.code}</small></button>`).join("") : '<div class="suggestion-empty">Nenhum produto encontrado.</div>';
+  document.querySelectorAll("[data-suggest-code]").forEach(button => button.onclick = () => {
+    const product = products.find(item => String(item.code) === button.dataset.suggestCode);
+    if (!product) return;
+    $("visit-code").value = product.code;
+    $("visit-name").value = product.name;
+    drawVisitSuggestions();
+    $("visit-qty").focus();
+  });
+}
 function syncVisitProduct() {
   const code = visitProductCode();
   const product = code ? (state.products || []).find(item => String(item.code) === code) : null;
   if (product && !$("visit-name").value.trim()) $("visit-name").value = product.name;
+  drawVisitSuggestions();
 }
+
 function addVisitMissing() {
   const code = visitProductCode();
   const product = code ? (state.products || []).find(item => String(item.code) === code) : null;
@@ -830,7 +877,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-11", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-12", { scope: "/motorista/", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();
