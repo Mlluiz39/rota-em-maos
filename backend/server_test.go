@@ -975,3 +975,39 @@ func TestMotoristaPWAAndContext(t *testing.T) {
 		t.Fatalf("contexto sem token: %d", resp.StatusCode)
 	}
 }
+
+func TestRouteTemplatesAPI(t *testing.T) {
+	srv, _ := testServer(t)
+	ctx := do(t, "GET", srv.URL+"/api/motorista/context", "key1", nil)
+	body, _ := io.ReadAll(ctx.Body)
+	ctx.Body.Close()
+	if !bytes.Contains(body, []byte(`"templates":[]`)) {
+		t.Fatalf("contexto sem templates: %s", body)
+	}
+	payload := `{"name":"Rota teste","items":[{"name":"Padaria Central","address":"Rua A, 10","caixa":4,"tela25":2,"tela30":0}]}`
+	post := do(t, "POST", srv.URL+"/api/motorista/rotas", "key1", strings.NewReader(payload))
+	if post.StatusCode != http.StatusOK {
+		t.Fatalf("salvar template: %d", post.StatusCode)
+	}
+	post.Body.Close()
+	list := do(t, "GET", srv.URL+"/api/motorista/rotas", "key1", nil)
+	body, _ = io.ReadAll(list.Body)
+	list.Body.Close()
+	if !bytes.Contains(body, []byte(`"name":"Rota teste"`)) || !bytes.Contains(body, []byte(`"caixa":4`)) {
+		t.Fatalf("template não retornado: %s", body)
+	}
+	var templates []map[string]any
+	if err := json.Unmarshal(body, &templates); err != nil || len(templates) != 1 {
+		t.Fatalf("templates inválidos: %v %v", templates, err)
+	}
+	req, _ := http.NewRequest("DELETE", srv.URL+"/api/motorista/rotas?id="+fmt.Sprint(templates[0]["id"]), nil)
+	req.Header.Set("Authorization", "Bearer key1")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("apagar template: %d", resp.StatusCode)
+	}
+}

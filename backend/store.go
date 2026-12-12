@@ -119,7 +119,28 @@ func (s *Store) init() error {
 			received INTEGER NOT NULL
 		);
 		CREATE INDEX IF NOT EXISTS stop_events_route ON stop_events(device, route_id, id);
-	`)
+	
+		CREATE TABLE IF NOT EXISTS route_templates(
+			device TEXT NOT NULL,
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			created INTEGER NOT NULL,
+			updated INTEGER NOT NULL,
+			UNIQUE(device, name)
+		);
+		CREATE TABLE IF NOT EXISTS route_template_items(
+			device TEXT NOT NULL,
+			template INTEGER NOT NULL,
+			position INTEGER NOT NULL,
+			directory_id TEXT NOT NULL DEFAULT '',
+			name TEXT NOT NULL,
+			address TEXT NOT NULL DEFAULT '',
+			caixa INTEGER NOT NULL DEFAULT 0,
+			tela25 INTEGER NOT NULL DEFAULT 0,
+			tela30 INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY(device, template, position)
+		);
+`)
 	return err
 }
 

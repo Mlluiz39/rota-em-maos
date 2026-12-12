@@ -9,11 +9,11 @@ function load() {
   try {
     const value = JSON.parse(localStorage.getItem(LS) || "{}");
     return Object.assign({
-      token: "", device: "", route: null, clients: [], products: [],
+      token: "", device: "", route: null, clients: [], products: [], templates: [],
       pending: false, lastSync: 0, view: "", stopIndex: -1
     }, value);
   } catch (_) {
-    return { token: "", device: "", route: null, clients: [], products: [], pending: false, lastSync: 0, view: "", stopIndex: -1 };
+    return { token: "", device: "", route: null, clients: [], products: [], templates: [], pending: false, lastSync: 0, view: "", stopIndex: -1 };
   }
 }
 function save() {
@@ -84,6 +84,7 @@ function render() {
   updateConnection();
   if (!state.token) { showLogin(); return; }
   if (state.view === "visit" && state.route && state.route.stops[state.stopIndex]) return renderVisit();
+  if (state.view === "load" && state.route) return renderLoad();
   if (state.route && state.route.state !== "done") { state.view = "route"; return renderRoute(); }
   renderStart();
 }
@@ -94,7 +95,13 @@ function renderStart() {
       <input type="checkbox" name="client" value="${i}">
       <span>${esc(c.name)}<small>${esc(c.address)}</small></span>
     </label>`).join("");
+  const templates = (state.templates || []).map(t => `
+    <div class="template-row">
+      <div><strong>${esc(t.name)}</strong><small>${t.items.length} cliente(s)</small></div>
+      <div class="row"><button class="primary small" type="button" data-template="${t.id}">Iniciar</button><button class="ghost small" type="button" data-delete-template="${t.id}">Excluir</button></div>
+    </div>`).join("");
   $("main").innerHTML = `
+    ${templates ? `<div class="card"><p class="eyebrow">Rotas habituais</p><h2>Começar rapidamente</h2>${templates}</div>` : ""}
     <div class="card">
       <p class="eyebrow">Nova saída</p>
       <h2>Escolher clientes</h2>
@@ -110,6 +117,8 @@ function renderStart() {
   $("select-all").onclick = () => document.querySelectorAll('input[name="client"]').forEach(item => { item.checked = true; });
   $("clear-all").onclick = () => document.querySelectorAll('input[name="client"]').forEach(item => { item.checked = false; });
   $("start-route").onclick = startRoute;
+  document.querySelectorAll("[data-template]").forEach(button => button.onclick = () => startFromTemplate(Number(button.dataset.template)));
+  document.querySelectorAll("[data-delete-template]").forEach(button => button.onclick = () => deleteTemplate(Number(button.dataset.deleteTemplate)));
 }
 function filterClients() {
   const needle = $("client-search").value.trim().toLowerCase();
@@ -127,16 +136,51 @@ function startRoute() {
       client: 0, name: c.name, address: c.address || "", clientNote: "",
       payment: "", status: "pending", missing: "", note: "", cash: 0,
       boxesLeft: 0, boxesBack: 0, tray25: 0, tray30: 0, night: -1,
+      plannedCaixa: 0, plannedTela25: 0, plannedTela30: 0,
+      loadedCaixa: 0, loadedTela25: 0, loadedTela30: 0,
       delivered: 0, stopped: 0
     }))
   };
   state.view = "route"; state.stopIndex = -1; state.pending = true; save(); sync(); render();
+}
+function startFromTemplate(id) {
+  const template = (state.templates || []).find(item => item.id === id);
+  if (!template) { toast("Rota habitual não encontrada."); return; }
+  state.route = {
+    id: Date.now(), name: template.name, state: "active", started: Date.now(), ended: 0,
+    stops: template.items.map(item => ({
+      client: 0, name: item.name, address: item.address || "", clientNote: "",
+      payment: "", status: "pending", missing: "", note: "", cash: 0,
+      boxesLeft: 0, boxesBack: 0, tray25: 0, tray30: 0, night: -1, delivered: 0, stopped: 0,
+      plannedCaixa: item.caixa || 0, plannedTela25: item.tela25 || 0, plannedTela30: item.tela30 || 0,
+      loadedCaixa: item.caixa || 0, loadedTela25: item.tela25 || 0, loadedTela30: item.tela30 || 0
+    }))
+  };
+  state.view = "route"; state.stopIndex = -1; state.pending = true; save(); sync(); render();
+}
+async function deleteTemplate(id) {
+  if (!(await askConfirm("Excluir rota habitual?", "A rota será removida do seu cadastro."))) return;
+  try {
+    const response = await api("/api/motorista/rotas?id=" + id, { method: "DELETE" });
+    if (response.status !== 204) throw new Error("HTTP " + response.status);
+    state.templates = state.templates.filter(item => item.id !== id); save(); renderStart(); toast("Rota excluída.");
+  } catch (error) { toast(error instanceof AuthError ? "Sessão expirada." : "Não foi possível excluir."); }
+}
+function routeLoadTotals() {
+  const totals = {caixa: 0, tela25: 0, tela30: 0};
+  for (const s of (state.route?.stops || [])) {
+    totals.caixa += Number(s.loadedCaixa || 0);
+    totals.tela25 += Number(s.loadedTela25 || 0);
+    totals.tela30 += Number(s.loadedTela30 || 0);
+  }
+  return totals;
 }
 function renderRoute() {
   const route = state.route;
   if (!route) { state.view = "start"; return renderStart(); }
   const done = route.stops.filter(s => s.status === "done" || s.status === "partial").length;
   const percent = route.stops.length ? Math.round(done * 100 / route.stops.length) : 0;
+  const load = routeLoadTotals();
   const cards = route.stops.map((s, i) => {
     const status = s.status || "pending";
     const meta = [];
@@ -158,7 +202,8 @@ function renderRoute() {
       <h2>${esc(route.name)}</h2>
       <p>${done} de ${route.stops.length} atendidos${route.started ? " · início " + clock(route.started) : ""}</p>
       <div class="progress"><span style="width:${percent}%"></span></div>
-      <div class="row"><button class="ghost" type="button" data-refresh>Atualizar clientes</button><button class="danger" type="button" data-finish-route>Finalizar saída</button></div>
+      <div class="stop-meta"><span><b>Carga:</b> ${load.caixa} cx · ${load.tela25} t25 · ${load.tela30} t30</span></div>
+      <div class="row" style="margin-top:8px"><button class="ghost" type="button" data-load>Carga do dia</button><button class="ghost" type="button" data-save-template>Salvar rota habitual</button><button class="ghost" type="button" data-refresh>Atualizar clientes</button><button class="danger" type="button" data-finish-route>Finalizar saída</button></div>
     </div>
     ${cards}
     ${route.stops.length ? "" : '<div class="card"><div class="empty">Esta saída não tem paradas.</div></div>'}`;
@@ -167,9 +212,72 @@ function renderRoute() {
   });
   document.querySelector("[data-finish-route]").onclick = finishRoute;
   document.querySelector("[data-refresh]").onclick = () => refresh(true);
+  document.querySelector("[data-load]").onclick = () => { state.view = "load"; save(); renderLoad(); };
+  document.querySelector("[data-save-template]").onclick = openTemplate;
 }
 function stepper(id, value, label) {
   return `<div class="field"><label>${label}</label><div class="stepper"><button type="button" data-step="-1" data-target="${id}">−</button><input id="${id}" inputmode="numeric" value="${Number(value || 0)}"><button type="button" data-step="1" data-target="${id}">+</button></div></div>`;
+}
+function renderLoad() {
+  const route = state.route;
+  if (!route) { state.view = "route"; return renderRoute(); }
+  const cards = route.stops.map((s, i) => `<div class="card load-card">
+    <h3>${i + 1}. ${esc(s.name)}</h3>
+    <div class="section-label">Previsto para o cliente</div>
+    <div class="grid3">
+      <div class="field"><label>Caixas</label><input id="plan_caixa_${i}" inputmode="numeric" value="${Number(s.plannedCaixa || 0)}"></div>
+      <div class="field"><label>Telas 25</label><input id="plan_tela25_${i}" inputmode="numeric" value="${Number(s.plannedTela25 || 0)}"></div>
+      <div class="field"><label>Telas 30</label><input id="plan_tela30_${i}" inputmode="numeric" value="${Number(s.plannedTela30 || 0)}"></div>
+    </div>
+    <div class="section-label">Carregado no veículo</div>
+    <div class="grid3">
+      <div class="field"><label>Caixas</label><input id="load_caixa_${i}" inputmode="numeric" value="${Number(s.loadedCaixa || 0)}"></div>
+      <div class="field"><label>Telas 25</label><input id="load_tela25_${i}" inputmode="numeric" value="${Number(s.loadedTela25 || 0)}"></div>
+      <div class="field"><label>Telas 30</label><input id="load_tela30_${i}" inputmode="numeric" value="${Number(s.loadedTela30 || 0)}"></div>
+    </div>
+  </div>`).join("");
+  const totals = routeLoadTotals();
+  $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Voltar</button>
+    <div class="card"><p class="eyebrow">Carga do dia</p><h2>${esc(route.name)}</h2><p>Confira o que foi colocado no veículo. O previsto vem da rota habitual; ajuste o carregado.</p></div>
+    ${cards || '<div class="card"><div class="empty">Sem paradas.</div></div>'}
+    <div class="card"><div class="stop-meta"><span><b>Total carregado:</b> ${totals.caixa} cx · ${totals.tela25} t25 · ${totals.tela30} t30</span></div><button class="primary big-action" type="button" data-save-load>Salvar carga</button></div>`;
+  document.querySelector("[data-back]").onclick = () => { state.view = "route"; save(); render(); };
+  document.querySelector("[data-save-load]").onclick = saveLoad;
+}
+function saveLoad() {
+  for (let i = 0; i < state.route.stops.length; i++) {
+    state.route.stops[i].plannedCaixa = number($("plan_caixa_" + i).value);
+    state.route.stops[i].plannedTela25 = number($("plan_tela25_" + i).value);
+    state.route.stops[i].plannedTela30 = number($("plan_tela30_" + i).value);
+    state.route.stops[i].loadedCaixa = number($("load_caixa_" + i).value);
+    state.route.stops[i].loadedTela25 = number($("load_tela25_" + i).value);
+    state.route.stops[i].loadedTela30 = number($("load_tela30_" + i).value);
+  }
+  state.pending = true; save(); state.view = "route"; sync(); render(); toast("Carga salva.");
+}
+function openTemplate() {
+  $("template-name").value = state.route?.name || "";
+  $("template-dialog").showModal();
+  setTimeout(() => $("template-name").focus(), 40);
+}
+async function saveTemplate() {
+  const name = $("template-name").value.trim();
+  if (!name) { toast("Informe o nome da rota."); return; }
+  const items = state.route.stops.map(s => ({
+    name: s.name, address: s.address || "",
+    caixa: Number(s.plannedCaixa || s.loadedCaixa || 0),
+    tela25: Number(s.plannedTela25 || s.loadedTela25 || 0),
+    tela30: Number(s.plannedTela30 || s.loadedTela30 || 0)
+  }));
+  try {
+    const response = await api("/api/motorista/rotas", { method: "POST", body: JSON.stringify({ name, items }) });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const template = await response.json();
+    state.templates = (state.templates || []).filter(item => item.name !== template.name).concat(template);
+    $("template-dialog").close(); save(); toast("Rota habitual salva.");
+  } catch (error) {
+    toast(error instanceof AuthError ? "Sessão expirada." : "Não foi possível salvar a rota.");
+  }
 }
 function renderVisit() {
   const route = state.route;
@@ -182,6 +290,7 @@ function renderVisit() {
       <p class="eyebrow">${stop.stopped ? "Visita em andamento" : "Parada"}</p>
       <h2>${esc(stop.name)}</h2>
       <p>${esc(stop.address || "")}</p>
+      ${(stop.plannedCaixa || stop.plannedTela25 || stop.plannedTela30) ? `<p><b>Previsto:</b> ${Number(stop.plannedCaixa || 0)} cx · ${Number(stop.plannedTela25 || 0)} t25 · ${Number(stop.plannedTela30 || 0)} t30</p>` : ""}
       ${stop.stopped ? `<p><b>Chegada:</b> ${clock(stop.stopped)}${route.location ? " · localização salva" : ""}</p>` : ""}
       ${stop.stopped ? "" : '<button class="primary big-action" type="button" data-checkin>Cheguei</button>'}
     </div>
@@ -304,6 +413,7 @@ async function refresh(manual) {
     state.device = data.device || state.device;
     state.clients = data.clients || [];
     state.products = data.products || [];
+    state.templates = data.templates || [];
     if (!state.route || !state.pending) state.route = data.route || null;
     if (!state.view || state.view === "") state.view = state.route && state.route.state !== "done" ? "route" : "start";
     save(); showApp();
@@ -318,13 +428,13 @@ async function refresh(manual) {
 function clearSession(message, keepData) {
   const route = keepData ? state.route : null;
   const pending = keepData ? state.pending : false;
-  state = { token: "", device: "", route, clients: [], products: [], pending, lastSync: 0, view: "", stopIndex: -1 };
+  state = { token: "", device: "", route, clients: [], products: [], templates: [], pending, lastSync: 0, view: "", stopIndex: -1 };
   save(); showLogin(message || "");
 }
 function downloadBackup() {
   const backup = {
     format: "saintdeni-pwa", version: 1, exportedAt: new Date().toISOString(),
-    device: state.device, route: state.route, clients: state.clients, products: state.products
+    device: state.device, route: state.route, clients: state.clients, products: state.products, templates: state.templates
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
   const link = document.createElement("a");
@@ -347,6 +457,7 @@ async function restoreBackup(event) {
     state.route = data.route || null;
     state.clients = Array.isArray(data.clients) ? data.clients : state.clients;
     state.products = Array.isArray(data.products) ? data.products : state.products;
+    state.templates = Array.isArray(data.templates) ? data.templates : state.templates;
     state.device = data.device || state.device;
     state.pending = !!state.route;
     state.view = state.route && state.route.state !== "done" ? "route" : "start";
@@ -399,6 +510,7 @@ function bind() {
       const data = await response.json();
       const localRoute = state.route, localPending = state.pending;
       state.device = data.device; state.clients = data.clients || []; state.products = data.products || [];
+      state.templates = data.templates || [];
       state.route = localPending && localRoute ? localRoute : (data.route || null);
       state.pending = localPending && localRoute;
       state.view = state.route && state.route.state !== "done" ? "route" : "start";
@@ -408,6 +520,8 @@ function bind() {
       $("login-error").textContent = error instanceof AuthError ? "Código inválido." : "Não foi possível conectar.";
     }
   };
+  $("template-save").onclick = saveTemplate;
+  $("template-cancel").onclick = () => $("template-dialog").close();
   $("backup").onclick = () => { $("backup-dialog").showModal(); };
   $("backup-close").onclick = () => $("backup-dialog").close();
   $("backup-download").onclick = downloadBackup;

@@ -30,22 +30,28 @@ type Location struct {
 
 // Stop é uma parada do roteiro, no formato enviado pelo aplicativo Android.
 type Stop struct {
-	Client     int64  `json:"client,omitempty"`
-	Name       string `json:"name"`
-	Address    string `json:"address,omitempty"`
-	ClientNote string `json:"clientNote,omitempty"`
-	Payment    string `json:"payment,omitempty"`
-	Status     string `json:"status"`
-	Missing    string `json:"missing"`
-	Note       string `json:"note,omitempty"`
-	Cash       int64  `json:"cash"`
-	BoxesLeft  int64  `json:"boxesLeft"`
-	BoxesBack  int64  `json:"boxesBack"`
-	Tray25     int64  `json:"tray25"`
-	Tray30     int64  `json:"tray30"`
-	Night      int    `json:"night"`
-	Delivered  int64  `json:"delivered,omitempty"`
-	Stopped    int64  `json:"stopped,omitempty"`
+	Client        int64  `json:"client,omitempty"`
+	Name          string `json:"name"`
+	Address       string `json:"address,omitempty"`
+	ClientNote    string `json:"clientNote,omitempty"`
+	Payment       string `json:"payment,omitempty"`
+	Status        string `json:"status"`
+	Missing       string `json:"missing"`
+	Note          string `json:"note,omitempty"`
+	Cash          int64  `json:"cash"`
+	BoxesLeft     int64  `json:"boxesLeft"`
+	BoxesBack     int64  `json:"boxesBack"`
+	Tray25        int64  `json:"tray25"`
+	Tray30        int64  `json:"tray30"`
+	Night         int    `json:"night"`
+	PlannedCaixa  int64  `json:"plannedCaixa,omitempty"`
+	PlannedTela25 int64  `json:"plannedTela25,omitempty"`
+	PlannedTela30 int64  `json:"plannedTela30,omitempty"`
+	LoadedCaixa   int64  `json:"loadedCaixa,omitempty"`
+	LoadedTela25  int64  `json:"loadedTela25,omitempty"`
+	LoadedTela30  int64  `json:"loadedTela30,omitempty"`
+	Delivered     int64  `json:"delivered,omitempty"`
+	Stopped       int64  `json:"stopped,omitempty"`
 }
 
 // Route é o snapshot enviado pelo aplicativo.
@@ -143,7 +149,9 @@ func (s Stop) validate() error {
 	if s.Night != -1 && s.Night != 0 && s.Night != 1 {
 		return errRouteStop
 	}
-	if s.Cash < 0 || s.BoxesLeft < 0 || s.BoxesBack < 0 || s.Tray25 < 0 || s.Tray30 < 0 {
+	if s.Cash < 0 || s.BoxesLeft < 0 || s.BoxesBack < 0 || s.Tray25 < 0 || s.Tray30 < 0 ||
+		s.PlannedCaixa < 0 || s.PlannedTela25 < 0 || s.PlannedTela30 < 0 ||
+		s.LoadedCaixa < 0 || s.LoadedTela25 < 0 || s.LoadedTela30 < 0 {
 		return errRouteStop
 	}
 	return nil

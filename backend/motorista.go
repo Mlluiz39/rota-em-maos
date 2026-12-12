@@ -15,11 +15,12 @@ import (
 var motoristaFiles embed.FS
 
 type motoristaContext struct {
-	Device   string            `json:"device"`
-	Route    *Route            `json:"route,omitempty"`
-	Clients  []directoryClient `json:"clients"`
-	Products []catalogProduct  `json:"products"`
-	Now      int64             `json:"now"`
+	Device    string            `json:"device"`
+	Route     *Route            `json:"route,omitempty"`
+	Clients   []directoryClient `json:"clients"`
+	Products  []catalogProduct  `json:"products"`
+	Templates []routeTemplate   `json:"templates"`
+	Now       int64             `json:"now"`
 }
 
 func (s *Store) LatestRoute(ctx context.Context, device string) (*Route, int64, error) {
@@ -75,10 +76,18 @@ func (s *Server) handleMotoristaContext(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "não foi possível ler os produtos", http.StatusInternalServerError)
 		return
 	}
+	templates, err := s.store.Templates(r.Context(), device)
+	if err != nil {
+		http.Error(w, "não foi possível ler as rotas habituais", http.StatusInternalServerError)
+		return
+	}
+	if templates == nil {
+		templates = []routeTemplate{}
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(motoristaContext{
-		Device: device, Route: route, Clients: clients, Products: products, Now: time.Now().Unix(),
+		Device: device, Route: route, Clients: clients, Products: products, Templates: templates, Now: time.Now().Unix(),
 	})
 }
 

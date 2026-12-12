@@ -99,7 +99,7 @@ A aba **Relatórios** está disponível em `/relatorios`, com o mesmo layout: re
 
 ## App do motorista (PWA)
 
-O motorista acessa `/motorista/` no mesmo domínio, entra com o código de 6 dígitos e instala como PWA. Funciona offline para a saída e as visitas; o envio usa os mesmos endpoints de rota/auditoria. O rastreamento é por visita e última localização, não por GPS contínuo em segundo plano.
+O motorista acessa `/motorista/` no mesmo domínio, entra com o código de 6 dígitos e instala como PWA. Funciona offline para a saída e as visitas; o envio usa os mesmos endpoints de rota/auditoria. Rotas habituais ficam em `route_templates`/`route_template_items` por aparelho, e a carga do dia é salva nos campos `planned*`/`loaded*` das paradas. O rastreamento é por visita e última localização, não por GPS contínuo em segundo plano.
 
 ## Tempo real
 

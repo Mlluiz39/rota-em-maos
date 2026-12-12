@@ -80,7 +80,7 @@ O motorista pode usar pelo navegador, sem instalar APK:
 
 No iPhone, use Safari → Compartilhar → **Adicionar à Tela de Início**. No Android, use o menu do Chrome → **Instalar aplicativo**.
 
-A PWA permite login pelo código do aparelho, escolher os clientes da saída, registrar chegada/visita, caixas/telas, pagamento, faltas e observações. Os dados ficam salvos no aparelho quando não há internet e são enviados ao painel quando a conexão volta.
+A PWA permite login pelo código do aparelho, escolher os clientes da saída, reutilizar rotas habituais, conferir a carga do dia (previsto e carregado), registrar chegada/visita, caixas/telas, pagamento, faltas, observações e baixar/restaurar um backup local. Os dados ficam salvos no aparelho quando não há internet e são enviados ao painel quando a conexão volta.
 
 O rastreamento é **por visita** (chegada/finalização e última localização), não por GPS contínuo em segundo plano — essa é uma limitação dos navegadores, principalmente no iPhone.
 
