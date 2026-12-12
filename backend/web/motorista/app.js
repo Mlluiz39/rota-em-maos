@@ -63,6 +63,7 @@ async function api(path, options = {}) {
 
 function showLogin(message) {
   $("app").hidden = true;
+  if ($("new-route")) $("new-route").hidden = true;
   $("login").hidden = false;
   $("login-error").textContent = message || "";
   setTimeout(() => $("code").focus(), 50);
@@ -82,15 +83,18 @@ function updateConnection() {
 }
 function render() {
   updateConnection();
+  $("new-route").hidden = !state.token || state.view === "start" || state.view === "visit";
   if (!state.token) { showLogin(); return; }
   if (state.view === "visit" && state.route && state.route.stops[state.stopIndex]) return renderVisit();
   if (state.view === "load" && state.route) return renderLoad();
   if (state.view === "history") return renderHistory();
   if (state.view === "history-detail") return renderHistoryDetail();
+  if (state.view === "start") return renderStart();
   if (state.route && state.route.state !== "done") { state.view = "route"; return renderRoute(); }
   renderStart();
 }
 function renderStart() {
+  const active = state.route && state.route.state !== "done" ? state.route : null;
   const clients = state.clients || [];
   const cards = clients.map((c, i) => `
     <div class="check-row">
@@ -103,6 +107,7 @@ function renderStart() {
       <div class="row"><button class="primary small" type="button" data-template="${t.id}">Iniciar</button><button class="ghost small" type="button" data-delete-template="${t.id}">Excluir</button></div>
     </div>`).join("");
   $("main").innerHTML = `
+    ${active ? `<div class="card"><p class="eyebrow">Saída em andamento</p><h2>${esc(active.name)}</h2><p>Você já tem uma saída aberta. Retome ou finalize antes de iniciar outra.</p><button class="ghost big-action" type="button" data-resume-route>Retomar saída</button></div>` : ""}
     ${templates ? `<div class="card"><p class="eyebrow">Rotas habituais</p><h2>Começar rapidamente</h2>${templates}</div>` : ""}
     <div class="card">
       <p class="eyebrow">Nova saída</p>
@@ -123,6 +128,7 @@ function renderStart() {
   document.querySelectorAll("[data-delete-template]").forEach(button => button.onclick = () => deleteTemplate(Number(button.dataset.deleteTemplate)));
   document.querySelectorAll("[data-edit-client]").forEach(button => button.onclick = event => { event.preventDefault(); openClient(Number(button.dataset.editClient)); });
   $("new-client").onclick = () => openClient(-1);
+  document.querySelector("[data-resume-route]")?.addEventListener("click", () => { state.view = "route"; save(); render(); });
 }
 function filterClients() {
   const needle = $("client-search").value.trim().toLowerCase();
@@ -130,9 +136,10 @@ function filterClients() {
     row.hidden = needle && !row.textContent.toLowerCase().includes(needle);
   });
 }
-function startRoute() {
+async function startRoute() {
   const selected = Array.from(document.querySelectorAll('input[name="client"]:checked')).map(item => state.clients[Number(item.value)]).filter(Boolean);
   if (!selected.length) { toast("Marque pelo menos um cliente."); return; }
+  if (!(await finishActiveForNew())) return;
   const name = $("route-name").value.trim() || routeName();
   state.route = {
     id: Date.now(), name, state: "active", started: Date.now(), ended: 0,
@@ -147,9 +154,28 @@ function startRoute() {
   };
   state.view = "route"; state.stopIndex = -1; state.pending = true; save(); sync(); render();
 }
-function startFromTemplate(id) {
+async function finishActiveForNew() {
+  if (!state.route || state.route.state === "done") return true;
+  if (!(await askConfirm("Substituir a saída atual?", "A saída em andamento será finalizada e o histórico dela será preservado."))) return false;
+  state.route.state = "done"; state.route.ended = Date.now(); state.pending = true; save();
+  await sync();
+  if (state.pending) {
+    state.route.state = "active"; state.route.ended = 0; save();
+    toast("Não foi possível finalizar a saída atual. Confira a conexão.");
+    return false;
+  }
+  return true;
+}
+async function openNewRoute() {
+  if (state.view === "visit" || state.view === "load") {
+    if (!(await askConfirm("Sair desta tela?", "As alterações não salvas serão perdidas."))) return;
+  }
+  state.view = "start"; state.stopIndex = -1; save(); render();
+}
+async function startFromTemplate(id) {
   const template = (state.templates || []).find(item => item.id === id);
   if (!template) { toast("Rota habitual não encontrada."); return; }
+  if (!(await finishActiveForNew())) return;
   state.route = {
     id: Date.now(), name: template.name, state: "active", started: Date.now(), ended: 0,
     stops: template.items.map(item => ({
@@ -692,6 +718,7 @@ function bind() {
   $("client-delete").onclick = deleteClient;
   $("client-location").onclick = useClientLocation;
   $("home").onclick = goHome;
+  $("new-route").onclick = openNewRoute;
   $("history").onclick = openHistory;
   $("template-save").onclick = saveTemplate;
   $("template-cancel").onclick = () => $("template-dialog").close();
@@ -724,7 +751,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-6", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-7", { scope: "/motorista/", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();

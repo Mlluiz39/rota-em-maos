@@ -155,3 +155,6 @@ dialog p{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 14px}
   .pdf-cards{gap:8pt}
   .pdf-footer{display:flex;position:fixed;left:42.52pt;right:42.52pt;bottom:28.35pt;justify-content:space-between;font-size:8pt;color:#7f7f7f}
 }
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;width:58px;height:58px;padding:0;border:0;border-radius:50%;background:var(--copper);color:#fff;font-size:32px;font-weight:400;line-height:1;display:grid;place-items:center;box-shadow:0 10px 24px rgba(0,35,25,.28);touch-action:manipulation}
+.fab:active{transform:scale(.96)}
+@media print{.fab{display:none!important}}
