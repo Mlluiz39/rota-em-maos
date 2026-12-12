@@ -31,10 +31,13 @@ func (s *Server) handlePWAAlias(w http.ResponseWriter, r *http.Request) {
 	}
 	switch rel {
 	case "index.html", "app.js", "sw.js", "manifest.webmanifest":
-		data = bytes.ReplaceAll(data, []byte("/motorista/"), []byte("/app/"))
+		// Only static/asset paths start with a quote. Do not touch
+		// "/api/motorista/..." endpoints used by login and sync.
+		data = bytes.ReplaceAll(data, []byte(`"/motorista/`), []byte(`"/app/`))
+		data = bytes.ReplaceAll(data, []byte(`'/motorista/`), []byte(`'/app/`))
 	}
 	if rel == "sw.js" {
-		data = bytes.ReplaceAll(data, []byte(`const CACHE = "saintdeni-motorista-v12"`), []byte(`const CACHE = "saintdeni-motorista-app-v1"`))
+		data = bytes.ReplaceAll(data, []byte(`const CACHE = "saintdeni-motorista-v13"`), []byte(`const CACHE = "saintdeni-motorista-app-v2"`))
 	}
 	contentType := mime.TypeByExtension(path.Ext(rel))
 	if rel == "manifest.webmanifest" {
