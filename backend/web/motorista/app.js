@@ -144,7 +144,7 @@ async function startRoute() {
   state.route = {
     id: Date.now(), name, state: "active", started: Date.now(), ended: 0,
     stops: selected.map(c => ({
-      client: 0, name: c.name, address: c.address || "", clientNote: "",
+      client: 0, name: c.name, address: c.address || "", lat: Number(c.lat) || 0, lon: Number(c.lon) || 0, clientNote: "",
       payment: "", status: "pending", missing: "", note: "", cash: 0,
       boxesLeft: 0, boxesBack: 0, tray25: 0, tray30: 0, night: -1,
       plannedCaixa: 0, plannedTela25: 0, plannedTela30: 0,
@@ -178,13 +178,16 @@ async function startFromTemplate(id) {
   if (!(await finishActiveForNew())) return;
   state.route = {
     id: Date.now(), name: template.name, state: "active", started: Date.now(), ended: 0,
-    stops: template.items.map(item => ({
-      client: 0, name: item.name, address: item.address || "", clientNote: "",
+    stops: template.items.map(item => {
+      const client = (state.clients || []).find(c => (item.directoryId && c.id === item.directoryId) || (c.name === item.name && (!item.address || c.address === item.address))) || (state.clients || []).find(c => c.name === item.name);
+      return {
+      client: 0, name: item.name, address: item.address || "", lat: Number(client && client.lat) || 0, lon: Number(client && client.lon) || 0, clientNote: "",
       payment: "", status: "pending", missing: "", note: "", cash: 0,
       boxesLeft: 0, boxesBack: 0, tray25: 0, tray30: 0, night: -1, delivered: 0, stopped: 0,
       plannedCaixa: item.caixa || 0, plannedTela25: item.tela25 || 0, plannedTela30: item.tela30 || 0,
       loadedCaixa: item.caixa || 0, loadedTela25: item.tela25 || 0, loadedTela30: item.tela30 || 0
-    }))
+      };
+    })
   };
   state.view = "route"; state.stopIndex = -1; state.pending = true; save(); sync(); render();
 }
@@ -195,6 +198,25 @@ async function deleteTemplate(id) {
     if (response.status !== 204) throw new Error("HTTP " + response.status);
     state.templates = state.templates.filter(item => item.id !== id); save(); renderStart(); toast("Rota excluída.");
   } catch (error) { toast(error instanceof AuthError ? "Sessão expirada." : "Não foi possível excluir."); }
+}
+function navigationURLs(stop) {
+  const lat = Number(stop.lat || 0), lon = Number(stop.lon || 0);
+  const hasCoords = Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat !== 0 || lon !== 0);
+  const destination = hasCoords ? `${lat},${lon}` : String(stop.address || "").trim();
+  if (!destination) return null;
+  const google = "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + encodeURIComponent(destination);
+  const waze = hasCoords
+    ? "https://waze.com/ul?ll=" + encodeURIComponent(`${lat},${lon}`) + "&navigate=yes"
+    : "https://waze.com/ul?q=" + encodeURIComponent(destination) + "&navigate=yes";
+  return { google, waze };
+}
+function openNavigation(stop) {
+  const urls = navigationURLs(stop);
+  if (!urls) { toast("Este cliente não tem endereço nem localização."); return; }
+  $("nav-name").textContent = stop.name || "Cliente";
+  $("nav-waze").href = urls.waze;
+  $("nav-google").href = urls.google;
+  $("nav-dialog").showModal();
 }
 function routeLoadTotals() {
   const totals = {caixa: 0, tela25: 0, tela30: 0};
@@ -221,9 +243,9 @@ function renderRoute() {
     if (s.tray25) meta.push(`<span>${s.tray25} t25</span>`);
     if (s.tray30) meta.push(`<span>${s.tray30} t30</span>`);
     return `<article class="card stop ${status}">
-      <div class="stop-top"><div><h3>${i + 1}. ${esc(s.name)}</h3><p>${esc(s.address || "")}</p></div><span class="chip ${status}">${statusLabel(status)}</span></div>
+      <div class="stop-top"><div><h3><button class="client-link" type="button" data-nav="${i}">${i + 1}. ${esc(s.name)}</button></h3><p>${esc(s.address || "")}</p></div><span class="chip ${status}">${statusLabel(status)}</span></div>
       ${meta.length ? `<div class="stop-meta">${meta.join("")}</div>` : ""}
-      <button class="primary big-action" type="button" data-attend="${i}">${(status === "done" || status === "partial") ? "Corrigir" : (s.stopped ? "Retomar visita" : "Atender")}</button>
+      <div class="row" style="margin-top:8px"><button class="ghost" type="button" data-nav="${i}">Navegar</button><button class="primary grow" type="button" data-attend="${i}">${(status === "done" || status === "partial") ? "Corrigir" : (s.stopped ? "Retomar visita" : "Atender")}</button></div>
     </article>`;
   }).join("");
   $("main").innerHTML = `
@@ -240,6 +262,7 @@ function renderRoute() {
   document.querySelectorAll("[data-attend]").forEach(button => button.onclick = () => {
     state.stopIndex = Number(button.dataset.attend); state.view = "visit"; save(); render();
   });
+  document.querySelectorAll("[data-nav]").forEach(button => button.onclick = () => openNavigation(route.stops[Number(button.dataset.nav)]));
   document.querySelector("[data-finish-route]").onclick = finishRoute;
   document.querySelector("[data-refresh]").onclick = () => refresh(true);
   document.querySelector("[data-load]").onclick = () => { state.view = "load"; save(); renderLoad(); };
@@ -483,6 +506,7 @@ function renderVisit() {
       <p class="eyebrow">${stop.stopped ? "Visita em andamento" : "Parada"}</p>
       <h2>${esc(stop.name)}</h2>
       <p>${esc(stop.address || "")}</p>
+      <button class="ghost" type="button" data-nav-visit>Navegar — Waze / Google Maps</button>
       ${(stop.plannedCaixa || stop.plannedTela25 || stop.plannedTela30) ? `<p><b>Previsto:</b> ${Number(stop.plannedCaixa || 0)} cx · ${Number(stop.plannedTela25 || 0)} t25 · ${Number(stop.plannedTela30 || 0)} t30</p>` : ""}
       ${stop.stopped ? `<p><b>Chegada:</b> ${clock(stop.stopped)}${route.location ? " · localização salva" : ""}</p>` : ""}
       ${stop.stopped ? "" : '<button class="primary big-action" type="button" data-checkin>Cheguei</button>'}
@@ -538,6 +562,7 @@ function renderVisit() {
   document.querySelector("[data-later]").onclick = () => saveVisit(true);
   document.querySelector("[data-back]").onclick = () => { state.view = "route"; save(); render(); };
   document.querySelector("[data-catalog]").onclick = openCatalog;
+  document.querySelector("[data-nav-visit]").onclick = () => openNavigation(stop);
   $("visit-code").oninput = syncVisitProduct;
   $("visit-name").oninput = drawVisitSuggestions;
   $("visit-qty").addEventListener("focus", hideVisitSuggestions);
@@ -848,6 +873,7 @@ function bind() {
       $("login-error").textContent = error instanceof AuthError ? "Código inválido." : "Não foi possível conectar.";
     }
   };
+  $("nav-close").onclick = () => $("nav-dialog").close();
   $("client-save").onclick = saveClient;
   $("client-cancel").onclick = () => $("client-dialog").close();
   $("client-delete").onclick = deleteClient;
@@ -888,7 +914,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-14", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-15", { scope: "/motorista/", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();
