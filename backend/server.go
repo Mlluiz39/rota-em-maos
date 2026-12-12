@@ -107,6 +107,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/produtos", s.handleProducts)
 	mux.HandleFunc("/api/motorista/context", s.handleMotoristaContext)
 	mux.HandleFunc("/api/motorista/rotas", s.handleMotoristaTemplates)
+	mux.HandleFunc("/api/motorista/clientes", s.handleDriverClients)
+	mux.HandleFunc("/api/motorista/historico", s.handleMotoristaHistory)
 	mux.HandleFunc("/motorista", s.handleMotoristaShell)
 	mux.HandleFunc("/motorista/", s.handleMotoristaShell)
 	return securityHeaders(mux)

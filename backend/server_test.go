@@ -1011,3 +1011,56 @@ func TestRouteTemplatesAPI(t *testing.T) {
 		t.Fatalf("apagar template: %d", resp.StatusCode)
 	}
 }
+
+func TestDriverClientsAPI(t *testing.T) {
+	srv, _ := testServer(t)
+	create := `{"action":"create","name":"Padaria Central","address":"Rua A, 10","lat":-23.6,"lon":-46.4}`
+	resp := do(t, "POST", srv.URL+"/api/motorista/clientes", "key1", strings.NewReader(create))
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated || !bytes.Contains(body, []byte(`"name":"Padaria Central"`)) {
+		t.Fatalf("criar cliente: %d %s", resp.StatusCode, body)
+	}
+	var client directoryClient
+	if err := json.Unmarshal(body, &client); err != nil || client.ID == "" || client.Revision != 1 {
+		t.Fatalf("cliente retornado: %+v %v", client, err)
+	}
+	edit := `{"action":"edit","id":"` + client.ID + `","revision":1,"name":"Padaria Central 2","address":"Rua B, 20","lat":-23.7,"lon":-46.5}`
+	resp = do(t, "POST", srv.URL+"/api/motorista/clientes", "key1", strings.NewReader(edit))
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte(`"revision":2`)) {
+		t.Fatalf("editar cliente: %d %s", resp.StatusCode, body)
+	}
+	deleteBody := `{"action":"delete","id":"` + client.ID + `","revision":2}`
+	resp = do(t, "POST", srv.URL+"/api/motorista/clientes", "key1", strings.NewReader(deleteBody))
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("excluir cliente: %d", resp.StatusCode)
+	}
+}
+
+func TestHistoryAPI(t *testing.T) {
+	srv, _ := testServer(t)
+	resp := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("salvar rota: %d", resp.StatusCode)
+	}
+	list := do(t, "GET", srv.URL+"/api/motorista/historico", "key1", nil)
+	body, _ := io.ReadAll(list.Body)
+	list.Body.Close()
+	if list.StatusCode != http.StatusOK || !bytes.Contains(body, []byte(`"stops":2`)) {
+		t.Fatalf("histórico: %d %s", list.StatusCode, body)
+	}
+	var summaries []routeSummary
+	if err := json.Unmarshal(body, &summaries); err != nil || len(summaries) == 0 {
+		t.Fatalf("resumos: %v %v", summaries, err)
+	}
+	detail := do(t, "GET", srv.URL+"/api/motorista/historico?id="+fmt.Sprint(summaries[0].ID), "key1", nil)
+	body, _ = io.ReadAll(detail.Body)
+	detail.Body.Close()
+	if detail.StatusCode != http.StatusOK || !bytes.Contains(body, []byte(`"name":"Massas • Mauá"`)) {
+		t.Fatalf("detalhe: %d %s", detail.StatusCode, body)
+	}
+}

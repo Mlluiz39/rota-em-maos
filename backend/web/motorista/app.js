@@ -85,16 +85,18 @@ function render() {
   if (!state.token) { showLogin(); return; }
   if (state.view === "visit" && state.route && state.route.stops[state.stopIndex]) return renderVisit();
   if (state.view === "load" && state.route) return renderLoad();
+  if (state.view === "history") return renderHistory();
+  if (state.view === "history-detail") return renderHistoryDetail();
   if (state.route && state.route.state !== "done") { state.view = "route"; return renderRoute(); }
   renderStart();
 }
 function renderStart() {
   const clients = state.clients || [];
   const cards = clients.map((c, i) => `
-    <label class="check-row">
-      <input type="checkbox" name="client" value="${i}">
-      <span>${esc(c.name)}<small>${esc(c.address)}</small></span>
-    </label>`).join("");
+    <div class="check-row">
+      <label class="check-main"><input type="checkbox" name="client" value="${i}"><span>${esc(c.name)}<small>${esc(c.address)}</small></span></label>
+      <button class="ghost client-edit" type="button" data-edit-client="${i}">Editar</button>
+    </div>`).join("");
   const templates = (state.templates || []).map(t => `
     <div class="template-row">
       <div><strong>${esc(t.name)}</strong><small>${t.items.length} cliente(s)</small></div>
@@ -108,7 +110,7 @@ function renderStart() {
       <p>Marque os clientes que serão atendidos hoje.</p>
       <div class="field"><label>Nome da saída</label><input id="route-name" value="${esc(routeName())}" maxlength="80"></div>
       <input id="client-search" type="search" placeholder="Buscar cliente" autocomplete="off">
-      <div class="row" style="margin:8px 0"><button id="select-all" class="ghost small" type="button">Selecionar todos</button><button id="clear-all" class="ghost small" type="button">Limpar</button></div>
+      <div class="row" style="margin:8px 0"><button id="select-all" class="ghost small" type="button">Selecionar todos</button><button id="clear-all" class="ghost small" type="button">Limpar</button><button id="new-client" class="primary small" type="button">Novo cliente</button></div>
       <div id="client-list" class="check-list">${cards || '<div class="empty">Nenhum cliente no cadastro. Peça ao gestor para cadastrar no painel.</div>'}</div>
       <button id="start-route" class="primary big-action" type="button">Iniciar saída</button>
     </div>
@@ -119,6 +121,8 @@ function renderStart() {
   $("start-route").onclick = startRoute;
   document.querySelectorAll("[data-template]").forEach(button => button.onclick = () => startFromTemplate(Number(button.dataset.template)));
   document.querySelectorAll("[data-delete-template]").forEach(button => button.onclick = () => deleteTemplate(Number(button.dataset.deleteTemplate)));
+  document.querySelectorAll("[data-edit-client]").forEach(button => button.onclick = event => { event.preventDefault(); openClient(Number(button.dataset.editClient)); });
+  $("new-client").onclick = () => openClient(-1);
 }
 function filterClients() {
   const needle = $("client-search").value.trim().toLowerCase();
@@ -203,7 +207,7 @@ function renderRoute() {
       <p>${done} de ${route.stops.length} atendidos${route.started ? " · início " + clock(route.started) : ""}</p>
       <div class="progress"><span style="width:${percent}%"></span></div>
       <div class="stop-meta"><span><b>Carga:</b> ${load.caixa} cx · ${load.tela25} t25 · ${load.tela30} t30</span></div>
-      <div class="row" style="margin-top:8px"><button class="ghost" type="button" data-load>Carga do dia</button><button class="ghost" type="button" data-save-template>Salvar rota habitual</button><button class="ghost" type="button" data-refresh>Atualizar clientes</button><button class="danger" type="button" data-finish-route>Finalizar saída</button></div>
+      <div class="row" style="margin-top:8px"><button class="ghost" type="button" data-load>Carga do dia</button><button class="ghost" type="button" data-print-route>Imprimir / PDF</button><button class="ghost" type="button" data-save-template>Salvar rota habitual</button><button class="ghost" type="button" data-refresh>Atualizar clientes</button><button class="danger" type="button" data-finish-route>Finalizar saída</button></div>
     </div>
     ${cards}
     ${route.stops.length ? "" : '<div class="card"><div class="empty">Esta saída não tem paradas.</div></div>'}`;
@@ -213,10 +217,120 @@ function renderRoute() {
   document.querySelector("[data-finish-route]").onclick = finishRoute;
   document.querySelector("[data-refresh]").onclick = () => refresh(true);
   document.querySelector("[data-load]").onclick = () => { state.view = "load"; save(); renderLoad(); };
+  document.querySelector("[data-print-route]").onclick = () => printHistory(route);
   document.querySelector("[data-save-template]").onclick = openTemplate;
 }
 function stepper(id, value, label) {
   return `<div class="field"><label>${label}</label><div class="stepper"><button type="button" data-step="-1" data-target="${id}">−</button><input id="${id}" inputmode="numeric" value="${Number(value || 0)}"><button type="button" data-step="1" data-target="${id}">+</button></div></div>`;
+}
+function openClient(index) {
+  const client = index >= 0 ? state.clients[index] : null;
+  $("client-title").textContent = client ? "Editar cliente" : "Novo cliente";
+  $("client-id").value = client ? client.id : "";
+  $("client-revision").value = client ? client.revision : "";
+  $("client-name").value = client ? client.name : "";
+  $("client-address").value = client ? client.address : "";
+  $("client-lat").value = client && client.lat ? String(client.lat) : "";
+  $("client-lon").value = client && client.lon ? String(client.lon) : "";
+  $("client-delete").hidden = !client;
+  $("client-dialog").showModal();
+  setTimeout(() => $("client-name").focus(), 40);
+}
+async function saveClient() {
+  const id = $("client-id").value;
+  const name = $("client-name").value.trim();
+  const address = $("client-address").value.trim();
+  const lat = Number(String($("client-lat").value).replace(",", ".")) || 0;
+  const lon = Number(String($("client-lon").value).replace(",", ".")) || 0;
+  if (!name || !address) { toast("Informe o nome e o endereço."); return; }
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) { toast("Confira as coordenadas."); return; }
+  const payload = { action: id ? "edit" : "create", id, revision: Number($("client-revision").value || 0), name, address, lat, lon };
+  try {
+    const response = await api("/api/motorista/clientes", { method: "POST", body: JSON.stringify(payload) });
+    if (response.status === 409) { $("client-dialog").close(); await refresh(true); toast("O cadastro mudou. Atualizei a lista."); return; }
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const client = await response.json();
+    if (id) state.clients = state.clients.map(item => item.id === client.id ? client : item);
+    else state.clients = state.clients.concat(client);
+    state.clients.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    save(); $("client-dialog").close(); renderStart(); toast("Cliente salvo.");
+  } catch (error) { toast(error instanceof AuthError ? "Sessão expirada." : "Não foi possível salvar o cliente."); }
+}
+async function deleteClient() {
+  const id = $("client-id").value;
+  if (!id || !(await askConfirm("Excluir cliente?", "O cliente sairá do cadastro. As saídas já feitas serão preservadas."))) return;
+  const payload = { action: "delete", id, revision: Number($("client-revision").value || 0) };
+  try {
+    const response = await api("/api/motorista/clientes", { method: "POST", body: JSON.stringify(payload) });
+    if (response.status === 409) { $("client-dialog").close(); await refresh(true); toast("O cadastro mudou. Atualizei a lista."); return; }
+    if (response.status !== 204) throw new Error("HTTP " + response.status);
+    state.clients = state.clients.filter(item => item.id !== id);
+    save(); $("client-dialog").close(); renderStart(); toast("Cliente excluído.");
+  } catch (error) { toast(error instanceof AuthError ? "Sessão expirada." : "Não foi possível excluir o cliente."); }
+}
+function useClientLocation() {
+  if (!navigator.geolocation) { toast("Este navegador não informa a localização."); return; }
+  $("client-location").textContent = "Buscando...";
+  navigator.geolocation.getCurrentPosition(position => {
+    $("client-lat").value = position.coords.latitude.toFixed(6);
+    $("client-lon").value = position.coords.longitude.toFixed(6);
+    $("client-location").textContent = "Usar minha localização";
+  }, () => { $("client-location").textContent = "Usar minha localização"; toast("Não foi possível obter a localização."); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+}
+async function openHistory() {
+  state.view = "history"; state.history = []; save(); showApp();
+  try {
+    const response = await api("/api/motorista/historico");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    state.history = await response.json(); save(); renderHistory();
+  } catch (error) {
+    $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Voltar</button><div class="card"><h2>Histórico</h2><p>${error instanceof AuthError ? "Sessão expirada." : "Não foi possível carregar o histórico."}</p></div>`;
+    document.querySelector("[data-back]").onclick = () => { state.view = "route"; save(); render(); };
+  }
+}
+function renderHistory() {
+  if (!state.history) state.history = [];
+  const cards = state.history.map(item => `<button type="button" class="card history-row" data-history="${item.id}">
+    <div><strong>${esc(item.name || "Saída")}</strong><small>${dateTime(item.started || item.updated)} · ${item.done}/${item.stops} atendidos</small></div>
+    <span class="chip ${item.state === "done" ? "done" : "pending"}">${item.state === "done" ? "Finalizada" : "Em andamento"}</span>
+  </button>`).join("");
+  $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Voltar</button>
+    <div class="card"><p class="eyebrow">Histórico</p><h2>Saídas anteriores</h2><p>Últimas 50 saídas deste aparelho.</p></div>
+    ${cards || '<div class="card"><div class="empty">Nenhuma saída registrada.</div></div>'}`;
+  document.querySelector("[data-back]").onclick = () => { state.view = state.route && state.route.state !== "done" ? "route" : "start"; save(); render(); };
+  document.querySelectorAll("[data-history]").forEach(button => button.onclick = () => openHistoryDetail(Number(button.dataset.history)));
+}
+async function openHistoryDetail(id) {
+  try {
+    const response = await api("/api/motorista/historico?id=" + id);
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    state.historyRoute = await response.json(); state.view = "history-detail"; save(); render();
+  } catch (_) { toast("Não foi possível abrir a saída."); }
+}
+function renderHistoryDetail() {
+  const route = state.historyRoute;
+  if (!route) { state.view = "history"; return renderHistory(); }
+  const cards = (route.stops || []).map((s, i) => {
+    const details = [];
+    if (s.payment) details.push(esc(s.payment));
+    if (s.cash) details.push(money(s.cash));
+    if (s.boxesLeft) details.push(`${s.boxesLeft} cx deixadas`);
+    if (s.boxesBack) details.push(`${s.boxesBack} cx recolhidas`);
+    if (s.tray25) details.push(`${s.tray25} t25`);
+    if (s.tray30) details.push(`${s.tray30} t30`);
+    if (s.missing) details.push("Faltou: " + esc(s.missing));
+    return `<div class="card stop ${s.status || "pending"}"><div class="stop-top"><div><h3>${i + 1}. ${esc(s.name)}</h3><p>${esc(s.address || "")}</p></div><span class="chip ${s.status || "pending"}">${statusLabel(s.status)}</span></div><div class="stop-meta">${details.map(d => `<span>${d}</span>`).join("")}</div></div>`;
+  }).join("");
+  $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Histórico</button>
+    <div class="card"><p class="eyebrow">Saída ${route.state === "done" ? "finalizada" : "em andamento"}</p><h2>${esc(route.name)}</h2><p>${dateTime(route.started)}${route.ended ? " → " + dateTime(route.ended) : ""}</p><button class="primary" type="button" data-print>Imprimir / PDF</button></div>
+    ${cards}`;
+  document.querySelector("[data-back]").onclick = () => { state.view = "history"; save(); renderHistory(); };
+  document.querySelector("[data-print]").onclick = () => printHistory(route);
+}
+function printHistory(route) {
+  const rows = (route.stops || []).map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)}<br><small>${esc(s.address || "")}</small></td><td>${statusLabel(s.status)}</td><td>${s.payment ? esc(s.payment) : "—"}</td><td>${s.cash ? money(s.cash) : "—"}</td><td>${s.boxesLeft || 0} / ${s.boxesBack || 0}</td><td>${s.tray25 || 0} / ${s.tray30 || 0}</td><td>${esc(s.note || "")}</td></tr>`).join("");
+  $("print-area").innerHTML = `<div class="print-doc"><p class="eyebrow">SaintDeni Rotas</p><h1>${esc(route.name)}</h1><p>${dateTime(route.started)}${route.ended ? " — " + dateTime(route.ended) : ""}</p><table><thead><tr><th>#</th><th>Cliente</th><th>Status</th><th>Pagamento</th><th>Dinheiro</th><th>Caixas deix./rec.</th><th>Telas 25/30</th><th>Obs.</th></tr></thead><tbody>${rows}</tbody></table><p class="print-foot">Gerado pela PWA SaintDeni Rotas</p></div>`;
+  window.print();
 }
 function renderLoad() {
   const route = state.route;
@@ -520,6 +634,11 @@ function bind() {
       $("login-error").textContent = error instanceof AuthError ? "Código inválido." : "Não foi possível conectar.";
     }
   };
+  $("client-save").onclick = saveClient;
+  $("client-cancel").onclick = () => $("client-dialog").close();
+  $("client-delete").onclick = deleteClient;
+  $("client-location").onclick = useClientLocation;
+  $("history").onclick = openHistory;
   $("template-save").onclick = saveTemplate;
   $("template-cancel").onclick = () => $("template-dialog").close();
   $("backup").onclick = () => { $("backup-dialog").showModal(); };

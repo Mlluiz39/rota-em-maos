@@ -39,6 +39,7 @@
     </div>
     <div class="head-actions">
       <button id="install" class="small" type="button" hidden>Instalar</button>
+      <button id="history" class="small" type="button">Histórico</button>
       <button id="backup" class="small" type="button">Backup</button>
       <button id="sync" class="small" type="button">Sincronizar</button>
       <button id="logout" class="small" type="button">Sair</button>
@@ -48,6 +49,7 @@
   <main id="main"></main>
   <div id="toast" class="toast" hidden></div>
 </div>
+<div id="print-area"></div>
 
 <dialog id="confirm-dialog">
   <form method="dialog">
@@ -64,6 +66,24 @@
   <div class="dialog-head"><h2>Produto que faltou</h2><button id="catalog-close" class="ghost small" type="button">Fechar</button></div>
   <input id="catalog-search" type="search" placeholder="Buscar produto ou código" autocomplete="off">
   <div id="catalog-list" class="catalog-list"></div>
+</dialog>
+
+<dialog id="client-dialog">
+  <h2 id="client-title">Novo cliente</h2>
+  <div class="field"><label>Nome</label><input id="client-name" maxlength="160" autocomplete="organization"></div>
+  <div class="field"><label>Endereço</label><input id="client-address" maxlength="500" autocomplete="street-address"></div>
+  <div class="grid2">
+    <div class="field"><label>Latitude</label><input id="client-lat" inputmode="decimal" placeholder="-23.0000"></div>
+    <div class="field"><label>Longitude</label><input id="client-lon" inputmode="decimal" placeholder="-46.0000"></div>
+  </div>
+  <button id="client-location" class="ghost" type="button">Usar minha localização</button>
+  <input id="client-id" type="hidden">
+  <input id="client-revision" type="hidden">
+  <div class="dialog-actions">
+    <button id="client-delete" class="danger" type="button" hidden>Excluir</button>
+    <button id="client-cancel" class="ghost" type="button">Cancelar</button>
+    <button id="client-save" class="primary" type="button">Salvar</button>
+  </div>
 </dialog>
 
 <dialog id="template-dialog">
