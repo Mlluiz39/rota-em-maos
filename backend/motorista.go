@@ -104,5 +104,17 @@ func (s *Server) handleMotoristaShell(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/motorista/manifest.webmanifest" {
 		w.Header().Set("Content-Type", "application/manifest+json; charset=utf-8")
 	}
+	// A PWA precisa atualizar assim que o backend publicar uma versão nova.
+	// Sem isso, Cloudflare/browser podem manter HTML/JS antigos por horas.
+	switch {
+	case r.URL.Path == "/motorista/", r.URL.Path == "/motorista/index.html",
+		r.URL.Path == "/motorista/app.js", r.URL.Path == "/motorista/app.css",
+		r.URL.Path == "/motorista/sw.js", r.URL.Path == "/motorista/manifest.webmanifest":
+		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+		w.Header().Set("Pragma", "no-cache")
+		w.Header().Set("Expires", "0")
+	default:
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+	}
 	http.StripPrefix("/motorista/", http.FileServer(http.FS(sub))).ServeHTTP(w, r)
 }

@@ -658,6 +658,13 @@ function bind() {
   setInterval(() => { if (state.pending && navigator.onLine) sync(); }, 30000);
 }
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/motorista/sw.js", { scope: "/motorista/" }).catch(() => {});
+if ("serviceWorker" in navigator) {
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!refreshing) { refreshing = true; location.reload(); }
+  });
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-2", { scope: "/motorista/", updateViaCache: "none" })
+    .then(registration => registration.update()).catch(() => {});
+}
 bind();
 if (state.token) { refresh(false); } else { showLogin(""); }

@@ -1,8 +1,8 @@
-const CACHE = "saintdeni-motorista-v2";
+const CACHE = "saintdeni-motorista-v5";
 const SHELL = [
   "/motorista/",
-  "/motorista/app.css",
-  "/motorista/app.js",
+  "/motorista/app.css?v=20261212-2",
+  "/motorista/app.js?v=20261212-2",
   "/motorista/manifest.webmanifest",
   "/motorista/icon-192.png",
   "/motorista/icon-512.png"
@@ -14,8 +14,11 @@ self.addEventListener("install", event => {
 
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: "window" }))
+      .then(clients => Promise.all(clients.map(client => client.navigate(client.url).catch(() => {}))))
   );
 });
 
