@@ -11,7 +11,7 @@
 <link rel="manifest" href="/motorista/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/motorista/icon-192.png">
 <link rel="icon" href="/motorista/icon-192.png">
-<link rel="stylesheet" href="/motorista/app.css?v=20261212-8">
+<link rel="stylesheet" href="/motorista/app.css?v=20261212-9">
 <title>SaintDeni Rotas · Motorista</title>
 </head>
 <body>
@@ -65,9 +65,18 @@
 </dialog>
 
 <dialog id="catalog-dialog">
-  <div class="dialog-head"><h2>Produto que faltou</h2><button id="catalog-close" class="ghost small" type="button">Fechar</button></div>
-  <p class="catalog-help">Escolha o produto e a quantidade que faltou.</p>
-  <div class="catalog-qty"><label for="catalog-qty">Quantidade</label><input id="catalog-qty" type="number" inputmode="numeric" min="1" step="1" value="1"><span>unidade</span></div>
+  <div class="dialog-head"><h2>Qual produto faltou?</h2><button id="catalog-close" class="ghost small" type="button">Fechar</button></div>
+  <div class="manual-missing">
+    <p class="section-label">Digitar o item</p>
+    <div class="manual-grid">
+      <div class="field"><label for="missing-code">Código</label><input id="missing-code" inputmode="numeric" placeholder="Ex.: 123"></div>
+      <div class="field"><label for="missing-name">Nome do produto</label><input id="missing-name" maxlength="160" placeholder="Ex.: Pão francês"></div>
+      <div class="field"><label for="missing-qty">Quantidade</label><input id="missing-qty" inputmode="decimal" value="1"></div>
+    </div>
+    <button id="add-missing" class="primary" type="button">Adicionar falta</button>
+  </div>
+  <p class="catalog-help">Ou escolha um produto do catálogo do servidor.</p>
+  <div class="catalog-qty"><label for="catalog-qty">Quantidade do catálogo</label><input id="catalog-qty" type="number" inputmode="numeric" min="1" step="1" value="1"><span id="catalog-unit">unidade</span></div>
   <input id="catalog-search" type="search" placeholder="Buscar produto ou código" autocomplete="off">
   <div id="catalog-list" class="catalog-list"></div>
 </dialog>
@@ -106,6 +115,6 @@
   </div>
 </dialog>
 
-<script src="/motorista/app.js?v=20261212-8"></script>
+<script src="/motorista/app.js?v=20261212-9"></script>
 </body>
 </html>

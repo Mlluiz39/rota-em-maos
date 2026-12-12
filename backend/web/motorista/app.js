@@ -506,7 +506,7 @@ function renderVisit() {
     </div>
     <div class="form-section">
       <h2>Faltas e observações</h2>
-      <div class="row" style="margin-bottom:8px"><button class="ghost small" type="button" data-catalog>Escolher produto do catálogo</button></div>
+      <div class="row" style="margin-bottom:8px"><button class="ghost small" type="button" data-catalog>Faltou item</button></div>
       <div class="field"><label>Itens faltantes</label><textarea id="missing" placeholder="Produto e quantidade">${esc(stop.missing || "")}</textarea></div>
       <div class="field"><label>Observação do cliente</label><input id="clientNote" value="${esc(stop.clientNote || "")}" placeholder="Portão, referência..."></div>
       <div class="field"><label>Observação da entrega</label><textarea id="note" placeholder="Ex.: deixei na portaria">${esc(stop.note || "")}</textarea></div>
@@ -675,9 +675,46 @@ function openCatalog() {
   drawCatalog("");
   $("catalog-search").value = "";
   $("catalog-qty").value = "1";
+  $("missing-code").value = "";
+  $("missing-name").value = "";
+  $("missing-qty").value = "1";
   $("catalog-search").oninput = () => drawCatalog($("catalog-search").value);
   dialog.showModal();
   setTimeout(() => $("catalog-search").focus(), 40);
+}
+function missingQuantity() {
+  const value = Number(String($("missing-qty").value || "").replace(",", "."));
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+function missingProductCode() {
+  return String($("missing-code").value || "").replace(/\D/g, "");
+}
+function syncManualProduct() {
+  const code = missingProductCode();
+  const product = code ? (state.products || []).find(item => String(item.code) === code) : null;
+  $("catalog-unit").textContent = product ? product.unit : "unidade";
+  if (product && !$("missing-name").value.trim()) $("missing-name").value = product.name;
+}
+function formatMissingQuantity(value) {
+  return String(value).replace(".", ",");
+}
+function addManualMissing() {
+  const code = missingProductCode();
+  const product = code ? (state.products || []).find(item => String(item.code) === code) : null;
+  const name = $("missing-name").value.trim() || (product ? product.name : "");
+  const quantity = missingQuantity();
+  if (!name) { toast("Informe o nome ou o código do produto."); return; }
+  if (!quantity) { toast("Informe uma quantidade maior que zero."); return; }
+  const unit = product ? product.unit : "UN";
+  const suffix = code ? " [#" + code + "]" : "";
+  const line = formatMissingQuantity(quantity) + " " + unit + " × " + name + suffix;
+  const field = $("missing");
+  const lines = field.value ? field.value.split("\n") : [];
+  const at = lines.findIndex(item => item.endsWith(suffix) && suffix);
+  if (at >= 0) lines[at] = line; else lines.push(line);
+  field.value = lines.join("\n");
+  $("catalog-dialog").close();
+  toast("Falta adicionada.");
 }
 function drawCatalog(query) {
   const needle = query.trim().toLowerCase();
@@ -735,6 +772,8 @@ function bind() {
     if (await askConfirm("Sair do app?", "Você precisará do código do aparelho para entrar novamente.")) clearSession("");
   };
   $("catalog-close").onclick = () => $("catalog-dialog").close();
+  $("add-missing").onclick = addManualMissing;
+  $("missing-code").oninput = syncManualProduct;
   window.addEventListener("online", () => { updateConnection(); if (state.pending) sync(); });
   window.addEventListener("offline", updateConnection);
   window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installPrompt = event; $("install").hidden = false; });
@@ -754,7 +793,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-8", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-9", { scope: "/motorista/", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();
