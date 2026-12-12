@@ -98,7 +98,7 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	data := pairData{Address: requestAddress(r), MotoristaURL: requestAddress(r) + "/motorista/"}
+	data := pairData{Address: requestAddress(r), MotoristaURL: requestAddress(r) + "/app/"}
 	for _, name := range names {
 		data.Devices = append(data.Devices, pairDevice{Name: name, Code: codes[name]})
 	}

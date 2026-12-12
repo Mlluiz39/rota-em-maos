@@ -76,7 +76,7 @@ O APK é assinado com a chave de teste `signing/test-debug.keystore`, para permi
 
 O motorista pode usar pelo navegador, sem instalar APK:
 
-**https://painel.saintdenialimentos.com.br/motorista/**
+**https://painel.saintdenialimentos.com.br/app/**
 
 No iPhone, use Safari → Compartilhar → **Adicionar à Tela de Início**. No Android, use o menu do Chrome → **Instalar aplicativo**.
 

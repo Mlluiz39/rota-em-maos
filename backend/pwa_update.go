@@ -34,7 +34,7 @@ a{display:inline-block;background:#003629;color:#fff;text-decoration:none;border
 <main>
 <h1>Atualizando o app</h1>
 <p>Limpando a versão antiga e abrindo a PWA atualizada. Seus clientes, rotas e visitas salvos não serão apagados.</p>
-<a id="go" href="/motorista/?v=20261212-9">Abrir app atualizado</a>
+<a id="go" href="/app/">Abrir app atualizado</a>
 </main>
 <script>
 (async function(){
@@ -50,7 +50,7 @@ a{display:inline-block;background:#003629;color:#fff;text-decoration:none;border
       await Promise.all(keys.map(function(key){ return caches.delete(key); }));
     }
   } catch (e) {}
-  window.location.replace("/motorista/?v=20261212-9");
+  window.location.replace("/app/");
 })();
 </script>
 </body>
