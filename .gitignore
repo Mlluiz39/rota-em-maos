@@ -25,3 +25,6 @@ example/
 
 # lista comercial local; não versionar
 lista de produtos.pdf
+
+# backups com dados de clientes
+saintdeni-rotas-backup*.json
