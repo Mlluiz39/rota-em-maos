@@ -1,0 +1,391 @@
+"use strict";
+
+const LS = "saintdeni.motorista.v1";
+const $ = (id) => document.getElementById(id);
+let state = load();
+let installPrompt = null;
+
+function load() {
+  try {
+    const value = JSON.parse(localStorage.getItem(LS) || "{}");
+    return Object.assign({
+      token: "", device: "", route: null, clients: [], products: [],
+      pending: false, lastSync: 0, view: "", stopIndex: -1
+    }, value);
+  } catch (_) {
+    return { token: "", device: "", route: null, clients: [], products: [], pending: false, lastSync: 0, view: "", stopIndex: -1 };
+  }
+}
+function save() {
+  try { localStorage.setItem(LS, JSON.stringify(state)); } catch (_) { toast("Armazenamento cheio. Sincronize para liberar espaço."); }
+}
+function esc(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function money(cents) {
+  const n = Number(cents || 0) / 100;
+  return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+function number(value) { const n = parseInt(value, 10); return Number.isFinite(n) && n > 0 ? n : 0; }
+function cents(value) {
+  const text = String(value || "").trim().replace(/\./g, "").replace(",", ".");
+  const n = Number(text);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
+}
+function dateTime(ms) {
+  if (!ms) return "";
+  return new Date(Number(ms)).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+function clock(ms) { return ms ? new Date(Number(ms)).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""; }
+function statusLabel(status) {
+  return ({pending:"Pendente", done:"Entregue", partial:"Parcial", later:"Voltar depois", closed:"Fechado", failed:"Não entregue"})[status] || "Pendente";
+}
+function routeName() {
+  return "Entregas • " + new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+}
+function toast(text) {
+  const node = $("toast");
+  node.textContent = text;
+  node.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { node.hidden = true; }, 3200);
+}
+class AuthError extends Error {}
+
+async function api(path, options = {}) {
+  const headers = Object.assign({}, options.headers || {});
+  if (state.token) headers.Authorization = "Bearer " + state.token;
+  if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+  const response = await fetch(path, Object.assign({}, options, { headers }));
+  if (response.status === 401) throw new AuthError("Não autorizado");
+  return response;
+}
+
+function showLogin(message) {
+  $("app").hidden = true;
+  $("login").hidden = false;
+  $("login-error").textContent = message || "";
+  setTimeout(() => $("code").focus(), 50);
+}
+function showApp() {
+  $("login").hidden = true;
+  $("app").hidden = false;
+  $("device-label").textContent = state.device || "Motorista";
+  updateConnection();
+  render();
+}
+function updateConnection() {
+  $("offline").hidden = navigator.onLine;
+  const label = state.pending ? "Pendente" : (state.lastSync ? "Sincronizado" : "Sincronizar");
+  $("sync").textContent = label;
+  $("sync").classList.toggle("pending", state.pending);
+}
+function render() {
+  updateConnection();
+  if (!state.token) { showLogin(); return; }
+  if (state.view === "visit" && state.route && state.route.stops[state.stopIndex]) return renderVisit();
+  if (state.route && state.route.state !== "done") { state.view = "route"; return renderRoute(); }
+  renderStart();
+}
+function renderStart() {
+  const clients = state.clients || [];
+  const cards = clients.map((c, i) => `
+    <label class="check-row">
+      <input type="checkbox" name="client" value="${i}">
+      <span>${esc(c.name)}<small>${esc(c.address)}</small></span>
+    </label>`).join("");
+  $("main").innerHTML = `
+    <div class="card">
+      <p class="eyebrow">Nova saída</p>
+      <h2>Escolher clientes</h2>
+      <p>Marque os clientes que serão atendidos hoje.</p>
+      <div class="field"><label>Nome da saída</label><input id="route-name" value="${esc(routeName())}" maxlength="80"></div>
+      <input id="client-search" type="search" placeholder="Buscar cliente" autocomplete="off">
+      <div class="row" style="margin:8px 0"><button id="select-all" class="ghost small" type="button">Selecionar todos</button><button id="clear-all" class="ghost small" type="button">Limpar</button></div>
+      <div id="client-list" class="check-list">${cards || '<div class="empty">Nenhum cliente no cadastro. Peça ao gestor para cadastrar no painel.</div>'}</div>
+      <button id="start-route" class="primary big-action" type="button">Iniciar saída</button>
+    </div>
+    <div class="card"><p class="eyebrow">Instalação</p><h3>Use como aplicativo</h3><p>No iPhone: Safari → Compartilhar → Adicionar à Tela de Início. No Android: menu do Chrome → Instalar aplicativo.</p></div>`;
+  $("client-search").oninput = filterClients;
+  $("select-all").onclick = () => document.querySelectorAll('input[name="client"]').forEach(item => { item.checked = true; });
+  $("clear-all").onclick = () => document.querySelectorAll('input[name="client"]').forEach(item => { item.checked = false; });
+  $("start-route").onclick = startRoute;
+}
+function filterClients() {
+  const needle = $("client-search").value.trim().toLowerCase();
+  document.querySelectorAll("#client-list .check-row").forEach(row => {
+    row.hidden = needle && !row.textContent.toLowerCase().includes(needle);
+  });
+}
+function startRoute() {
+  const selected = Array.from(document.querySelectorAll('input[name="client"]:checked')).map(item => state.clients[Number(item.value)]).filter(Boolean);
+  if (!selected.length) { toast("Marque pelo menos um cliente."); return; }
+  const name = $("route-name").value.trim() || routeName();
+  state.route = {
+    id: Date.now(), name, state: "active", started: Date.now(), ended: 0,
+    stops: selected.map(c => ({
+      client: 0, name: c.name, address: c.address || "", clientNote: "",
+      payment: "", status: "pending", missing: "", note: "", cash: 0,
+      boxesLeft: 0, boxesBack: 0, tray25: 0, tray30: 0, night: -1,
+      delivered: 0, stopped: 0
+    }))
+  };
+  state.view = "route"; state.stopIndex = -1; state.pending = true; save(); sync(); render();
+}
+function renderRoute() {
+  const route = state.route;
+  if (!route) { state.view = "start"; return renderStart(); }
+  const done = route.stops.filter(s => s.status === "done" || s.status === "partial").length;
+  const percent = route.stops.length ? Math.round(done * 100 / route.stops.length) : 0;
+  const cards = route.stops.map((s, i) => {
+    const status = s.status || "pending";
+    const meta = [];
+    if (s.payment) meta.push(`<span>${esc(s.payment)}</span>`);
+    if (s.cash) meta.push(`<span><b>${money(s.cash)}</b></span>`);
+    if (s.boxesLeft) meta.push(`<span>${s.boxesLeft} cx deixadas</span>`);
+    if (s.boxesBack) meta.push(`<span>${s.boxesBack} cx recolhidas</span>`);
+    if (s.tray25) meta.push(`<span>${s.tray25} t25</span>`);
+    if (s.tray30) meta.push(`<span>${s.tray30} t30</span>`);
+    return `<article class="card stop ${status}">
+      <div class="stop-top"><div><h3>${i + 1}. ${esc(s.name)}</h3><p>${esc(s.address || "")}</p></div><span class="chip ${status}">${statusLabel(status)}</span></div>
+      ${meta.length ? `<div class="stop-meta">${meta.join("")}</div>` : ""}
+      <button class="primary big-action" type="button" data-attend="${i}">${(status === "done" || status === "partial") ? "Corrigir" : (s.stopped ? "Retomar visita" : "Atender")}</button>
+    </article>`;
+  }).join("");
+  $("main").innerHTML = `
+    <div class="card">
+      <p class="eyebrow">Saída em andamento</p>
+      <h2>${esc(route.name)}</h2>
+      <p>${done} de ${route.stops.length} atendidos${route.started ? " · início " + clock(route.started) : ""}</p>
+      <div class="progress"><span style="width:${percent}%"></span></div>
+      <div class="row"><button class="ghost" type="button" data-refresh>Atualizar clientes</button><button class="danger" type="button" data-finish-route>Finalizar saída</button></div>
+    </div>
+    ${cards}
+    ${route.stops.length ? "" : '<div class="card"><div class="empty">Esta saída não tem paradas.</div></div>'}`;
+  document.querySelectorAll("[data-attend]").forEach(button => button.onclick = () => {
+    state.stopIndex = Number(button.dataset.attend); state.view = "visit"; save(); render();
+  });
+  document.querySelector("[data-finish-route]").onclick = finishRoute;
+  document.querySelector("[data-refresh]").onclick = () => refresh(true);
+}
+function stepper(id, value, label) {
+  return `<div class="field"><label>${label}</label><div class="stepper"><button type="button" data-step="-1" data-target="${id}">−</button><input id="${id}" inputmode="numeric" value="${Number(value || 0)}"><button type="button" data-step="1" data-target="${id}">+</button></div></div>`;
+}
+function renderVisit() {
+  const route = state.route;
+  const stop = route.stops[state.stopIndex];
+  if (!stop) { state.view = "route"; return renderRoute(); }
+  const payment = stop.payment || "";
+  $("main").innerHTML = `
+    <button class="ghost small" type="button" data-back>← Voltar</button>
+    <div class="card">
+      <p class="eyebrow">${stop.stopped ? "Visita em andamento" : "Parada"}</p>
+      <h2>${esc(stop.name)}</h2>
+      <p>${esc(stop.address || "")}</p>
+      ${stop.stopped ? `<p><b>Chegada:</b> ${clock(stop.stopped)}${route.location ? " · localização salva" : ""}</p>` : ""}
+      ${stop.stopped ? "" : '<button class="primary big-action" type="button" data-checkin>Cheguei</button>'}
+    </div>
+    <div class="tabbar"><button type="button" data-tab="left" class="active">Deixei</button><button type="button" data-tab="right">Recolhi</button></div>
+    <div id="tab-left" class="form-section">
+      <h2>O que você deixou</h2>
+      ${stepper("boxesLeft", stop.boxesLeft, "Caixas")}
+      ${stepper("tray25", stop.tray25, "Telas de 25")}
+      ${stepper("tray30", stop.tray30, "Telas de 30")}
+    </div>
+    <div id="tab-right" class="form-section" hidden>
+      <h2>O que você recolheu</h2>
+      ${stepper("boxesBack", stop.boxesBack, "Caixas recolhidas")}
+      <div class="field"><label>Recolheu telas da noite?</label><select id="night"><option value="-1"${stop.night === -1 ? " selected" : ""}>Não informado</option><option value="0"${stop.night === 0 ? " selected" : ""}>Não</option><option value="1"${stop.night === 1 ? " selected" : ""}>Sim</option></select></div>
+    </div>
+    <div class="form-section">
+      <h2>Pagamento</h2>
+      <div class="field"><label>Forma de pagamento</label><select id="payment"><option value=""${payment === "" ? " selected" : ""}>Não informado</option><option value="Dinheiro"${payment === "Dinheiro" ? " selected" : ""}>Dinheiro</option><option value="PIX"${payment === "PIX" ? " selected" : ""}>PIX</option><option value="Boleto"${payment === "Boleto" ? " selected" : ""}>Boleto</option></select></div>
+      <div class="field" id="cash-field"><label>Dinheiro recebido (R$)</label><input id="cash" inputmode="decimal" value="${stop.cash ? (stop.cash / 100).toFixed(2).replace(".", ",") : ""}" placeholder="0,00"></div>
+    </div>
+    <div class="form-section">
+      <h2>Faltas e observações</h2>
+      <div class="row" style="margin-bottom:8px"><button class="ghost small" type="button" data-catalog>Escolher produto do catálogo</button></div>
+      <div class="field"><label>Itens faltantes</label><textarea id="missing" placeholder="Produto e quantidade">${esc(stop.missing || "")}</textarea></div>
+      <div class="field"><label>Observação do cliente</label><input id="clientNote" value="${esc(stop.clientNote || "")}" placeholder="Portão, referência..."></div>
+      <div class="field"><label>Observação da entrega</label><textarea id="note" placeholder="Ex.: deixei na portaria">${esc(stop.note || "")}</textarea></div>
+      <button class="primary big-action" type="button" data-save>Finalizar visita</button>
+      <button class="ghost big-action" type="button" data-later>Voltar depois</button>
+    </div>`;
+  document.querySelectorAll("[data-step]").forEach(button => button.onclick = () => {
+    const target = $(button.dataset.target);
+    target.value = Math.max(0, number(target.value) + Number(button.dataset.step));
+  });
+  document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () => {
+    document.querySelectorAll("[data-tab]").forEach(item => item.classList.toggle("active", item === button));
+    $("tab-left").hidden = button.dataset.tab !== "left";
+    $("tab-right").hidden = button.dataset.tab !== "right";
+  });
+  $("payment").onchange = updateCash;
+  updateCash();
+  document.querySelector("[data-checkin]")?.addEventListener("click", checkin);
+  document.querySelector("[data-save]").onclick = () => saveVisit(false);
+  document.querySelector("[data-later]").onclick = () => saveVisit(true);
+  document.querySelector("[data-back]").onclick = () => { state.view = "route"; save(); render(); };
+  document.querySelector("[data-catalog]").onclick = openCatalog;
+}
+function updateCash() {
+  const field = $("cash-field");
+  field.hidden = $("payment").value !== "Dinheiro";
+}
+function readVisit() {
+  return {
+    boxesLeft: number($("boxesLeft").value),
+    boxesBack: number($("boxesBack").value),
+    tray25: number($("tray25").value),
+    tray30: number($("tray30").value),
+    night: Number($("night").value),
+    payment: $("payment").value,
+    cash: $("payment").value === "Dinheiro" ? cents($("cash").value) : 0,
+    missing: $("missing").value.trim(),
+    clientNote: $("clientNote").value.trim(),
+    note: $("note").value.trim()
+  };
+}
+function saveVisit(later) {
+  const stop = state.route.stops[state.stopIndex];
+  if (!stop) return;
+  Object.assign(stop, readVisit());
+  stop.delivered = later ? 0 : Date.now();
+  stop.status = later ? "later" : (stop.missing ? "partial" : "done");
+  if (!later && !stop.stopped) stop.stopped = stop.delivered;
+  state.pending = true; save();
+  state.view = "route"; state.stopIndex = -1; sync(); render();
+  toast(later ? "Visita deixada para depois." : "Visita salva.");
+}
+function checkin() {
+  const stop = state.route.stops[state.stopIndex];
+  if (!stop) return;
+  stop.stopped = Date.now();
+  state.pending = true; save(); updateConnection();
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(position => {
+      state.route.location = {
+        lat: position.coords.latitude, lon: position.coords.longitude, time: Date.now()
+      };
+      state.pending = true; save(); sync();
+      toast("Chegada registrada com localização.");
+      render();
+    }, () => { sync(); render(); toast("Chegada registrada."); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
+  } else {
+    sync(); render(); toast("Chegada registrada.");
+  }
+}
+async function finishRoute() {
+  if (!(await askConfirm("Finalizar saída?", "Depois de finalizar, esta saída não poderá mais ser alterada neste aparelho."))) return;
+  state.route.state = "done";
+  state.route.ended = Date.now();
+  state.pending = true; save(); state.view = "start"; sync(); render();
+  toast("Saída finalizada.");
+}
+async function sync(manual) {
+  if (!state.token || !state.route) return;
+  if (!navigator.onLine) { state.pending = true; save(); updateConnection(); if (manual) toast("Sem internet. Dados salvos neste aparelho."); return; }
+  try {
+    const response = await api("/api/rota", { method: "POST", body: JSON.stringify(state.route) });
+    if (response.status !== 204) throw new Error("HTTP " + response.status);
+    state.pending = false; state.lastSync = Date.now(); save(); updateConnection();
+    if (manual) toast("Dados sincronizados.");
+  } catch (error) {
+    if (error instanceof AuthError) { clearSession("Sessão expirada. Entre novamente.", true); return; }
+    state.pending = true; save(); updateConnection();
+    if (manual) toast("Não foi possível sincronizar. Vou tentar de novo.");
+  }
+}
+async function refresh(manual) {
+  try {
+    const response = await api("/api/motorista/context");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    state.device = data.device || state.device;
+    state.clients = data.clients || [];
+    state.products = data.products || [];
+    if (!state.route || !state.pending) state.route = data.route || null;
+    if (!state.view || state.view === "") state.view = state.route && state.route.state !== "done" ? "route" : "start";
+    save(); showApp();
+    if (state.pending) sync();
+    if (manual) toast("Dados atualizados.");
+  } catch (error) {
+    if (error instanceof AuthError) { clearSession("Código inválido ou sessão expirada.", true); return; }
+    if (state.route && state.token) { showApp(); if (manual) toast("Offline. Mostrando os dados salvos."); }
+    else showLogin("Não foi possível conectar. Confira a internet e o código.");
+  }
+}
+function clearSession(message, keepData) {
+  const route = keepData ? state.route : null;
+  const pending = keepData ? state.pending : false;
+  state = { token: "", device: "", route, clients: [], products: [], pending, lastSync: 0, view: "", stopIndex: -1 };
+  save(); showLogin(message || "");
+}
+async function askConfirm(title, message) {
+  const dialog = $("confirm-dialog");
+  $("confirm-title").textContent = title;
+  $("confirm-message").textContent = message;
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true });
+  });
+}
+function openCatalog() {
+  const dialog = $("catalog-dialog");
+  drawCatalog("");
+  $("catalog-search").value = "";
+  $("catalog-search").oninput = () => drawCatalog($("catalog-search").value);
+  dialog.showModal();
+  setTimeout(() => $("catalog-search").focus(), 40);
+}
+function drawCatalog(query) {
+  const needle = query.trim().toLowerCase();
+  const items = (state.products || []).filter(p => !needle || (p.name + " " + p.code).toLowerCase().includes(needle)).slice(0, 80);
+  $("catalog-list").innerHTML = items.map(p => `<button type="button" class="catalog-item" data-product="${p.code}">${esc(p.name)}<small>${esc(p.unit)} · código ${p.code}</small></button>`).join("") || '<div class="empty">Nenhum produto encontrado.</div>';
+  document.querySelectorAll("[data-product]").forEach(button => button.onclick = () => {
+    const product = state.products.find(p => String(p.code) === button.dataset.product);
+    if (!product) return;
+    const field = $("missing");
+    const line = `1 ${product.unit} × ${product.name} [#${product.code}]`;
+    field.value = field.value ? field.value + "\n" + line : line;
+    $("catalog-dialog").close();
+  });
+}
+function bind() {
+  $("login-form").onsubmit = async event => {
+    event.preventDefault();
+    const code = $("code").value.replace(/\D/g, "");
+    if (code.length !== 6) { $("login-error").textContent = "Digite os 6 dígitos."; return; }
+    state.token = code; $("login-error").textContent = "Conectando...";
+    try {
+      const response = await api("/api/motorista/context");
+      if (!response.ok) throw new AuthError();
+      const data = await response.json();
+      const localRoute = state.route, localPending = state.pending;
+      state.device = data.device; state.clients = data.clients || []; state.products = data.products || [];
+      state.route = localPending && localRoute ? localRoute : (data.route || null);
+      state.pending = localPending && localRoute;
+      state.view = state.route && state.route.state !== "done" ? "route" : "start";
+      save(); showApp(); if (state.pending) sync();
+    } catch (error) {
+      state.token = ""; save();
+      $("login-error").textContent = error instanceof AuthError ? "Código inválido." : "Não foi possível conectar.";
+    }
+  };
+  $("sync").onclick = () => sync(true);
+  $("logout").onclick = async () => {
+    if (state.pending) { toast("Sincronize os dados pendentes antes de sair."); return; }
+    if (await askConfirm("Sair do app?", "Você precisará do código do aparelho para entrar novamente.")) clearSession("");
+  };
+  $("catalog-close").onclick = () => $("catalog-dialog").close();
+  window.addEventListener("online", () => { updateConnection(); if (state.pending) sync(); });
+  window.addEventListener("offline", updateConnection);
+  window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installPrompt = event; $("install").hidden = false; });
+  $("install").onclick = async () => { if (!installPrompt) return; installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $("install").hidden = true; };
+  setInterval(() => { if (state.pending && navigator.onLine) sync(); }, 30000);
+}
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/motorista/sw.js", { scope: "/motorista/" }).catch(() => {});
+bind();
+if (state.token) { refresh(false); } else { showLogin(""); }

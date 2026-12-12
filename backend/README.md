@@ -97,6 +97,10 @@ A aba **Relatórios** está disponível em `/relatorios`, com o mesmo layout: re
 - **Apagar viagem** remove a viagem selecionada com pontos e auditoria; **Limpar relatórios** remove todo o histórico. As duas ações pedem confirmação e são irreversíveis.
 - O filtro por rota e a seleção da viagem são feitos por query string; o painel ao vivo continua em `/`.
 
+## App do motorista (PWA)
+
+O motorista acessa `/motorista/` no mesmo domínio, entra com o código de 6 dígitos e instala como PWA. Funciona offline para a saída e as visitas; o envio usa os mesmos endpoints de rota/auditoria. O rastreamento é por visita e última localização, não por GPS contínuo em segundo plano.
+
 ## Tempo real
 
 - **Painel**: `GET /api/events` mantém uma conexão SSE aberta. Cada `POST /api/rota` grava no SQLite e publica uma revisão; o navegador busca `GET /api/painel` com a seleção atual e troca os cartões e a linha do tempo. Se o SSE cair, há fallback de atualização a cada 5 s.

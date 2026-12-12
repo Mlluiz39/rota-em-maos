@@ -18,9 +18,10 @@ var pairHTML string
 var pairTmpl = template.Must(template.New("parear").Parse(pairHTML))
 
 type pairData struct {
-	Address string
-	Devices []pairDevice
-	Orphans []string
+	Address      string
+	MotoristaURL string
+	Devices      []pairDevice
+	Orphans      []string
 }
 
 type pairDevice struct {
@@ -97,7 +98,7 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	data := pairData{Address: requestAddress(r)}
+	data := pairData{Address: requestAddress(r), MotoristaURL: requestAddress(r) + "/motorista/"}
 	for _, name := range names {
 		data.Devices = append(data.Devices, pairDevice{Name: name, Code: codes[name]})
 	}

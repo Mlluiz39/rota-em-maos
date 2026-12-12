@@ -72,6 +72,18 @@ git push origin v0.27.0
 
 O APK é assinado com a chave de teste `signing/test-debug.keystore`, para permitir atualização por cima da versão anterior. Para produção, configure uma chave de release própria.
 
+## App do motorista (PWA)
+
+O motorista pode usar pelo navegador, sem instalar APK:
+
+**https://painel.saintdenialimentos.com.br/motorista/**
+
+No iPhone, use Safari → Compartilhar → **Adicionar à Tela de Início**. No Android, use o menu do Chrome → **Instalar aplicativo**.
+
+A PWA permite login pelo código do aparelho, escolher os clientes da saída, registrar chegada/visita, caixas/telas, pagamento, faltas e observações. Os dados ficam salvos no aparelho quando não há internet e são enviados ao painel quando a conexão volta.
+
+O rastreamento é **por visita** (chegada/finalização e última localização), não por GPS contínuo em segundo plano — essa é uma limitação dos navegadores, principalmente no iPhone.
+
 ## Painel do gestor (Go)
 
 O painel é opcional e fica em [`backend/`](backend/README.md). Para publicar em uma VPS com HTTPS, veja [`backend/DEPLOY.md`](backend/DEPLOY.md). Ele é compatível com o app 0.27.0 e com os dados do antigo servidor Python.

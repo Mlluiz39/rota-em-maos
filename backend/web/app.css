@@ -369,3 +369,7 @@ button{font:inherit;cursor:pointer}
 .client-open{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--outline);border-radius:999px;padding:3px 7px;color:var(--pine);background:var(--surface);font-size:9px;font-weight:700;white-space:nowrap}
 .client-open:hover{background:var(--container);border-color:var(--pine)}
 .client-open svg{width:11px;height:11px}
+.pair-driver{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;margin-bottom:14px;flex-wrap:wrap}
+.pair-driver h2{font-family:var(--font-head);font-size:18px;margin:2px 0 0}
+.pair-driver-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.pair-driver-actions code{font-family:var(--font-mono);font-size:11px;background:var(--container);padding:7px 9px;border-radius:8px;color:var(--ink)}

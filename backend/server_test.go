@@ -944,3 +944,34 @@ func TestManageCatalogAndDeviceList(t *testing.T) {
 	}
 	check(seed.Code, "", "")
 }
+
+func TestMotoristaPWAAndContext(t *testing.T) {
+	srv, _ := testServer(t)
+	for _, path := range []string{"/motorista/", "/motorista/app.js", "/motorista/app.css", "/motorista/manifest.webmanifest", "/motorista/sw.js", "/motorista/icon-192.png"} {
+		resp := do(t, "GET", srv.URL+path, "", nil)
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || len(body) == 0 {
+			t.Fatalf("%s: %d", path, resp.StatusCode)
+		}
+	}
+	resp := do(t, "GET", srv.URL+"/motorista/", "", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	for _, want := range []string{"manifest.webmanifest", "app.js", "Código do aparelho"} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Fatalf("PWA sem %q", want)
+		}
+	}
+	resp = do(t, "GET", srv.URL+"/api/motorista/context", "key1", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte(`"device":"Van 1"`)) {
+		t.Fatalf("contexto PWA: %d %s", resp.StatusCode, body)
+	}
+	resp = do(t, "GET", srv.URL+"/api/motorista/context", "", nil)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("contexto sem token: %d", resp.StatusCode)
+	}
+}
