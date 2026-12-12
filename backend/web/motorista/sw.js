@@ -1,8 +1,8 @@
-const CACHE = "saintdeni-motorista-v13";
+const CACHE = "saintdeni-motorista-v14";
 const SHELL = [
   "/motorista/",
-  "/motorista/app.css?v=20261212-10",
-  "/motorista/app.js?v=20261212-10",
+  "/motorista/app.css?v=20261212-11",
+  "/motorista/app.js?v=20261212-11",
   "/motorista/manifest.webmanifest",
   "/motorista/icon-192.png",
   "/motorista/icon-512.png"
