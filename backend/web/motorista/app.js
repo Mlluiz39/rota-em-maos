@@ -83,10 +83,11 @@ function updateConnection() {
 }
 function render() {
   updateConnection();
-  $("new-route").hidden = !state.token || state.view === "start" || state.view === "visit";
+  $("new-route").hidden = !state.token || state.view === "start" || state.view === "visit" || state.view === "pick";
   if (!state.token) { showLogin(); return; }
   if (state.view === "visit" && state.route && state.route.stops[state.stopIndex]) return renderVisit();
   if (state.view === "load" && state.route) return renderLoad();
+  if (state.view === "pick") return renderPick();
   if (state.view === "history") return renderHistory();
   if (state.view === "history-detail") return renderHistoryDetail();
   if (state.view === "start") return renderStart();
@@ -124,7 +125,7 @@ function renderStart() {
   $("select-all").onclick = () => document.querySelectorAll('input[name="client"]').forEach(item => { item.checked = true; });
   $("clear-all").onclick = () => document.querySelectorAll('input[name="client"]').forEach(item => { item.checked = false; });
   $("start-route").onclick = startRoute;
-  document.querySelectorAll("[data-template]").forEach(button => button.onclick = () => startFromTemplate(Number(button.dataset.template)));
+  document.querySelectorAll("[data-template]").forEach(button => button.onclick = () => openTemplatePicker(Number(button.dataset.template)));
   document.querySelectorAll("[data-delete-template]").forEach(button => button.onclick = () => deleteTemplate(Number(button.dataset.deleteTemplate)));
   document.querySelectorAll("[data-edit-client]").forEach(button => button.onclick = event => { event.preventDefault(); openClient(Number(button.dataset.editClient)); });
   $("new-client").onclick = () => openClient(-1);
@@ -172,24 +173,96 @@ async function openNewRoute() {
   }
   state.view = "start"; state.stopIndex = -1; save(); render();
 }
-async function startFromTemplate(id) {
+function clientKey(item) {
+  return normalizeProductText(item.name).trim() + "|" + normalizeProductText(item.address).trim();
+}
+function openPick(mode, selectedItems, name) {
+  const keys = new Set(selectedItems.map(item => item.key || clientKey(item)));
+  const extras = (state.clients || []).filter(c => !keys.has(clientKey(c))).map(c => ({
+    key: clientKey(c), name: c.name, address: c.address || "", lat: Number(c.lat) || 0, lon: Number(c.lon) || 0,
+    plannedCaixa: 0, plannedTela25: 0, plannedTela30: 0, stop: null, selected: false
+  }));
+  state.pick = { mode, name, items: selectedItems.concat(extras) };
+  state.view = "pick"; save(); render();
+}
+function openTemplatePicker(id) {
   const template = (state.templates || []).find(item => item.id === id);
   if (!template) { toast("Rota habitual não encontrada."); return; }
-  if (!(await finishActiveForNew())) return;
-  state.route = {
-    id: Date.now(), name: template.name, state: "active", started: Date.now(), ended: 0,
-    stops: template.items.map(item => {
-      const client = (state.clients || []).find(c => (item.directoryId && c.id === item.directoryId) || (c.name === item.name && (!item.address || c.address === item.address))) || (state.clients || []).find(c => c.name === item.name);
-      return {
-      client: 0, name: item.name, address: item.address || "", lat: Number(client && client.lat) || 0, lon: Number(client && client.lon) || 0, clientNote: "",
-      payment: "", status: "pending", missing: "", note: "", cash: 0,
-      boxesLeft: 0, boxesBack: 0, tray25: 0, tray30: 0, night: -1, delivered: 0, stopped: 0,
-      plannedCaixa: item.caixa || 0, plannedTela25: item.tela25 || 0, plannedTela30: item.tela30 || 0,
-      loadedCaixa: item.caixa || 0, loadedTela25: item.tela25 || 0, loadedTela30: item.tela30 || 0
-      };
-    })
+  const items = template.items.map(item => {
+    const client = (state.clients || []).find(c => (item.directoryId && c.id === item.directoryId) || (c.name === item.name && (!item.address || c.address === item.address))) || (state.clients || []).find(c => c.name === item.name);
+    return {
+      key: clientKey(item),
+      name: item.name, address: item.address || "",
+      lat: Number(client && client.lat) || 0, lon: Number(client && client.lon) || 0,
+      plannedCaixa: Number(item.caixa) || 0, plannedTela25: Number(item.tela25) || 0, plannedTela30: Number(item.tela30) || 0,
+      stop: null, selected: true
+    };
+  });
+  openPick("new", items, template.name);
+}
+function openRouteEditor() {
+  if (!state.route) return;
+  const items = state.route.stops.map(stop => ({
+    key: clientKey(stop), name: stop.name, address: stop.address || "",
+    lat: Number(stop.lat) || 0, lon: Number(stop.lon) || 0,
+    plannedCaixa: Number(stop.plannedCaixa) || 0, plannedTela25: Number(stop.plannedTela25) || 0, plannedTela30: Number(stop.plannedTela30) || 0,
+    stop, selected: true
+  }));
+  openPick("edit", items, state.route.name);
+}
+function makeStopFromPick(item) {
+  return {
+    client: 0, name: item.name, address: item.address || "", lat: Number(item.lat) || 0, lon: Number(item.lon) || 0, clientNote: "",
+    payment: "", status: "pending", missing: "", note: "", cash: 0,
+    boxesLeft: 0, boxesBack: 0, tray25: 0, tray30: 0, night: -1, delivered: 0, stopped: 0,
+    plannedCaixa: Number(item.plannedCaixa) || 0, plannedTela25: Number(item.plannedTela25) || 0, plannedTela30: Number(item.plannedTela30) || 0,
+    loadedCaixa: Number(item.plannedCaixa) || 0, loadedTela25: Number(item.plannedTela25) || 0, loadedTela30: Number(item.plannedTela30) || 0
   };
-  state.view = "route"; state.stopIndex = -1; state.pending = true; save(); sync(); render();
+}
+function renderPick() {
+  const pick = state.pick;
+  if (!pick) { state.view = "start"; return renderStart(); }
+  const rows = pick.items.map((item, i) => {
+    const locked = !!(item.stop && (Number(item.stop.delivered) > 0 || Number(item.stop.stopped) > 0 || (item.stop.status && item.stop.status !== "pending")));
+    const subtitle = [item.address, locked ? "já visitado" : ""].filter(Boolean).join(" · ");
+    return `<label class="check-row pick-row"><input type="checkbox" data-pick="${i}" ${item.selected ? "checked" : ""} ${locked ? "disabled" : ""}><span>${esc(item.name)}<small>${esc(subtitle)}</small></span></label>`;
+  }).join("");
+  $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Voltar</button>
+    <div class="card"><p class="eyebrow">${pick.mode === "new" ? "Nova saída" : "Editar rota"}</p><h2>${pick.mode === "new" ? "Quais clientes atender?" : "Clientes da rota"}</h2><p>Marque os clientes que farão parte desta saída.</p>
+      <div class="field"><label>Nome da saída</label><input id="pick-name" maxlength="80" value="${esc(pick.name)}"></div>
+      <input id="pick-search" type="search" placeholder="Buscar cliente" autocomplete="off">
+      <div class="row" style="margin:8px 0"><button id="pick-all" class="ghost small" type="button">Selecionar todos</button><button id="pick-clear" class="ghost small" type="button">Limpar</button></div>
+      <div id="pick-list" class="check-list">${rows || '<div class="empty">Nenhum cliente cadastrado.</div>'}</div>
+      <button id="pick-save" class="primary big-action" type="button">${pick.mode === "new" ? "Iniciar com selecionados" : "Salvar rota"}</button>
+    </div>`;
+  $("pick-search").oninput = () => {
+    const q = $("pick-search").value.trim().toLowerCase();
+    document.querySelectorAll("#pick-list .pick-row").forEach(row => { row.hidden = q && !row.textContent.toLowerCase().includes(q); });
+  };
+  $("pick-all").onclick = () => document.querySelectorAll("[data-pick]:not(:disabled)").forEach(item => { item.checked = true; });
+  $("pick-clear").onclick = () => document.querySelectorAll("[data-pick]:not(:disabled)").forEach(item => { item.checked = false; });
+  $("pick-save").onclick = savePick;
+  document.querySelector("[data-back]").onclick = () => { state.view = pick.mode === "new" ? "start" : "route"; state.pick = null; save(); render(); };
+}
+async function savePick() {
+  const pick = state.pick;
+  if (!pick) return;
+  const selected = Array.from(document.querySelectorAll("[data-pick]:checked")).map(item => pick.items[Number(item.dataset.pick)]).filter(Boolean);
+  if (!selected.length) { toast("Selecione pelo menos um cliente."); return; }
+  const name = $("pick-name").value.trim() || pick.name;
+  if (pick.mode === "new") {
+    if (!(await finishActiveForNew())) return;
+    state.route = {
+      id: Date.now(), name, state: "active", started: Date.now(), ended: 0,
+      stops: selected.map(item => makeStopFromPick(item))
+    };
+  } else {
+    const current = new Map((state.route.stops || []).map(stop => [clientKey(stop), stop]));
+    state.route.name = name;
+    state.route.stops = selected.map(item => current.get(item.key) || makeStopFromPick(item));
+  }
+  state.pick = null; state.view = "route"; state.stopIndex = -1; state.pending = true;
+  save(); sync(); render(); toast(pick.mode === "new" ? "Saída iniciada." : "Rota atualizada.");
 }
 async function deleteTemplate(id) {
   if (!(await askConfirm("Excluir rota habitual?", "A rota será removida do seu cadastro."))) return;
@@ -255,7 +328,7 @@ function renderRoute() {
       <p>${done} de ${route.stops.length} atendidos${route.started ? " · início " + clock(route.started) : ""}</p>
       <div class="progress"><span style="width:${percent}%"></span></div>
       <div class="stop-meta"><span><b>Carga:</b> ${load.caixa} cx · ${load.tela25} t25 · ${load.tela30} t30</span></div>
-      <div class="row" style="margin-top:8px"><button class="ghost" type="button" data-load>Carga do dia</button><button class="ghost" type="button" data-print-route>Imprimir / PDF</button><button class="ghost" type="button" data-save-template>Salvar rota habitual</button><button class="ghost" type="button" data-refresh>Atualizar clientes</button><button class="danger" type="button" data-finish-route>Finalizar saída</button></div>
+      <div class="row" style="margin-top:8px"><button class="ghost" type="button" data-edit-route>Editar rota</button><button class="ghost" type="button" data-load>Carga do dia</button><button class="ghost" type="button" data-print-route>Imprimir / PDF</button><button class="ghost" type="button" data-save-template>Salvar rota habitual</button><button class="ghost" type="button" data-refresh>Atualizar clientes</button><button class="danger" type="button" data-finish-route>Finalizar saída</button></div>
     </div>
     ${cards}
     ${route.stops.length ? "" : '<div class="card"><div class="empty">Esta saída não tem paradas.</div></div>'}`;
@@ -265,6 +338,7 @@ function renderRoute() {
   document.querySelectorAll("[data-nav]").forEach(button => button.onclick = () => openNavigation(route.stops[Number(button.dataset.nav)]));
   document.querySelector("[data-finish-route]").onclick = finishRoute;
   document.querySelector("[data-refresh]").onclick = () => refresh(true);
+  document.querySelector("[data-edit-route]").onclick = openRouteEditor;
   document.querySelector("[data-load]").onclick = () => { state.view = "load"; save(); renderLoad(); };
   document.querySelector("[data-print-route]").onclick = () => printHistory(route);
   document.querySelector("[data-save-template]").onclick = openTemplate;
@@ -914,7 +988,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-15", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-16", { scope: "/motorista/", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();

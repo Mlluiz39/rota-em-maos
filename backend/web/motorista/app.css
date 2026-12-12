@@ -182,3 +182,5 @@ dialog p{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 14px}
 .client-link:active{color:var(--pine)}
 .nav-actions{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .nav-actions a{display:block;text-align:center;text-decoration:none}
+.pick-row{background:#fff}
+.pick-row input:disabled{opacity:.45}
