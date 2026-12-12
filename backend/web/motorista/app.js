@@ -674,6 +674,7 @@ function openCatalog() {
   const dialog = $("catalog-dialog");
   drawCatalog("");
   $("catalog-search").value = "";
+  $("catalog-qty").value = "1";
   $("catalog-search").oninput = () => drawCatalog($("catalog-search").value);
   dialog.showModal();
   setTimeout(() => $("catalog-search").focus(), 40);
@@ -685,10 +686,12 @@ function drawCatalog(query) {
   document.querySelectorAll("[data-product]").forEach(button => button.onclick = () => {
     const product = state.products.find(p => String(p.code) === button.dataset.product);
     if (!product) return;
+    const qty = Math.max(1, parseInt($("catalog-qty").value, 10) || 1);
     const field = $("missing");
-    const line = `1 ${product.unit} × ${product.name} [#${product.code}]`;
+    const line = `${qty} ${product.unit} × ${product.name} [#${product.code}]`;
     field.value = field.value ? field.value + "\n" + line : line;
     $("catalog-dialog").close();
+    toast(`${qty} ${product.unit} de ${product.name} adicionado.`);
   });
 }
 function bind() {
@@ -751,7 +754,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-7", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-8", { scope: "/motorista/", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();

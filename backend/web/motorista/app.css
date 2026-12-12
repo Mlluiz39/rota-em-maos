@@ -158,3 +158,8 @@ dialog p{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 14px}
 .fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;width:58px;height:58px;padding:0;border:0;border-radius:50%;background:var(--copper);color:#fff;font-size:32px;font-weight:400;line-height:1;display:grid;place-items:center;box-shadow:0 10px 24px rgba(0,35,25,.28);touch-action:manipulation}
 .fab:active{transform:scale(.96)}
 @media print{.fab{display:none!important}}
+.catalog-help{font-size:11px;color:var(--muted);margin:0 0 8px}
+.catalog-qty{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.catalog-qty label{font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
+.catalog-qty input{width:72px;height:38px;text-align:center;font-size:16px;padding:6px}
+.catalog-qty span{font-size:11px;color:var(--muted)}

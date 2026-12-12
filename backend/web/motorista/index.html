@@ -11,7 +11,7 @@
 <link rel="manifest" href="/motorista/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/motorista/icon-192.png">
 <link rel="icon" href="/motorista/icon-192.png">
-<link rel="stylesheet" href="/motorista/app.css?v=20261212-7">
+<link rel="stylesheet" href="/motorista/app.css?v=20261212-8">
 <title>SaintDeni Rotas · Motorista</title>
 </head>
 <body>
@@ -66,6 +66,8 @@
 
 <dialog id="catalog-dialog">
   <div class="dialog-head"><h2>Produto que faltou</h2><button id="catalog-close" class="ghost small" type="button">Fechar</button></div>
+  <p class="catalog-help">Escolha o produto e a quantidade que faltou.</p>
+  <div class="catalog-qty"><label for="catalog-qty">Quantidade</label><input id="catalog-qty" type="number" inputmode="numeric" min="1" step="1" value="1"><span>unidade</span></div>
   <input id="catalog-search" type="search" placeholder="Buscar produto ou código" autocomplete="off">
   <div id="catalog-list" class="catalog-list"></div>
 </dialog>
@@ -104,6 +106,6 @@
   </div>
 </dialog>
 
-<script src="/motorista/app.js?v=20261212-7"></script>
+<script src="/motorista/app.js?v=20261212-8"></script>
 </body>
 </html>
