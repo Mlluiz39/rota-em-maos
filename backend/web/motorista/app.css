@@ -128,3 +128,30 @@ dialog p{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 14px}
   #print-area{display:block;position:absolute;inset:0;width:100%;background:#fff}
   .print-doc{padding:0;max-width:none}
 }
+.pdf-page{color:#000;font-family:"DejaVu Sans",Arial,sans-serif;font-size:9.5pt}
+.pdf-header{margin:0 0 10pt 6pt}
+.pdf-brand{font-size:16pt;font-weight:700;letter-spacing:.2pt}
+.pdf-sub{font-size:9pt;color:#7f7f7f;margin-top:3pt}
+.pdf-cards{display:flex;flex-direction:column;gap:8pt}
+.pdf-card{border:.6pt solid #bbb;break-inside:avoid;page-break-inside:avoid;background:#fff}
+.pdf-band{height:18pt;background:#f1f1f1;display:flex;align-items:center;justify-content:space-between;gap:8pt;padding:0 6pt;font-size:9.5pt}
+.pdf-band strong{font-size:11pt;font-weight:700}
+.pdf-band span{white-space:nowrap;font-size:9.5pt}
+.pdf-body{padding:6pt 6pt 7pt}
+.pdf-line{font-size:9.5pt;line-height:12pt;margin:0;white-space:pre-wrap}
+.pdf-line + .pdf-line{margin-top:3pt}
+.pdf-line b{font-weight:700}
+.pdf-empty{font-size:9.5pt;margin:4pt 6pt}
+.pdf-disclaimer{font-size:8pt;color:#7f7f7f;margin:8pt 6pt 0}
+.pdf-footer{display:none}
+#print-area{display:none}
+@media print{
+  @page{size:A4;margin:42.52pt 42.52pt 60pt}
+  body *{visibility:hidden}
+  #print-area,#print-area *{visibility:visible}
+  #print-area{display:block;position:absolute;inset:0;width:100%;background:#fff}
+  .pdf-page{width:100%;font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pdf-header{margin-left:6pt}
+  .pdf-cards{gap:8pt}
+  .pdf-footer{display:flex;position:fixed;left:42.52pt;right:42.52pt;bottom:28.35pt;justify-content:space-between;font-size:8pt;color:#7f7f7f}
+}

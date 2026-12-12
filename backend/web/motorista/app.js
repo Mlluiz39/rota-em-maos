@@ -327,9 +327,52 @@ function renderHistoryDetail() {
   document.querySelector("[data-back]").onclick = () => { state.view = "history"; save(); renderHistory(); };
   document.querySelector("[data-print]").onclick = () => printHistory(route);
 }
+function shortDate(ms) {
+  return new Date(Number(ms || Date.now())).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+function quantity(n, singular, plural) {
+  const value = Number(n || 0);
+  return value + " " + (value === 1 ? singular : plural);
+}
+function deliveryText(s) {
+  const status = s.status || "pending";
+  if (status === "done") return s.delivered ? "concluída às " + clock(s.delivered) : "concluída";
+  if (status === "partial") return "parcial" + (s.delivered ? " às " + clock(s.delivered) : "");
+  return statusLabel(status);
+}
 function printHistory(route) {
-  const rows = (route.stops || []).map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)}<br><small>${esc(s.address || "")}</small></td><td>${statusLabel(s.status)}</td><td>${s.payment ? esc(s.payment) : "—"}</td><td>${s.cash ? money(s.cash) : "—"}</td><td>${s.boxesLeft || 0} / ${s.boxesBack || 0}</td><td>${s.tray25 || 0} / ${s.tray30 || 0}</td><td>${esc(s.note || "")}</td></tr>`).join("");
-  $("print-area").innerHTML = `<div class="print-doc"><p class="eyebrow">SaintDeni Rotas</p><h1>${esc(route.name)}</h1><p>${dateTime(route.started)}${route.ended ? " — " + dateTime(route.ended) : ""}</p><table><thead><tr><th>#</th><th>Cliente</th><th>Status</th><th>Pagamento</th><th>Dinheiro</th><th>Caixas deix./rec.</th><th>Telas 25/30</th><th>Obs.</th></tr></thead><tbody>${rows}</tbody></table><p class="print-foot">Gerado pela PWA SaintDeni Rotas</p></div>`;
+  const date = shortDate(route.started || Date.now());
+  const cards = (route.stops || []).map((s, i) => {
+    const arrival = s.stopped ? "   Chegada: " + clock(s.stopped) : "";
+    const clientNote = String(s.clientNote || "").trim() || "Sem observações.";
+    const observations = [];
+    if (String(s.note || "").trim()) observations.push(String(s.note).trim());
+    if (String(s.missing || "").trim()) observations.push("Itens faltantes: " + String(s.missing).trim());
+    if (s.cash) observations.push("Dinheiro recebido: " + money(s.cash));
+    if (s.boxesLeft) observations.push("Deixei " + quantity(s.boxesLeft, "caixa", "caixas"));
+    if (s.tray25) observations.push("Deixei " + quantity(s.tray25, "tela de 25", "telas de 25"));
+    if (s.tray30) observations.push("Deixei " + quantity(s.tray30, "tela de 30", "telas de 30"));
+    if (s.boxesBack) observations.push("Recolhi " + quantity(s.boxesBack, "caixa", "caixas"));
+    if (s.night === 1) observations.push("Recolheu telas da noite? Sim");
+    if (s.night === 0) observations.push("Recolheu telas da noite? Não");
+    if (!observations.length) observations.push("Sem observações.");
+    const pay = s.payment ? esc(s.payment) : "Não informada";
+    const paid = Number(s.cash || 0) > 0 || s.payment === "PIX" || s.payment === "Dinheiro";
+    return `<article class="pdf-card">
+      <div class="pdf-band"><strong>${i + 1}. ${esc(s.name)}</strong><span>${paid ? "Pago" : "Pendente"} &nbsp;•&nbsp; ${pay}</span></div>
+      <div class="pdf-body">
+        <div class="pdf-line"><b>Entrega:</b> ${esc(deliveryText(s))}${esc(arrival)}</div>
+        <div class="pdf-line"><b>Obs. do cliente:</b> ${esc(clientNote)}</div>
+        <div class="pdf-line"><b>Obs. da entrega:</b> ${esc(observations.join("\n"))}</div>
+      </div>
+    </article>`;
+  }).join("");
+  $("print-area").innerHTML = `<main class="pdf-page">
+    <header class="pdf-header"><div class="pdf-brand">SAINTDENI ROTAS</div><div class="pdf-sub">Relatório consolidado de entregas &nbsp;•&nbsp; ${esc(route.name || "Saída")} &nbsp;•&nbsp; ${date}</div></header>
+    <section class="pdf-cards">${cards || '<p class="pdf-empty">Nenhum cliente neste relatório.</p>'}</section>
+    <p class="pdf-disclaimer">Informações registradas manualmente. Este relatório não é comprovante bancário.</p>
+    <footer class="pdf-footer"><span>SaintDeni Rotas &nbsp;•&nbsp; Relatório consolidado de entregas &nbsp;•&nbsp; ${date}</span><span>Obrigado pela preferência</span></footer>
+  </main>`;
   window.print();
 }
 function renderLoad() {
@@ -670,7 +713,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-3", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-5", { scope: "/motorista/", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();
