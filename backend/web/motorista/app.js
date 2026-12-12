@@ -277,6 +277,16 @@ function useClientLocation() {
     $("client-location").textContent = "Usar minha localização";
   }, () => { $("client-location").textContent = "Usar minha localização"; toast("Não foi possível obter a localização."); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
 }
+async function goHome() {
+  if (state.view === "visit" || state.view === "load") {
+    if (!(await askConfirm("Voltar ao início?", "As alterações não salvas desta tela serão perdidas."))) return;
+  }
+  if ($("catalog-dialog").open) $("catalog-dialog").close();
+  if ($("template-dialog").open) $("template-dialog").close();
+  if ($("backup-dialog").open) $("backup-dialog").close();
+  state.view = state.route && state.route.state !== "done" ? "route" : "start";
+  state.stopIndex = -1; save(); render();
+}
 async function openHistory() {
   state.view = "history"; state.history = []; save(); showApp();
   try {
@@ -681,6 +691,7 @@ function bind() {
   $("client-cancel").onclick = () => $("client-dialog").close();
   $("client-delete").onclick = deleteClient;
   $("client-location").onclick = useClientLocation;
+  $("home").onclick = goHome;
   $("history").onclick = openHistory;
   $("template-save").onclick = saveTemplate;
   $("template-cancel").onclick = () => $("template-dialog").close();
@@ -713,7 +724,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-5", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-6", { scope: "/motorista/", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();
