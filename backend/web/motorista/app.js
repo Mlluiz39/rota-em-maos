@@ -321,6 +321,41 @@ function clearSession(message, keepData) {
   state = { token: "", device: "", route, clients: [], products: [], pending, lastSync: 0, view: "", stopIndex: -1 };
   save(); showLogin(message || "");
 }
+function downloadBackup() {
+  const backup = {
+    format: "saintdeni-pwa", version: 1, exportedAt: new Date().toISOString(),
+    device: state.device, route: state.route, clients: state.clients, products: state.products
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "saintdeni-pwa-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  toast("Backup baixado.");
+}
+async function restoreBackup(event) {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.format !== "saintdeni-pwa" || data.version !== 1) throw new Error("Formato de backup inválido.");
+    if (data.route && (!data.route.name || !Array.isArray(data.route.stops))) throw new Error("Saída inválida no backup.");
+    $("backup-dialog").close();
+    if (!(await askConfirm("Restaurar backup?", "O backup substituirá a saída atual deste aparelho. Os clientes e produtos também serão atualizados."))) return;
+    state.route = data.route || null;
+    state.clients = Array.isArray(data.clients) ? data.clients : state.clients;
+    state.products = Array.isArray(data.products) ? data.products : state.products;
+    state.device = data.device || state.device;
+    state.pending = !!state.route;
+    state.view = state.route && state.route.state !== "done" ? "route" : "start";
+    save(); showApp(); if (state.pending) sync(); render();
+    toast("Backup restaurado.");
+  } catch (error) {
+    toast(error.message || "Não foi possível restaurar o backup.");
+  }
+}
 async function askConfirm(title, message) {
   const dialog = $("confirm-dialog");
   $("confirm-title").textContent = title;
@@ -373,6 +408,10 @@ function bind() {
       $("login-error").textContent = error instanceof AuthError ? "Código inválido." : "Não foi possível conectar.";
     }
   };
+  $("backup").onclick = () => { $("backup-dialog").showModal(); };
+  $("backup-close").onclick = () => $("backup-dialog").close();
+  $("backup-download").onclick = downloadBackup;
+  $("backup-file").onchange = restoreBackup;
   $("sync").onclick = () => sync(true);
   $("logout").onclick = async () => {
     if (state.pending) { toast("Sincronize os dados pendentes antes de sair."); return; }

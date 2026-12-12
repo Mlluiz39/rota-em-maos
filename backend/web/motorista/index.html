@@ -39,6 +39,7 @@
     </div>
     <div class="head-actions">
       <button id="install" class="small" type="button" hidden>Instalar</button>
+      <button id="backup" class="small" type="button">Backup</button>
       <button id="sync" class="small" type="button">Sincronizar</button>
       <button id="logout" class="small" type="button">Sair</button>
     </div>
@@ -63,6 +64,15 @@
   <div class="dialog-head"><h2>Produto que faltou</h2><button id="catalog-close" class="ghost small" type="button">Fechar</button></div>
   <input id="catalog-search" type="search" placeholder="Buscar produto ou código" autocomplete="off">
   <div id="catalog-list" class="catalog-list"></div>
+</dialog>
+
+<dialog id="backup-dialog">
+  <div class="dialog-head"><h2>Backup da PWA</h2><button id="backup-close" class="ghost small" type="button">Fechar</button></div>
+  <p>Baixe uma cópia da saída atual, dos clientes e do catálogo salvos neste aparelho. O código do aparelho não entra no arquivo.</p>
+  <div class="backup-actions">
+    <button id="backup-download" class="primary" type="button">Baixar backup</button>
+    <label class="ghost backup-restore">Restaurar backup<input id="backup-file" type="file" accept="application/json,.json" hidden></label>
+  </div>
 </dialog>
 
 <script src="/motorista/app.js"></script>
