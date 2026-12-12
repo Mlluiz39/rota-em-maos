@@ -37,7 +37,7 @@ func (s *Server) handlePWAAlias(w http.ResponseWriter, r *http.Request) {
 		data = bytes.ReplaceAll(data, []byte(`'/motorista/`), []byte(`'/app/`))
 	}
 	if rel == "sw.js" {
-		data = bytes.ReplaceAll(data, []byte(`const CACHE = "saintdeni-motorista-v16"`), []byte(`const CACHE = "saintdeni-motorista-app-v5"`))
+		data = bytes.ReplaceAll(data, []byte(`const CACHE = "saintdeni-motorista-v17"`), []byte(`const CACHE = "saintdeni-motorista-app-v6"`))
 	}
 	contentType := mime.TypeByExtension(path.Ext(rel))
 	if rel == "manifest.webmanifest" {

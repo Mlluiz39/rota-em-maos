@@ -540,6 +540,7 @@ function renderVisit() {
   document.querySelector("[data-catalog]").onclick = openCatalog;
   $("visit-code").oninput = syncVisitProduct;
   $("visit-name").oninput = drawVisitSuggestions;
+  $("visit-qty").addEventListener("focus", hideVisitSuggestions);
   $("visit-add-missing").onclick = addVisitMissing;
 }
 function updateCash() {
@@ -710,6 +711,10 @@ function visitProductCode() {
 function normalizeProductText(value) {
   return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
+function hideVisitSuggestions() {
+  const box = $("visit-suggestions");
+  if (box) { box.hidden = true; box.innerHTML = ""; }
+}
 function drawVisitSuggestions() {
   const box = $("visit-suggestions");
   if (!box) return;
@@ -736,8 +741,14 @@ function drawVisitSuggestions() {
     if (!product) return;
     $("visit-code").value = product.code;
     $("visit-name").value = product.name;
-    drawVisitSuggestions();
-    $("visit-qty").focus();
+    hideVisitSuggestions();
+    const quantity = $("visit-qty");
+    setTimeout(() => {
+      quantity.focus();
+      quantity.select();
+      quantity.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 80);
+    toast("Produto selecionado. Informe a quantidade.");
   });
 }
 function syncVisitProduct() {
@@ -763,7 +774,7 @@ function addVisitMissing() {
   if (at >= 0) lines[at] = line; else lines.push(line);
   field.value = lines.join("\n");
   $("visit-code").value = ""; $("visit-name").value = ""; $("visit-qty").value = "1";
-  drawVisitSuggestions();
+  hideVisitSuggestions();
   toast("Falta adicionada.");
 }
 function missingQuantity() {
@@ -877,7 +888,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-13", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-14", { scope: "/motorista/", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();
