@@ -111,6 +111,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/motorista/historico", s.handleMotoristaHistory)
 	mux.HandleFunc("/motorista", s.handleMotoristaShell)
 	mux.HandleFunc("/motorista/", s.handleMotoristaShell)
+	mux.HandleFunc("/atualizar-pwa", s.handlePWAUpdate)
 	return securityHeaders(mux)
 }
 

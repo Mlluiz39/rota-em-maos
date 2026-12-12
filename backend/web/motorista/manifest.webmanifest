@@ -3,7 +3,7 @@
   "short_name": "SaintDeni",
   "description": "Rotas, visitas e entregas SaintDeni",
   "lang": "pt-BR",
-  "start_url": "/motorista/",
+  "start_url": "/motorista/?v=20261212-9",
   "scope": "/motorista/",
   "display": "standalone",
   "orientation": "portrait",
