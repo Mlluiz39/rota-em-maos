@@ -655,7 +655,14 @@ function bind() {
   window.addEventListener("offline", updateConnection);
   window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installPrompt = event; $("install").hidden = false; });
   $("install").onclick = async () => { if (!installPrompt) return; installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $("install").hidden = true; };
-  setInterval(() => { if (state.pending && navigator.onLine) sync(); }, 30000);
+  setInterval(() => {
+    if (!navigator.onLine) return;
+    if (state.pending) sync();
+    else if (state.token && state.route && state.route.state !== "done") sync();
+  }, 60000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && navigator.onLine && state.token && state.route && state.route.state !== "done") sync();
+  });
 }
 
 if ("serviceWorker" in navigator) {
@@ -663,7 +670,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-2", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-3", { scope: "/motorista/", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();
