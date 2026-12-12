@@ -176,3 +176,5 @@ dialog p{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 14px}
 .suggestion strong{display:block;font-size:12px;font-weight:700}
 .suggestion small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
 .suggestion-empty{padding:9px 10px;font-size:11px;color:var(--muted)}
+.name-field{position:relative}
+.name-field .suggestions{position:absolute;top:calc(100% + 2px);left:0;right:0;z-index:80;margin:0;max-height:240px;overflow:auto;box-shadow:0 10px 24px rgba(0,35,25,.14)}

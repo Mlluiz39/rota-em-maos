@@ -510,11 +510,10 @@ function renderVisit() {
         <p class="section-label">Adicionar item faltante</p>
         <div class="manual-grid">
           <div class="field"><label for="visit-code">Código</label><input id="visit-code" inputmode="numeric" placeholder="Ex.: 123"></div>
-          <div class="field"><label for="visit-name">Nome do produto</label><input id="visit-name" maxlength="160" placeholder="Ex.: Pão francês"></div>
+          <div class="field name-field"><label for="visit-name">Nome do produto</label><input id="visit-name" maxlength="160" placeholder="Ex.: Pão francês" autocomplete="off"><div id="visit-suggestions" class="suggestions" hidden></div></div>
           <div class="field"><label for="visit-qty">Quantidade</label><input id="visit-qty" inputmode="decimal" value="1"></div>
         </div>
         <button id="visit-add-missing" class="primary" type="button">Adicionar falta</button>
-        <div id="visit-suggestions" class="suggestions" hidden></div>
       </div>
       <div class="row" style="margin-bottom:8px"><button class="ghost small" type="button" data-catalog>Escolher no catálogo</button></div>
       <div class="field"><label>Itens faltantes</label><textarea id="missing" placeholder="Produto e quantidade">${esc(stop.missing || "")}</textarea></div>
@@ -764,6 +763,7 @@ function addVisitMissing() {
   if (at >= 0) lines[at] = line; else lines.push(line);
   field.value = lines.join("\n");
   $("visit-code").value = ""; $("visit-name").value = ""; $("visit-qty").value = "1";
+  drawVisitSuggestions();
   toast("Falta adicionada.");
 }
 function missingQuantity() {
@@ -877,7 +877,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-12", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-13", { scope: "/motorista/", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();
