@@ -225,7 +225,8 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 	filter := q.Get("filtro")
 	day := q.Get("dia")
 	autoPrint := strings.TrimSpace(q.Get("imprimir")) != ""
-	if autoPrint && strings.TrimSpace(day) == "" {
+	preview := q.Get("visualizar") == "1"
+	if (autoPrint || preview) && normalizeReportDay(day) == "" {
 		day = time.Now().Format("2006-01-02")
 	}
 	device, id := selectionQuery(r)
@@ -234,7 +235,8 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "não foi possível montar os relatórios", http.StatusInternalServerError)
 		return
 	}
-	data.AutoPrint = autoPrint
+	data.DayPreview = preview
+	data.AutoPrint = autoPrint && !preview
 	page, err := s.renderReports(data)
 	if err != nil {
 		http.Error(w, "não foi possível montar os relatórios", http.StatusInternalServerError)

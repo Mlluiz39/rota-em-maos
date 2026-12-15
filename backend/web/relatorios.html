@@ -4,10 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Relatórios do motorista · SaintDeni</title>
+<title>{{if .DayPreview}}Relatório do dia • {{.PrintDate}}{{else}}Relatórios do motorista{{end}} · SaintDeni</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+{{if .DayPreview}}
+<main class="day-preview">
+  <div class="no-print day-actions">
+    <h1>Relatório do dia • {{.PrintDate}}</h1>
+    <button type="button" class="primary" onclick="window.print()">Imprimir dia / PDF</button>
+  </div>
+{{else}}
 <div class="app">
   <aside class="sidebar">
     <div>
@@ -97,7 +104,7 @@
       <div class="filters" aria-label="Filtrar por rota">
         {{range .Filters}}<a class="filter{{if .Active}} active{{end}}" href="{{.Href}}">{{.Label}}</a>{{end}}
       </div>
-      <form class="filters report-day" method="get" action="/relatorios" aria-label="Gerar PDF do dia" data-day-form>
+      <form class="filters report-day" method="get" action="/relatorios" target="_blank" rel="noopener" aria-label="Abrir relatório do dia em nova aba" data-day-form>
         <input type="hidden" name="aba" value="{{.Tab}}">
         <input type="hidden" name="filtro" value="{{.Filter}}">
         <label for="report-day">Dia do relatório</label>
@@ -110,9 +117,9 @@
           </button>
           <div class="day-picker-popover" id="report-day-calendar" role="dialog" aria-label="Escolher dia do relatório" hidden></div>
         </div>
-        <button class="primary report-day-pdf" type="submit" name="imprimir" value="1">
+        <button class="primary report-day-pdf" type="submit" name="visualizar" value="1">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M10 12h5M10 16h5"/></svg>
-          PDF do dia
+          Relatório do dia
         </button>
         {{if .Day}}<a class="filter" href="{{reportURL .Tab .Filter "" "" 0}}">Ver todos os dias</a>{{end}}
       </form>
@@ -172,7 +179,7 @@
               <span>{{if eq .Versions 1}}1 versão{{else}}{{.Versions}} versões{{end}}</span>
               <span>{{.Changes}} alteraç{{if eq .Changes 1}}ão{{else}}ões{{end}}</span>
               <a class="ghost" href="/relatorios/pontos.csv?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}">Pontos CSV</a>
-              <a class="ghost" href="/relatorios/historico.csv?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}">Histórico CSV</a>
+              <a class="ghost" href="/relatorios/historico.csv?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}">Histórico completo CSV</a>
               <a class="ghost" href="/relatorios/editar?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}">Editar</a>
               <form method="post" action="/relatorios/apagar?motorista={{.Device | urlquery}}&amp;rota={{.Route.ID}}" data-confirm-title="Apagar viagem?" data-confirm="Apagar esta viagem e todo o histórico dela? Esta ação não pode ser desfeita.">
                 <button class="ghost danger" type="submit">Apagar viagem</button>
@@ -209,22 +216,22 @@
               <li class="empty">Nenhuma parada nesta viagem.</li>
               {{end}}
             </ol>
-            {{if $.Events}}
             <section class="history">
               <header class="history-head">
                 <h3>Histórico de alterações</h3>
-                <span>Últimas {{len $.Events}}</span>
+                <span>{{len $.Discrepancies}} divergência{{if ne (len $.Discrepancies) 1}}s{{end}}</span>
               </header>
               <ol class="history-list">
-                {{range $.Events}}
+                {{range $.Discrepancies}}
                 <li>
-                  <time>{{stampFull .Received}}</time>
-                  <div><strong>{{.Name}}</strong><span>{{.Field}}: {{.Before}} → {{.After}}</span></div>
+                  <time>{{stampFull .At}}</time>
+                  <div><strong>{{.Name}}</strong><span>{{.Reason}}</span></div>
                 </li>
+                {{else}}
+                <li>Sem divergências nesta viagem.</li>
                 {{end}}
               </ol>
             </section>
-            {{end}}
           </section>
           {{else}}
           <section class="panel">
@@ -238,7 +245,8 @@
         </aside>
       </div>
 
-      <section class="print-report" aria-hidden="true">
+{{end}}
+      <section class="print-report"{{if not .DayPreview}} aria-hidden="true"{{end}}>
         <header class="print-head">
           <p class="print-logo">SAINTDENI ROTAS</p>
           <p class="print-sub">{{if .Day}}Relatório do dia de trabalho{{else}}Relatório consolidado de entregas{{end}} • {{.PrintDate}}</p>
@@ -277,11 +285,11 @@
         <footer class="print-footer">SaintDeni Rotas • {{if .Day}}Relatório do dia de trabalho{{else}}Relatório consolidado de entregas{{end}} • {{.PrintDate}}</footer>
       </section>
     </main>
+{{if not .DayPreview}}
   </div>
 </div>
-
-
 <script src="/static/app.js" defer></script>
+{{end}}
 {{if .AutoPrint}}<script>
 window.addEventListener("load", function () {
   setTimeout(function () {

@@ -311,13 +311,25 @@ func TestReportsDayPDF(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("relatório do dia: %d", resp.StatusCode)
 	}
-	for _, want := range []string{"Relatório do dia de trabalho", "05/12/2026", "Massas • Mauá", "Ver todos os dias", "replaceState", `name="imprimir" value="1"`, "data-day-picker", "day-picker-toggle"} {
+	for _, want := range []string{"Relatório do dia de trabalho", "05/12/2026", "Massas • Mauá", "Ver todos os dias", "replaceState", `target="_blank"`, `name="visualizar" value="1"`, "Relatório do dia", "data-day-picker", "day-picker-toggle"} {
 		if !bytes.Contains(body, []byte(want)) {
 			t.Fatalf("PDF do dia sem %q", want)
 		}
 	}
 	if bytes.Contains(body, []byte("Rota outro dia")) {
 		t.Fatal("PDF do dia 05/12 incluiu rota de outro dia")
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/relatorios?dia=2026-12-05&visualizar=1", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	for _, want := range []string{"05/12/2026", "MASSAS • MAUÁ", "Imprimir dia / PDF", `onclick="window.print()"`, `<section class="print-report">`} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Fatalf("visualização diária sem %q", want)
+		}
+	}
+	if bytes.Contains(body, []byte("ROTA OUTRO DIA")) || bytes.Contains(body, []byte("replaceState")) {
+		t.Fatal("visualização diária incluiu outra data ou impressão automática")
 	}
 
 	resp = doBasic(t, "GET", srv.URL+"/relatorios?dia=2026-12-06", nil)
@@ -1252,5 +1264,33 @@ func TestHistoryAPI(t *testing.T) {
 	detail.Body.Close()
 	if detail.StatusCode != http.StatusOK || !bytes.Contains(body, []byte(`"name":"Massas • Mauá"`)) {
 		t.Fatalf("detalhe: %d %s", detail.StatusCode, body)
+	}
+}
+
+func TestDeliveryDiscrepancies(t *testing.T) {
+	got := deliveryDiscrepancies([]Stop{
+		{Name: "PIX", Status: "done", Payment: "PIX"},
+		{Name: "Dinheiro", Status: "done", Cash: 100},
+		{Status: "pending"}, {Status: "later"},
+		{Name: "A", Status: "closed", Stopped: 10},
+		{Name: "B", Status: "done", Delivered: 20},
+		{Name: "C", Status: "partial", Missing: "2 caixas", Stopped: 30},
+		{Name: "D", Status: "failed"},
+		{Name: "E", Status: "partial", Payment: "PIX"},
+	})
+	want := []deliveryDiscrepancy{
+		{"C", "Entrega parcial · Faltou: 2 caixas · Pagamento pendente", 30},
+		{"B", "Pagamento pendente", 20},
+		{"A", "Fechado", 10},
+		{"D", "Não entregue", 0},
+		{"E", "Entrega parcial", 0},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("divergências: %+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("obtido %+v, esperado %+v", got[i], want[i])
+		}
 	}
 }

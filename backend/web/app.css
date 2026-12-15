@@ -409,3 +409,20 @@ button{font:inherit;cursor:pointer}
 .pair-driver h2{font-family:var(--font-head);font-size:18px;margin:2px 0 0}
 .pair-driver-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .pair-driver-actions code{font-family:var(--font-mono);font-size:11px;background:var(--container);padding:7px 9px;border-radius:8px;color:var(--ink)}
+
+@media screen {
+  .day-preview{max-width:960px;margin:auto;padding:clamp(12px,3vw,32px);overflow-wrap:anywhere}
+  .day-actions,.day-preview .print-stop-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .day-actions{justify-content:space-between;margin-bottom:20px}
+  .day-actions h1{font-size:22px;margin:0}
+  .day-preview .print-report{display:block}
+  .day-preview .print-head,.day-preview .print-footer{display:none}
+  .day-preview .print-route,.day-preview .print-empty{background:white;border-radius:16px;padding:clamp(14px,3vw,26px);margin-bottom:18px}
+  .day-preview h2{font-size:19px;margin:0;color:#003629}
+  .day-preview .print-stops{list-style:none;padding:0;margin:0}
+  .day-preview .print-stop{border-top:1px solid #dce4df;padding:16px 0}
+  .day-preview .print-pay{margin-left:auto;color:#934600;font-weight:600}
+  .day-preview .print-pay.paid{color:#116445}
+  .day-preview p{font-size:14px;line-height:1.55;margin:6px 0}
+  .day-preview .print-route-meta{color:#53645c;margin-bottom:16px}
+}

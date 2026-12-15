@@ -45,20 +45,21 @@ var reportsTmpl = template.Must(template.New("relatorios").Funcs(template.FuncMa
 }).Parse(reportsHTML))
 
 type reportData struct {
-	Stats     reportStats
-	Rows      []reportRow
-	PrintRows []reportRow
-	Selected  *reportRow
-	Events    []stopEvent
-	Filter    string
-	Filters   []filterLink
-	Tab       string
-	Methods   []methodStat
-	At        string
-	Day       string
-	TodayISO  string
-	AutoPrint bool
-	PrintDate string
+	Stats         reportStats
+	Rows          []reportRow
+	PrintRows     []reportRow
+	Selected      *reportRow
+	Discrepancies []deliveryDiscrepancy
+	Filter        string
+	Filters       []filterLink
+	Tab           string
+	Methods       []methodStat
+	At            string
+	Day           string
+	TodayISO      string
+	AutoPrint     bool
+	DayPreview    bool
+	PrintDate     string
 }
 
 type reportStats struct {
@@ -288,11 +289,41 @@ func (s *Server) buildReport(ctx context.Context, tab, filter, day, device strin
 	}
 	if data.Selected != nil {
 		data.Selected.Selected = true
-		if events, err := s.store.StopEvents(ctx, data.Selected.Device, data.Selected.Route.ID, 30); err == nil {
-			data.Events = events
-		}
+		data.Discrepancies = deliveryDiscrepancies(data.Selected.Route.Stops)
 	}
 	return data, nil
+}
+
+type deliveryDiscrepancy struct {
+	Name, Reason string
+	At           int64
+}
+
+func deliveryDiscrepancies(stops []Stop) []deliveryDiscrepancy {
+	var result []deliveryDiscrepancy
+	for _, stop := range stops {
+		var reasons []string
+		switch stop.Status {
+		case "partial", "done":
+			if stop.Status == "partial" {
+				reason := "Entrega parcial"
+				if missing := strings.TrimSpace(stop.Missing); missing != "" {
+					reason += " · Faltou: " + missing
+				}
+				reasons = append(reasons, reason)
+			}
+			if paymentState(stop) == "Pendente" {
+				reasons = append(reasons, "Pagamento pendente")
+			}
+		case "closed", "failed":
+			reasons = append(reasons, statusLabel(stop.Status))
+		}
+		if len(reasons) > 0 {
+			result = append(result, deliveryDiscrepancy{Name: stop.Name, Reason: strings.Join(reasons, " · "), At: attendanceTime(stop)})
+		}
+	}
+	sort.SliceStable(result, func(i, j int) bool { return result[i].At > result[j].At })
+	return result
 }
 
 func (s *Server) renderReports(data reportData) ([]byte, error) {
