@@ -4,6 +4,49 @@ const LS = "saintdeni.motorista.v1";
 const $ = (id) => document.getElementById(id);
 let state = load();
 let installPrompt = null;
+let nativePrinter = null;
+const PDF_PRINT_CSS = `
+@page{size:A4;margin:42.52pt 42.52pt 60pt}
+html,body{margin:0;padding:0;background:#fff}
+body{color:#000;font-family:"DejaVu Sans",Arial,sans-serif;font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pdf-page{width:100%}
+.pdf-header{margin:0 0 10pt 6pt}
+.pdf-brand{font-size:16pt;font-weight:700;letter-spacing:.2pt}
+.pdf-sub{font-size:9pt;color:#7f7f7f;margin-top:3pt}
+.pdf-routes{display:flex;flex-direction:column;gap:14pt}
+.pdf-route-head{display:flex;align-items:baseline;justify-content:space-between;gap:10pt;margin:0 0 5pt 6pt;padding-bottom:3pt;border-bottom:.8pt solid #999;break-after:avoid;page-break-after:avoid}
+.pdf-route-head strong{font-size:11pt;font-weight:700}
+.pdf-route-head span{font-size:8.5pt;color:#666;text-align:right}
+.pdf-cards{display:flex;flex-direction:column;gap:8pt}
+.pdf-card{border:.6pt solid #bbb;break-inside:avoid;page-break-inside:avoid;background:#fff}
+.pdf-band{height:18pt;background:#f1f1f1;display:flex;align-items:center;justify-content:space-between;gap:8pt;padding:0 6pt;font-size:9.5pt}
+.pdf-band strong{font-size:11pt;font-weight:700}
+.pdf-band span{white-space:nowrap;font-size:9.5pt}
+.pdf-body{padding:6pt 6pt 7pt}
+.pdf-line{font-size:9.5pt;line-height:12pt;margin:0;white-space:pre-wrap}
+.pdf-line + .pdf-line{margin-top:3pt}
+.pdf-line b{font-weight:700}
+.pdf-empty{font-size:9.5pt;margin:4pt 6pt}
+.pdf-disclaimer{font-size:8pt;color:#7f7f7f;margin:8pt 6pt 0}
+.pdf-footer{display:flex;position:fixed;left:42.52pt;right:42.52pt;bottom:28.35pt;justify-content:space-between;font-size:8pt;color:#7f7f7f}
+`;
+
+function printReport(markup, name) {
+  $("print-area").innerHTML = markup;
+  const cap = window.Capacitor;
+  if (cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform() && typeof cap.registerPlugin === "function") {
+    try {
+      if (!nativePrinter) nativePrinter = cap.registerPlugin("Printer");
+      const printer = nativePrinter;
+      if (printer && typeof printer.printHtml === "function") {
+        const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(name)}</title><style>${PDF_PRINT_CSS}</style></head><body>${markup}</body></html>`;
+        printer.printHtml({ name, html }).catch(() => { window.print(); toast("Não foi possível abrir a impressão."); });
+        return;
+      }
+    } catch (_) {}
+  }
+  window.print();
+}
 
 function load() {
   try {
@@ -333,7 +376,10 @@ function renderRoute() {
     ${cards}
     ${route.stops.length ? "" : '<div class="card"><div class="empty">Esta saída não tem paradas.</div></div>'}`;
   document.querySelectorAll("[data-attend]").forEach(button => button.onclick = () => {
-    state.stopIndex = Number(button.dataset.attend); state.view = "visit"; save(); render();
+    const index = Number(button.dataset.attend);
+    const stop = route.stops[index];
+    if (stop && !stop.stopped && stop.status !== "done" && stop.status !== "partial") recordArrival(stop);
+    state.stopIndex = index; state.view = "visit"; save(); render();
   });
   document.querySelectorAll("[data-nav]").forEach(button => button.onclick = () => openNavigation(route.stops[Number(button.dataset.nav)]));
   document.querySelector("[data-finish-route]").onclick = finishRoute;
@@ -423,15 +469,36 @@ async function openHistory() {
 }
 function renderHistory() {
   if (!state.history) state.history = [];
-  const cards = state.history.map(item => `<button type="button" class="card history-row" data-history="${item.id}">
-    <div><strong>${esc(item.name || "Saída")}</strong><small>${dateTime(item.started || item.updated)} · ${item.done}/${item.stops} atendidos</small></div>
-    <span class="chip ${item.state === "done" ? "done" : "pending"}">${item.state === "done" ? "Finalizada" : "Em andamento"}</span>
-  </button>`).join("");
+  const groups = [];
+  const byDay = new Map();
+  state.history.forEach(item => {
+    const key = dayKey(item.started || item.updated);
+    let group = byDay.get(key);
+    if (!group) { group = { key, items: [] }; byDay.set(key, group); groups.push(group); }
+    group.items.push(item);
+  });
+  const sections = groups.map(group => {
+    const date = shortDate(group.items[0].started || group.items[0].updated);
+    const done = group.items.reduce((sum, item) => sum + Number(item.done || 0), 0);
+    const stops = group.items.reduce((sum, item) => sum + Number(item.stops || 0), 0);
+    const rows = group.items.map(item => `<button type="button" class="card history-row" data-history="${item.id}">
+      <div><strong>${esc(item.name || "Saída")}</strong><small>${dateTime(item.started || item.updated)} · ${item.done}/${item.stops} atendidos</small></div>
+      <span class="chip ${item.state === "done" ? "done" : "pending"}">${item.state === "done" ? "Finalizada" : "Em andamento"}</span>
+    </button>`).join("");
+    return `<section class="history-day">
+      <div class="card history-day-head">
+        <div><p class="eyebrow">Dia de trabalho</p><h2>${date}</h2><p>${group.items.length} saída(s) · ${done}/${stops} atendidos</p></div>
+        <button class="primary" type="button" data-day-pdf="${group.key}">PDF do dia</button>
+      </div>
+      ${rows}
+    </section>`;
+  }).join("");
   $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Voltar</button>
     <div class="card"><p class="eyebrow">Histórico</p><h2>Saídas anteriores</h2><p>Últimas 50 saídas deste aparelho.</p></div>
-    ${cards || '<div class="card"><div class="empty">Nenhuma saída registrada.</div></div>'}`;
+    ${sections || '<div class="card"><div class="empty">Nenhuma saída registrada.</div></div>'}`;
   document.querySelector("[data-back]").onclick = () => { state.view = state.route && state.route.state !== "done" ? "route" : "start"; save(); render(); };
   document.querySelectorAll("[data-history]").forEach(button => button.onclick = () => openHistoryDetail(Number(button.dataset.history)));
+  document.querySelectorAll("[data-day-pdf]").forEach(button => button.onclick = () => printDayHistory(button.dataset.dayPdf, button));
 }
 async function openHistoryDetail(id) {
   try {
@@ -463,6 +530,11 @@ function renderHistoryDetail() {
 function shortDate(ms) {
   return new Date(Number(ms || Date.now())).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
+function dayKey(ms) {
+  const date = new Date(Number(ms || Date.now()));
+  const pad = value => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
 function quantity(n, singular, plural) {
   const value = Number(n || 0);
   return value + " " + (value === 1 ? singular : plural);
@@ -473,40 +545,88 @@ function deliveryText(s) {
   if (status === "partial") return "parcial" + (s.delivered ? " às " + clock(s.delivered) : "");
   return statusLabel(status);
 }
+function pdfStopCard(s, i) {
+  const arrival = s.stopped ? "   Chegada: " + clock(s.stopped) : "";
+  const clientNote = String(s.clientNote || "").trim() || "Sem observações.";
+  const observations = [];
+  if (String(s.note || "").trim()) observations.push(String(s.note).trim());
+  if (String(s.missing || "").trim()) observations.push("Itens faltantes: " + String(s.missing).trim());
+  if (s.cash) observations.push("Dinheiro recebido: " + money(s.cash));
+  if (s.boxesLeft) observations.push("Deixei " + quantity(s.boxesLeft, "caixa", "caixas"));
+  if (s.tray25) observations.push("Deixei " + quantity(s.tray25, "tela de 25", "telas de 25"));
+  if (s.tray30) observations.push("Deixei " + quantity(s.tray30, "tela de 30", "telas de 30"));
+  if (s.boxesBack) observations.push("Recolhi " + quantity(s.boxesBack, "caixa", "caixas"));
+  if (s.night === 1) observations.push("Recolheu telas da noite? Sim");
+  if (s.night === 0) observations.push("Recolheu telas da noite? Não");
+  if (!observations.length) observations.push("Sem observações.");
+  const pay = s.payment ? esc(s.payment) : "Não informada";
+  const paid = Number(s.cash || 0) > 0 || s.payment === "PIX" || s.payment === "Dinheiro";
+  return `<article class="pdf-card">
+    <div class="pdf-band"><strong>${i + 1}. ${esc(s.name)}</strong><span>${paid ? "Pago" : "Pendente"} &nbsp;•&nbsp; ${pay}</span></div>
+    <div class="pdf-body">
+      <div class="pdf-line"><b>Entrega:</b> ${esc(deliveryText(s))}${esc(arrival)}</div>
+      <div class="pdf-line"><b>Obs. do cliente:</b> ${esc(clientNote)}</div>
+      <div class="pdf-line"><b>Obs. da entrega:</b> ${esc(observations.join("\n"))}</div>
+    </div>
+  </article>`;
+}
+function attendanceTime(stop) {
+  return Number((stop && (stop.stopped || stop.delivered)) || 0);
+}
+function attendanceOrderedStops(stops) {
+  return (stops || []).map((stop, index) => ({ stop, index, time: attendanceTime(stop) }))
+    .sort((a, b) => {
+      if (a.time && b.time) return a.time - b.time || a.index - b.index;
+      if (a.time) return -1;
+      if (b.time) return 1;
+      return a.index - b.index;
+    })
+    .map(item => item.stop);
+}
 function printHistory(route) {
   const date = shortDate(route.started || Date.now());
-  const cards = (route.stops || []).map((s, i) => {
-    const arrival = s.stopped ? "   Chegada: " + clock(s.stopped) : "";
-    const clientNote = String(s.clientNote || "").trim() || "Sem observações.";
-    const observations = [];
-    if (String(s.note || "").trim()) observations.push(String(s.note).trim());
-    if (String(s.missing || "").trim()) observations.push("Itens faltantes: " + String(s.missing).trim());
-    if (s.cash) observations.push("Dinheiro recebido: " + money(s.cash));
-    if (s.boxesLeft) observations.push("Deixei " + quantity(s.boxesLeft, "caixa", "caixas"));
-    if (s.tray25) observations.push("Deixei " + quantity(s.tray25, "tela de 25", "telas de 25"));
-    if (s.tray30) observations.push("Deixei " + quantity(s.tray30, "tela de 30", "telas de 30"));
-    if (s.boxesBack) observations.push("Recolhi " + quantity(s.boxesBack, "caixa", "caixas"));
-    if (s.night === 1) observations.push("Recolheu telas da noite? Sim");
-    if (s.night === 0) observations.push("Recolheu telas da noite? Não");
-    if (!observations.length) observations.push("Sem observações.");
-    const pay = s.payment ? esc(s.payment) : "Não informada";
-    const paid = Number(s.cash || 0) > 0 || s.payment === "PIX" || s.payment === "Dinheiro";
-    return `<article class="pdf-card">
-      <div class="pdf-band"><strong>${i + 1}. ${esc(s.name)}</strong><span>${paid ? "Pago" : "Pendente"} &nbsp;•&nbsp; ${pay}</span></div>
-      <div class="pdf-body">
-        <div class="pdf-line"><b>Entrega:</b> ${esc(deliveryText(s))}${esc(arrival)}</div>
-        <div class="pdf-line"><b>Obs. do cliente:</b> ${esc(clientNote)}</div>
-        <div class="pdf-line"><b>Obs. da entrega:</b> ${esc(observations.join("\n"))}</div>
-      </div>
-    </article>`;
-  }).join("");
-  $("print-area").innerHTML = `<main class="pdf-page">
+  const cards = attendanceOrderedStops(route.stops).map((s, i) => pdfStopCard(s, i)).join("");
+  printReport(`<main class="pdf-page">
     <header class="pdf-header"><div class="pdf-brand">SAINTDENI ROTAS</div><div class="pdf-sub">Relatório consolidado de entregas &nbsp;•&nbsp; ${esc(route.name || "Saída")} &nbsp;•&nbsp; ${date}</div></header>
     <section class="pdf-cards">${cards || '<p class="pdf-empty">Nenhum cliente neste relatório.</p>'}</section>
     <p class="pdf-disclaimer">Informações registradas manualmente. Este relatório não é comprovante bancário.</p>
     <footer class="pdf-footer"><span>SaintDeni Rotas &nbsp;•&nbsp; Relatório consolidado de entregas &nbsp;•&nbsp; ${date}</span><span>Obrigado pela preferência</span></footer>
-  </main>`;
-  window.print();
+  </main>`, "SaintDeni - " + (route.name || "Saída") + " - " + date);
+}
+async function printDayHistory(key, button) {
+  const items = (state.history || []).filter(item => dayKey(item.started || item.updated) === key);
+  if (!items.length) { toast("Nenhuma saída neste dia."); return; }
+  if (button) button.disabled = true;
+  try {
+    const routes = await Promise.all(items.map(async item => {
+      const response = await api("/api/motorista/historico?id=" + item.id);
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    }));
+    routes.sort((a, b) => Number(a.started || 0) - Number(b.started || 0));
+    printDayRoutes(shortDate(items[0].started || items[0].updated), routes);
+  } catch (error) {
+    if (error instanceof AuthError) { clearSession("Sessão expirada. Entre novamente.", true); return; }
+    toast("Não foi possível montar o PDF do dia.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+function printDayRoutes(date, routes) {
+  const sections = routes.map(route => {
+    const stops = attendanceOrderedStops(route.stops).map((s, i) => pdfStopCard(s, i)).join("");
+    const period = `${dateTime(route.started)}${route.ended ? " → " + dateTime(route.ended) : ""}`;
+    return `<section class="pdf-route">
+      <header class="pdf-route-head"><strong>${esc(route.name || "Saída")}</strong><span>${esc(period)} · ${(route.stops || []).length} parada(s)</span></header>
+      <section class="pdf-cards">${stops || '<p class="pdf-empty">Nenhum cliente nesta saída.</p>'}</section>
+    </section>`;
+  }).join("");
+  printReport(`<main class="pdf-page">
+    <header class="pdf-header"><div class="pdf-brand">SAINTDENI ROTAS</div><div class="pdf-sub">Relatório do dia de trabalho &nbsp;•&nbsp; ${date} &nbsp;•&nbsp; ${routes.length} saída(s)</div></header>
+    <section class="pdf-routes">${sections || '<p class="pdf-empty">Nenhuma saída neste dia.</p>'}</section>
+    <p class="pdf-disclaimer">Informações registradas manualmente. Este relatório não é comprovante bancário.</p>
+    <footer class="pdf-footer"><span>SaintDeni Rotas &nbsp;•&nbsp; Relatório do dia de trabalho &nbsp;•&nbsp; ${date}</span><span>Obrigado pela preferência</span></footer>
+  </main>`, "SaintDeni - Dia de trabalho - " + date);
 }
 function renderLoad() {
   const route = state.route;
@@ -573,6 +693,7 @@ function renderVisit() {
   const route = state.route;
   const stop = route.stops[state.stopIndex];
   if (!stop) { state.view = "route"; return renderRoute(); }
+  if (!stop.stopped && stop.status !== "done" && stop.status !== "partial") recordArrival(stop);
   const payment = stop.payment || "";
   $("main").innerHTML = `
     <button class="ghost small" type="button" data-back>← Voltar</button>
@@ -582,8 +703,7 @@ function renderVisit() {
       <p>${esc(stop.address || "")}</p>
       <button class="ghost" type="button" data-nav-visit>Navegar — Waze / Google Maps</button>
       ${(stop.plannedCaixa || stop.plannedTela25 || stop.plannedTela30) ? `<p><b>Previsto:</b> ${Number(stop.plannedCaixa || 0)} cx · ${Number(stop.plannedTela25 || 0)} t25 · ${Number(stop.plannedTela30 || 0)} t30</p>` : ""}
-      ${stop.stopped ? `<p><b>Chegada:</b> ${clock(stop.stopped)}${route.location ? " · localização salva" : ""}</p>` : ""}
-      ${stop.stopped ? "" : '<button class="primary big-action" type="button" data-checkin>Cheguei</button>'}
+      ${stop.stopped ? `<p><b>Chegada:</b> ${clock(stop.stopped)}${route.location && route.location.time >= stop.stopped ? " · localização salva" : ""}</p>` : ""}
     </div>
     <div class="tabbar"><button type="button" data-tab="left" class="active">Deixei</button><button type="button" data-tab="right">Recolhi</button></div>
     <div id="tab-left" class="form-section">
@@ -631,7 +751,6 @@ function renderVisit() {
   });
   $("payment").onchange = updateCash;
   updateCash();
-  document.querySelector("[data-checkin]")?.addEventListener("click", checkin);
   document.querySelector("[data-save]").onclick = () => saveVisit(false);
   document.querySelector("[data-later]").onclick = () => saveVisit(true);
   document.querySelector("[data-back]").onclick = () => { state.view = "route"; save(); render(); };
@@ -671,9 +790,8 @@ function saveVisit(later) {
   state.view = "route"; state.stopIndex = -1; sync(); render();
   toast(later ? "Visita deixada para depois." : "Visita salva.");
 }
-function checkin() {
-  const stop = state.route.stops[state.stopIndex];
-  if (!stop) return;
+function recordArrival(stop) {
+  if (!stop || stop.stopped) return;
   stop.stopped = Date.now();
   state.pending = true; save(); updateConnection();
   if (navigator.geolocation) {
@@ -683,10 +801,9 @@ function checkin() {
       };
       state.pending = true; save(); sync();
       toast("Chegada registrada com localização.");
-      render();
-    }, () => { sync(); render(); toast("Chegada registrada."); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
+    }, () => { sync(); toast("Chegada registrada."); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
   } else {
-    sync(); render(); toast("Chegada registrada.");
+    sync(); toast("Chegada registrada.");
   }
 }
 async function finishRoute() {
@@ -988,7 +1105,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!refreshing) { refreshing = true; location.reload(); }
   });
-  navigator.serviceWorker.register("/motorista/sw.js?v=20261212-16", { scope: "/motorista/", updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=__PWA_VERSION__", { scope: "./", updateViaCache: "none" })
     .then(registration => registration.update()).catch(() => {});
 }
 bind();

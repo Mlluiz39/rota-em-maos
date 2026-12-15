@@ -86,12 +86,12 @@ A aba **Relatórios** está disponível em `/relatorios`, com o mesmo layout: re
 
 - O backend grava um ponto em `route_points` a cada localização nova recebida; o histórico é usado na contagem de pontos e no detalhe.
 - O app **0.23.3** envia o **id do cliente**, o **endereço** e a **forma de pagamento** de cada parada. Snapshots antigos continuam válidos: pagamento vazio aparece como “Não informado”.
-- `/relatorios` mostra viagens, paradas atendidas, recebimentos, pontos GPS, métodos de pagamento, caixas/telas, a linha do tempo e o **histórico de alterações**. O **Imprimir / PDF** usa o formato consolidado do exemplo, com uma seção por rota.
+- `/relatorios` mostra viagens, paradas atendidas, recebimentos, pontos GPS, métodos de pagamento, caixas/telas, a linha do tempo e o **histórico de alterações**. O **Imprimir / PDF** usa o formato consolidado do exemplo, com uma seção por rota. O botão **PDF do dia** filtra pelo dia escolhido (padrão: hoje), imprime apenas as rotas desse dia e mantém o filtro nos links de CSV e no seletor de rotas.
 - `route_versions` guarda uma versão quando muda algo operacional (rota, paradas, status, pagamento, valores). Apenas a posição mudando não cria versão: isso fica em `route_points`.
 - `stop_events` guarda cada alteração de parada com data, cliente, campo, valor anterior e novo. O detalhe da viagem mostra as últimas 30 alterações.
 - **Baixar CSV** exporta uma linha por parada no mesmo formato do relatório impresso: data, rota, saída, número, cliente, situação, pagamento, entrega, chegada, observação do cliente, observação da entrega e telas à noite. **Resumo CSV** exporta uma linha por viagem; na aba **Caixas e Telas**, o download sai como resumo de embalagens por viagem. Os arquivos usam UTF-8 com BOM e separador `;`.
 - **Pontos CSV** baixa o histórico de GPS da viagem selecionada; **Histórico CSV** baixa as alterações de parada dessa viagem.
-- **Imprimir / PDF** gera o relatório consolidado no layout do PDF de exemplo: cabeçalho SaintDeni, rotas em maiúsculas, cartões numerados por parada, situação de pagamento, entrega/chegada, observações e caixas/telas.
+- **Imprimir / PDF** gera o relatório consolidado no layout do PDF de exemplo: cabeçalho SaintDeni, rotas em maiúsculas, cartões numerados por parada, situação de pagamento, entrega/chegada, observações e caixas/telas. As rotas saem em ordem cronológica e as paradas na ordem real de chegada (quem ainda não foi visitado fica no fim).
 - **Editar** abre a viagem e todas as paradas para corrigir nome, endereço, situação, pagamento, dinheiro, caixas, telas, faltas, observações e horários; **Salvar alterações** grava e registra a mudança na auditoria.
 - Clique no **nome do cliente** na linha do tempo para abrir o histórico consolidado dele, com totais e botões **Baixar CSV** e **Imprimir / PDF**.
 - **Apagar viagem** remove a viagem selecionada com pontos e auditoria; **Limpar relatórios** remove todo o histórico. As duas ações pedem confirmação e são irreversíveis.
@@ -99,7 +99,9 @@ A aba **Relatórios** está disponível em `/relatorios`, com o mesmo layout: re
 
 ## App do motorista (PWA)
 
-O motorista acessa `/app/` no mesmo domínio, entra com o código de 6 dígitos e instala como PWA. Funciona offline para a saída e as visitas; o envio usa os mesmos endpoints de rota/auditoria. Rotas habituais ficam em `route_templates`/`route_template_items` por aparelho, e a carga do dia é salva nos campos `planned*`/`loaded*` das paradas. O cadastro de clientes da PWA usa `/api/motorista/clientes`; o histórico usa `/api/motorista/historico` e a impressão/PDF é feita pelo navegador. O rastreamento é por visita e última localização, não por GPS contínuo em segundo plano.
+O motorista acessa `/app/` no mesmo domínio, entra com o código de 6 dígitos e instala como PWA. Funciona offline para a saída e as visitas; o envio usa os mesmos endpoints de rota/auditoria. Rotas habituais ficam em `route_templates`/`route_template_items` por aparelho, e a carga do dia é salva nos campos `planned*`/`loaded*` das paradas. O cadastro de clientes da PWA usa `/api/motorista/clientes`; o histórico usa `/api/motorista/historico` e a impressão/PDF (de uma saída ou consolidada do dia de trabalho) é feita pelo navegador. O rastreamento é por visita e última localização, não por GPS contínuo em segundo plano.
+
+Os arquivos da PWA são os mesmos para `/motorista/` (escopo legado) e `/app/` (escopo atual), com URLs relativas. A versão é definida apenas em `pwaVersion` (`pwa.go`) e injetada nas URLs do shell, no registro do service worker e nos nomes de cache; incremente-a ao publicar mudanças no app do motorista. Cada service worker remove apenas os caches do seu próprio escopo.
 
 ## Tempo real
 

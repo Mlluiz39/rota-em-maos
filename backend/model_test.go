@@ -75,3 +75,26 @@ func TestLabels(t *testing.T) {
 		t.Fatal("formatação de dinheiro")
 	}
 }
+
+func TestAttendanceOrderedStops(t *testing.T) {
+	stops := []Stop{
+		{Name: "Tarde", Status: "done", Stopped: 3000, Delivered: 4000},
+		{Name: "Cedo", Status: "done", Stopped: 1000, Delivered: 2000},
+		{Name: "Sem hora", Status: "pending"},
+		{Name: "Por entrega", Status: "done", Delivered: 1500},
+		{Name: "Meio", Status: "partial", Stopped: 2000, Delivered: 2500},
+	}
+	got := attendanceOrderedStops(stops)
+	want := []string{"Cedo", "Por entrega", "Meio", "Tarde", "Sem hora"}
+	if len(got) != len(want) {
+		t.Fatalf("ordem de atendimento: %d paradas, esperado %d", len(got), len(want))
+	}
+	for i, name := range want {
+		if got[i].Name != name {
+			t.Fatalf("ordem de atendimento: posição %d = %q, esperado %q", i, got[i].Name, name)
+		}
+	}
+	if stops[0].Name != "Tarde" {
+		t.Fatal("a ordenação alterou a fatia original")
+	}
+}

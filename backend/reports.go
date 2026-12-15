@@ -39,6 +39,7 @@ var reportsTmpl = template.Must(template.New("relatorios").Funcs(template.FuncMa
 	"deliveryLine":  deliveryLine,
 	"deliveryLines": deliveryLines,
 	"arrivalClock":  arrivalClock,
+	"orderedStops":  attendanceOrderedStops,
 	"today":         todayLabel,
 	"clientURL":     clientURL,
 }).Parse(reportsHTML))
@@ -46,6 +47,7 @@ var reportsTmpl = template.Must(template.New("relatorios").Funcs(template.FuncMa
 type reportData struct {
 	Stats     reportStats
 	Rows      []reportRow
+	PrintRows []reportRow
 	Selected  *reportRow
 	Events    []stopEvent
 	Filter    string
@@ -53,6 +55,9 @@ type reportData struct {
 	Tab       string
 	Methods   []methodStat
 	At        string
+	Day       string
+	TodayISO  string
+	AutoPrint bool
 	PrintDate string
 }
 
@@ -103,7 +108,7 @@ type methodStat struct {
 	Cash  int64
 }
 
-func (s *Server) buildReport(ctx context.Context, tab, filter, device string, id int64) (reportData, error) {
+func (s *Server) buildReport(ctx context.Context, tab, filter, day, device string, id int64) (reportData, error) {
 	rows, err := s.store.List(ctx)
 	if err != nil {
 		return reportData{}, err
@@ -123,7 +128,14 @@ func (s *Server) buildReport(ctx context.Context, tab, filter, device string, id
 	if tab != "caixas" {
 		tab = "viagens"
 	}
-	data := reportData{Tab: tab, Filter: filter, At: time.Now().Format("02/01 15:04")}
+	now := time.Now()
+	data := reportData{
+		Tab:      tab,
+		Filter:   filter,
+		Day:      normalizeReportDay(day),
+		TodayISO: now.Format("2006-01-02"),
+		At:       now.Format("02/01 15:04"),
+	}
 	all := make([]reportRow, 0, len(rows))
 	for _, row := range rows {
 		r := reportRow{
@@ -202,10 +214,13 @@ func (s *Server) buildReport(ctx context.Context, tab, filter, device string, id
 	seen := map[string]struct{}{}
 	data.Filters = append(data.Filters, filterLink{
 		Label:  "Todas",
-		Href:   reportURL(tab, "", "", 0),
+		Href:   reportURL(tab, "", data.Day, "", 0),
 		Active: filter == "",
 	})
 	for _, r := range all {
+		if data.Day != "" && routeDayKey(r.Route, r.Updated) != data.Day {
+			continue
+		}
 		key := filterLabel(r.Route.Name)
 		if _, ok := seen[key]; ok {
 			continue
@@ -213,7 +228,7 @@ func (s *Server) buildReport(ctx context.Context, tab, filter, device string, id
 		seen[key] = struct{}{}
 		data.Filters = append(data.Filters, filterLink{
 			Label:  key,
-			Href:   reportURL(tab, r.Route.Name, "", 0),
+			Href:   reportURL(tab, r.Route.Name, data.Day, "", 0),
 			Active: filter != "" && strings.EqualFold(filter, r.Route.Name),
 		})
 		if len(data.Filters) >= 7 {
@@ -226,6 +241,9 @@ func (s *Server) buildReport(ctx context.Context, tab, filter, device string, id
 		if needle != "" && !strings.Contains(strings.ToLower(r.Route.Name+" "+r.Device), needle) {
 			continue
 		}
+		if data.Day != "" && routeDayKey(r.Route, r.Updated) != data.Day {
+			continue
+		}
 		data.Rows = append(data.Rows, r)
 	}
 	for i := range data.Rows {
@@ -234,7 +252,20 @@ func (s *Server) buildReport(ctx context.Context, tab, filter, device string, id
 			break
 		}
 	}
-	if len(data.Rows) > 0 {
+	data.PrintRows = append([]reportRow(nil), data.Rows...)
+	sort.SliceStable(data.PrintRows, func(i, j int) bool {
+		a := routeStarted(data.PrintRows[i].Route, data.PrintRows[i].Updated)
+		b := routeStarted(data.PrintRows[j].Route, data.PrintRows[j].Updated)
+		if a != b {
+			return a < b
+		}
+		return data.PrintRows[i].Updated < data.PrintRows[j].Updated
+	})
+	if data.Day != "" {
+		if parsed, err := time.ParseInLocation("2006-01-02", data.Day, time.Local); err == nil {
+			data.PrintDate = parsed.Format("02/01/2006")
+		}
+	} else if len(data.Rows) > 0 {
 		first, last := routeStarted(data.Rows[0].Route, data.Rows[0].Updated), routeStarted(data.Rows[0].Route, data.Rows[0].Updated)
 		for _, row := range data.Rows[1:] {
 			started := routeStarted(row.Route, row.Updated)
@@ -272,7 +303,7 @@ func (s *Server) renderReports(data reportData) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func reportURL(tab, filter, device string, id any) string {
+func reportURL(tab, filter, day, device string, id any) string {
 	var routeID int64
 	switch v := id.(type) {
 	case int:
@@ -287,11 +318,33 @@ func reportURL(tab, filter, device string, id any) string {
 	if filter != "" {
 		q.Set("filtro", filter)
 	}
+	if day != "" {
+		q.Set("dia", day)
+	}
 	if device != "" && routeID > 0 {
 		q.Set("motorista", device)
 		q.Set("rota", fmt.Sprintf("%d", routeID))
 	}
 	return "/relatorios?" + q.Encode()
+}
+
+func normalizeReportDay(day string) string {
+	day = strings.TrimSpace(day)
+	if day == "" {
+		return ""
+	}
+	if _, err := time.ParseInLocation("2006-01-02", day, time.Local); err != nil {
+		return ""
+	}
+	return day
+}
+
+func routeDayKey(route Route, updated int64) string {
+	started := routeStarted(route, updated)
+	if started <= 0 {
+		return ""
+	}
+	return time.UnixMilli(started).Local().Format("2006-01-02")
 }
 
 func filterLabel(name string) string {

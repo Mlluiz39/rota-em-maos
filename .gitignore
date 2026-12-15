@@ -11,6 +11,9 @@ local.properties
 *.json
 !app/src/main/assets/**/*.json
 !backend/catalogo.json
+!capacitor/package.json
+!capacitor/package-lock.json
+!capacitor/capacitor.config.json
 rota-em-maos-backup*.json
 pdf/
 Roteiro_*.pdf

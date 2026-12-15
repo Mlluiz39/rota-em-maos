@@ -223,12 +223,18 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	tab := q.Get("aba")
 	filter := q.Get("filtro")
+	day := q.Get("dia")
+	autoPrint := strings.TrimSpace(q.Get("imprimir")) != ""
+	if autoPrint && strings.TrimSpace(day) == "" {
+		day = time.Now().Format("2006-01-02")
+	}
 	device, id := selectionQuery(r)
-	data, err := s.buildReport(r.Context(), tab, filter, device, id)
+	data, err := s.buildReport(r.Context(), tab, filter, day, device, id)
 	if err != nil {
 		http.Error(w, "não foi possível montar os relatórios", http.StatusInternalServerError)
 		return
 	}
+	data.AutoPrint = autoPrint
 	page, err := s.renderReports(data)
 	if err != nil {
 		http.Error(w, "não foi possível montar os relatórios", http.StatusInternalServerError)

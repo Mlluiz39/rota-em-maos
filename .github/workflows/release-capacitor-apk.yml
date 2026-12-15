@@ -1,0 +1,91 @@
+name: Publicar APK Capacitor
+
+on:
+  push:
+    tags:
+      - "capacitor-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: capacitor/package-lock.json
+
+      - name: Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Conferir Android SDK 37
+        run: |
+          test -d "$ANDROID_HOME" || (echo "Android SDK não encontrado" && exit 1)
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -d "$ANDROID_HOME/platforms/android-37.0" ]; then
+            if [ -x "$SDKM" ]; then
+              yes | "$SDKM" --licenses >/dev/null || true
+              "$SDKM" "platforms;android-37.0" "build-tools;37.0.0"
+            else
+              echo "android-37.0 ausente e sdkmanager não encontrado" && exit 1
+            fi
+          fi
+          ls "$ANDROID_HOME/platforms"
+
+      - name: Instalar dependências e sincronizar Capacitor
+        working-directory: capacitor
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Cache do Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-capacitor-${{ hashFiles('capacitor/android/**/*.gradle', 'capacitor/android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Gerar APK
+        working-directory: capacitor/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Preparar APK
+        run: |
+          VERSION=$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' capacitor/android/app/build.gradle)
+          test -n "$VERSION"
+          cp capacitor/android/app/build/outputs/apk/debug/app-debug.apk "SaintDeni-Rotas-Capacitor-${VERSION}-debug.apk"
+          echo "APK: SaintDeni-Rotas-Capacitor-${VERSION}-debug.apk"
+
+      - name: Publicar artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: SaintDeni-Rotas-Capacitor
+          path: SaintDeni-Rotas-Capacitor-*-debug.apk
+
+      - name: Criar Release com APK
+        if: startsWith(github.ref, 'refs/tags/capacitor-v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' capacitor/android/app/build.gradle)
+          gh release create "$GITHUB_REF_NAME" "SaintDeni-Rotas-Capacitor-${VERSION}-debug.apk" \
+            --title "SaintDeni Rotas Capacitor ${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --verify-tag

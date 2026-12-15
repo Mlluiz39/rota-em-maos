@@ -1,0 +1,19 @@
+{
+  "name": "saintdeni-rotas-capacitor",
+  "version": "0.27.0",
+  "private": true,
+  "description": "Wrapper Capacitor do app do motorista (PWA) do SaintDeni Rotas",
+  "scripts": {
+    "sync": "cap sync android",
+    "open:android": "cap open android",
+    "build:apk": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capgo/capacitor-printer": "9.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}

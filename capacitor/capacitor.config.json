@@ -1,0 +1,16 @@
+{
+  "appId": "br.com.mlluiz.rota.pwa",
+  "appName": "SaintDeni Rotas",
+  "webDir": "www",
+  "server": {
+    "url": "https://painel.saintdenialimentos.com.br/app/",
+    "androidScheme": "https",
+    "cleartext": false,
+    "allowNavigation": [
+      "painel.saintdenialimentos.com.br"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

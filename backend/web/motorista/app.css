@@ -35,6 +35,8 @@ button{cursor:pointer}
 .app-head strong{font-size:15px}
 .head-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .offline{background:#FFF4E8;color:#7A3F06;padding:8px 14px;font-size:11px;text-align:center;border-bottom:1px solid #F0D5BA}
+.legacy-notice{background:#EAF4EF;color:#003629;padding:8px 14px;font-size:11px;line-height:1.5;text-align:center;border-bottom:1px solid #CDE3D9}
+.legacy-notice a{color:inherit;font-weight:700}
 main{padding:14px 14px calc(24px + env(safe-area-inset-bottom));flex:1}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,35,25,.035)}
 .card h2{font-size:17px;margin:0 0 3px}
@@ -113,6 +115,10 @@ dialog p{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 14px}
 .history-row{display:flex;width:100%;text-align:left;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit}
 .history-row strong{display:block;font-size:13px}
 .history-row small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+.history-day-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.history-day-head > div{min-width:0}
+.history-day-head h2{font-size:16px}
+.history-day-head .primary{flex:0 0 auto;padding:8px 12px;font-size:11px}
 .print-doc{font-family:var(--font);color:#111;padding:18px;max-width:900px;margin:0 auto}
 .print-doc h1{font-size:22px;margin:0 0 4px}
 .print-doc p{font-size:12px;color:#444;margin:0 0 14px}
@@ -132,6 +138,10 @@ dialog p{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 14px}
 .pdf-header{margin:0 0 10pt 6pt}
 .pdf-brand{font-size:16pt;font-weight:700;letter-spacing:.2pt}
 .pdf-sub{font-size:9pt;color:#7f7f7f;margin-top:3pt}
+.pdf-routes{display:flex;flex-direction:column;gap:14pt}
+.pdf-route-head{display:flex;align-items:baseline;justify-content:space-between;gap:10pt;margin:0 0 5pt 6pt;padding-bottom:3pt;border-bottom:.8pt solid #999;break-after:avoid;page-break-after:avoid}
+.pdf-route-head strong{font-size:11pt;font-weight:700}
+.pdf-route-head span{font-size:8.5pt;color:#666;text-align:right}
 .pdf-cards{display:flex;flex-direction:column;gap:8pt}
 .pdf-card{border:.6pt solid #bbb;break-inside:avoid;page-break-inside:avoid;background:#fff}
 .pdf-band{height:18pt;background:#f1f1f1;display:flex;align-items:center;justify-content:space-between;gap:8pt;padding:0 6pt;font-size:9.5pt}

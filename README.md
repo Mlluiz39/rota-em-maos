@@ -10,7 +10,7 @@ Aplicativo de rotas e entregas: cadastro de clientes, catálogo de produtos, iti
 - **Android 14/15**: declara `foregroundServiceType="location"` e as permissões `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` e `POST_NOTIFICATIONS`; o app pede a permissão de notificação ao iniciar.
 - **Fechar a tela de tarefas não para mais o GPS**: o serviço continua com `stopWithTask="false"`. Para parar de verdade, use **Pausar** na notificação, **Pausar GPS** no mapa ou **Sair do aplicativo → Sair e parar**.
 - **Envio ao painel**: 5 s com rota aberta, 30 s sem rota, com recuo de 30 s quando o servidor está fora. O snapshot agora leva também o **id do cliente**, o **endereço** e a **forma de pagamento** de cada parada, usados na auditoria e nos relatórios.
-- **Painel com o layout Saint Deni**: sidebar, resumo operacional, mapa da rota ativa, motoristas conectados e linha do tempo das paradas, em CSS próprio e sem CDN. A aba **Relatórios** mostra viagens, paradas, pagamentos, caixas/telas e pontos GPS, com histórico de alterações, download em CSV e impressão/PDF. O CSV detalhado e o **Imprimir / PDF** seguem o formato do relatório consolidado de exemplo, com uma seção por rota e cartões numerados por parada. O gestor pode **editar e salvar** uma viagem, **apagar** a viagem selecionada ou **limpar** todos os relatórios. Clicando no nome do cliente, vê o histórico consolidado e baixa CSV/PDF. Detalhes em [`backend/README.md`](backend/README.md).
+- **Painel com o layout Saint Deni**: sidebar, resumo operacional, mapa da rota ativa, motoristas conectados e linha do tempo das paradas, em CSS próprio e sem CDN. A aba **Relatórios** mostra viagens, paradas, pagamentos, caixas/telas e pontos GPS, com histórico de alterações, download em CSV e impressão/PDF. O CSV detalhado e o **Imprimir / PDF** seguem o formato do relatório consolidado de exemplo, com uma seção por rota e cartões numerados por parada, na ordem real de atendimento. O botão **PDF do dia** gera o relatório só do dia escolhido. O gestor pode **editar e salvar** uma viagem, **apagar** a viagem selecionada ou **limpar** todos os relatórios. Clicando no nome do cliente, vê o histórico consolidado e baixa CSV/PDF. Detalhes em [`backend/README.md`](backend/README.md).
 
 ## Novidades da versão 0.22
 
@@ -80,9 +80,15 @@ O motorista pode usar pelo navegador, sem instalar APK:
 
 No iPhone, use Safari → Compartilhar → **Adicionar à Tela de Início**. No Android, use o menu do Chrome → **Instalar aplicativo**.
 
-A PWA permite login pelo código do aparelho, cadastrar/editar clientes, escolher os clientes da saída, reutilizar rotas habituais, conferir a carga do dia (previsto e carregado), registrar chegada/visita, caixas/telas, pagamento, faltas, observações, consultar o histórico de saídas e imprimir/salvar o relatório em PDF pelo navegador. Também permite baixar/restaurar um backup local. Os dados ficam salvos no aparelho quando não há internet e são enviados ao painel quando a conexão volta.
+O endereço antigo `/motorista/` ainda abre a PWA, mas exibe um aviso e aponta para `/app/`. Use sempre `/app/` e adicione esse endereço à tela inicial.
+
+A PWA permite login pelo código do aparelho, cadastrar/editar clientes, escolher os clientes da saída, reutilizar rotas habituais, conferir a carga do dia (previsto e carregado), registrar chegada/visita, caixas/telas, pagamento, faltas, observações, consultar o histórico de saídas e imprimir/salvar em PDF cada saída ou o relatório consolidado do dia de trabalho pelo navegador. Também permite baixar/restaurar um backup local. Os dados ficam salvos no aparelho quando não há internet e são enviados ao painel quando a conexão volta.
 
 O rastreamento é **por visita** (chegada/finalização e última localização), não por GPS contínuo em segundo plano — essa é uma limitação dos navegadores, principalmente no iPhone.
+
+## App Capacitor (Android)
+
+Para aparelhos em que a instalação da PWA não está disponível, o projeto também tem um wrapper Android em [`capacitor/`](capacitor/). Ele carrega a mesma PWA publicada em `/app/`, usa a impressão nativa do Android para os PDFs e instala como um app separado (`br.com.mlluiz.rota.pwa`). O APK é gerado pelo workflow de tag `capacitor-v*` ou localmente conforme [`capacitor/README.md`](capacitor/README.md).
 
 ## Painel do gestor (Go)
 

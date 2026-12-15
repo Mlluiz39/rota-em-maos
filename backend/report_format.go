@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
@@ -106,6 +107,31 @@ func arrivalClock(s Stop) string {
 		return ""
 	}
 	return reportClock(s.Stopped)
+}
+
+func attendanceTime(s Stop) int64 {
+	if s.Stopped > 0 {
+		return s.Stopped
+	}
+	return s.Delivered
+}
+
+// attendanceOrderedStops coloca as paradas na ordem em que foram atendidas
+// (chegada; entregue como alternativa para dados antigos). Paradas ainda não
+// visitadas ficam no fim, preservando a ordem original entre elas.
+func attendanceOrderedStops(stops []Stop) []Stop {
+	ordered := append([]Stop(nil), stops...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		a, b := attendanceTime(ordered[i]), attendanceTime(ordered[j])
+		if a == 0 {
+			return false
+		}
+		if b == 0 {
+			return true
+		}
+		return a < b
+	})
+	return ordered
 }
 
 func deliveryLines(s Stop) []string {

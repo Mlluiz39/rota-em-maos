@@ -19,7 +19,7 @@ func (s *Server) handleReportCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	data, err := s.buildReport(r.Context(), "viagens", q.Get("filtro"), "", 0)
+	data, err := s.buildReport(r.Context(), "viagens", q.Get("filtro"), q.Get("dia"), "", 0)
 	if err != nil {
 		http.Error(w, "não foi possível montar o relatório", http.StatusInternalServerError)
 		return

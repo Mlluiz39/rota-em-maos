@@ -1,11 +1,15 @@
-const CACHE = "saintdeni-motorista-v19";
+const VERSION = "__PWA_VERSION__";
+const CACHE_PREFIX = "__PWA_CACHE_PREFIX__";
+const CACHE = CACHE_PREFIX + VERSION;
+const BASE = new URL("./", self.location.href).pathname;
 const SHELL = [
-  "/motorista/",
-  "/motorista/app.css?v=20261212-16",
-  "/motorista/app.js?v=20261212-16",
-  "/motorista/manifest.webmanifest",
-  "/motorista/icon-192.png",
-  "/motorista/icon-512.png"
+  BASE,
+  BASE + "app.css?v=" + VERSION,
+  BASE + "app.js?v=" + VERSION,
+  BASE + "manifest.webmanifest",
+  BASE + "icon-192.png",
+  BASE + "icon-512.png",
+  BASE + "apple-touch-icon.png"
 ];
 
 self.addEventListener("install", event => {
@@ -15,7 +19,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
       .then(() => self.clients.matchAll({ type: "window" }))
       .then(clients => Promise.all(clients.map(client => client.navigate(client.url).catch(() => {}))))
@@ -31,9 +35,9 @@ self.addEventListener("fetch", event => {
     fetch(request).then(response => {
       if (response.ok) {
         const copy = response.clone();
-        caches.open(CACHE).then(cache => cache.put(request, copy));
+        caches.open(CACHE).then(cache => cache.put(request, copy)).catch(() => {});
       }
       return response;
-    }).catch(() => caches.match(request).then(cached => cached || caches.match("/motorista/")))
+    }).catch(() => caches.match(request).then(cached => cached || caches.match(BASE)))
   );
 });

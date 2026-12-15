@@ -295,6 +295,74 @@ func TestReportsAndPointHistory(t *testing.T) {
 	}
 }
 
+func TestReportsDayPDF(t *testing.T) {
+	srv, _ := testServer(t)
+	post := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	post.Body.Close()
+	other := strings.Replace(validRouteJSON, `"id": 1`, `"id": 2`, 1)
+	other = strings.Replace(other, `"name": "Massas • Mauá"`, `"name": "Rota outro dia"`, 1)
+	other = strings.Replace(other, `"started": 1796464260000`, `"started": 1796550660000`, 1)
+	post = do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(other))
+	post.Body.Close()
+
+	resp := doBasic(t, "GET", srv.URL+"/relatorios?dia=2026-12-05&imprimir=1", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("relatório do dia: %d", resp.StatusCode)
+	}
+	for _, want := range []string{"Relatório do dia de trabalho", "05/12/2026", "Massas • Mauá", "Ver todos os dias", "replaceState", `name="imprimir" value="1"`, "data-day-picker", "day-picker-toggle"} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Fatalf("PDF do dia sem %q", want)
+		}
+	}
+	if bytes.Contains(body, []byte("Rota outro dia")) {
+		t.Fatal("PDF do dia 05/12 incluiu rota de outro dia")
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/relatorios?dia=2026-12-06", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	for _, want := range []string{"Relatório do dia de trabalho", "06/12/2026", "Rota outro dia"} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Fatalf("relatório do dia 06/12 sem %q", want)
+		}
+	}
+	if bytes.Contains(body, []byte("Massas • Mauá")) {
+		t.Fatal("relatório do dia 06/12 incluiu rota de outro dia")
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/relatorios.csv?dia=2026-12-06", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("Rota outro dia")) {
+		t.Fatalf("CSV do dia 06/12: %d", resp.StatusCode)
+	}
+	if bytes.Contains(body, []byte("Massas • Mauá")) {
+		t.Fatal("CSV do dia 06/12 incluiu rota de outro dia")
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/relatorios?dia=invalido", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !bytes.Contains(body, []byte("Massas • Mauá")) || !bytes.Contains(body, []byte("Rota outro dia")) {
+		t.Fatal("data inválida deveria mostrar todos os relatórios")
+	}
+
+	resp = doBasic(t, "GET", srv.URL+"/static/app.js", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("day-picker-toggle")) {
+		t.Fatal("app.js sem o seletor de dia customizado")
+	}
+	resp = doBasic(t, "GET", srv.URL+"/static/app.css", nil)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("day-picker-popover")) {
+		t.Fatal("app.css sem os estilos do seletor de dia")
+	}
+}
+
 func TestReportsCSV(t *testing.T) {
 	srv, _ := testServer(t)
 	post := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
@@ -323,6 +391,43 @@ func TestReportsCSV(t *testing.T) {
 	resp.Body.Close()
 	if !bytes.Contains(body, []byte("Parciais;Pendentes")) || !bytes.Contains(body, []byte("Massas • Mauá")) {
 		t.Fatalf("resumo CSV inesperado: %s", body)
+	}
+}
+
+func TestReportsPrintAttendanceOrder(t *testing.T) {
+	srv, _ := testServer(t)
+	routeOne := `{"id":7,"name":"Ordem de atendimento","state":"done","started":1796464260000,"stops":[{"name":"Cliente Tarde","status":"done","stopped":1796467000000,"delivered":1796467100000},{"name":"Cliente Cedo","status":"done","stopped":1796465000000,"delivered":1796466000000},{"name":"Cliente Pendente","status":"pending"}]}`
+	routeTwo := `{"id":8,"name":"Rota Segunda","state":"done","started":1796470000000,"stops":[{"name":"Cliente Segunda","status":"done","stopped":1796470100000,"delivered":1796470200000}]}`
+	for _, payload := range []string{routeOne, routeTwo} {
+		resp := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(payload))
+		if resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("POST: %d", resp.StatusCode)
+		}
+		resp.Body.Close()
+	}
+	resp := doBasic(t, "GET", srv.URL+"/relatorios", nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	start := bytes.Index(body, []byte(`<section class="print-report"`))
+	if start < 0 {
+		t.Fatal("seção de impressão ausente")
+	}
+	printed := body[start:]
+	pos := func(text string) int {
+		index := bytes.Index(printed, []byte(text))
+		if index < 0 {
+			t.Fatalf("PDF sem %q", text)
+		}
+		return index
+	}
+	if pos("Cliente Cedo") >= pos("Cliente Tarde") {
+		t.Fatal("PDF não seguiu a ordem de chegada dos clientes")
+	}
+	if pos("Cliente Tarde") >= pos("Cliente Pendente") {
+		t.Fatal("cliente pendente deveria ficar depois dos atendidos")
+	}
+	if pos("ORDEM DE ATENDIMENTO") >= pos("ROTA SEGUNDA") {
+		t.Fatal("PDF não seguiu a ordem cronológica das rotas")
 	}
 }
 
@@ -973,6 +1078,91 @@ func TestMotoristaPWAAndContext(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("contexto sem token: %d", resp.StatusCode)
+	}
+}
+
+func TestPWAAppAliasAndVersioning(t *testing.T) {
+	srv, _ := testServer(t)
+	assets := []string{"", "index.html", "app.js", "app.css", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"}
+	bodies := map[string][]byte{}
+	for _, base := range []string{"/motorista/", "/app/"} {
+		for _, asset := range assets {
+			resp := do(t, "GET", srv.URL+base+asset, "", nil)
+			body, _ := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusOK || len(body) == 0 {
+				t.Fatalf("%s%s: %d", base, asset, resp.StatusCode)
+			}
+			for _, placeholder := range []string{"__PWA_VERSION__", "__PWA_CACHE_PREFIX__", "<!--PWA_LEGACY_NOTICE-->"} {
+				if bytes.Contains(body, []byte(placeholder)) {
+					t.Fatalf("%s%s ainda contém %q", base, asset, placeholder)
+				}
+			}
+			switch asset {
+			case "", "index.html":
+				bodies[base+"index"] = body
+			case "app.js":
+				bodies[base+"app.js"] = body
+			case "sw.js":
+				bodies[base+"sw"] = body
+			case "manifest.webmanifest":
+				bodies[base+"manifest"] = body
+				if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/manifest+json") {
+					t.Fatalf("%s%s Content-Type: %q", base, asset, ct)
+				}
+			}
+		}
+	}
+	for _, base := range []string{"/motorista/", "/app/"} {
+		index := bodies[base+"index"]
+		if bytes.Contains(index, []byte(`"/motorista/`)) {
+			t.Fatalf("índice de %s ainda aponta para /motorista/", base)
+		}
+		if !bytes.Contains(index, []byte(`href="manifest.webmanifest"`)) {
+			t.Fatalf("índice de %s sem link relativo do manifest", base)
+		}
+		if !bytes.Contains(index, []byte(`src="app.js?v=`+pwaVersion+`"`)) {
+			t.Fatalf("índice de %s sem versão centralizada", base)
+		}
+		appJS := bodies[base+"app.js"]
+		if bytes.Contains(appJS, []byte(`/motorista/sw.js`)) || !bytes.Contains(appJS, []byte(`register("sw.js?v=`+pwaVersion+`"`)) {
+			t.Fatalf("app.js de %s não registra o SW no próprio escopo", base)
+		}
+		manifest := bodies[base+"manifest"]
+		for _, want := range []string{`"id": "./"`, `"start_url": "./"`, `"scope": "./"`} {
+			if !bytes.Contains(manifest, []byte(want)) {
+				t.Fatalf("manifest de %s sem %s", base, want)
+			}
+		}
+		if !bytes.Contains(bodies[base+"sw"], []byte(pwaVersion)) {
+			t.Fatalf("service worker de %s sem a versão centralizada", base)
+		}
+	}
+	if !bytes.Contains(bodies["/motorista/index"], []byte("legacy-notice")) {
+		t.Fatal("escopo antigo deveria exibir o aviso de migração")
+	}
+	if bytes.Contains(bodies["/app/index"], []byte("legacy-notice")) {
+		t.Fatal("escopo novo não deveria exibir o aviso de migração")
+	}
+	motoristaSW := string(bodies["/motorista/sw"])
+	appSW := string(bodies["/app/sw"])
+	if !strings.Contains(motoristaSW, `CACHE_PREFIX = "`+pwaCachePrefixMotorista+`"`) || strings.Contains(motoristaSW, pwaCachePrefixApp) {
+		t.Fatal("service worker do escopo antigo está com o prefixo de cache errado")
+	}
+	if !strings.Contains(appSW, `CACHE_PREFIX = "`+pwaCachePrefixApp+`"`) {
+		t.Fatal("service worker do escopo novo está com o prefixo de cache errado")
+	}
+
+	noRedirect := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
+	for _, tc := range []struct{ path, want string }{{"/motorista", "/motorista/"}, {"/app", "/app/"}} {
+		resp, err := noRedirect.Get(srv.URL + tc.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusMovedPermanently || resp.Header.Get("Location") != tc.want {
+			t.Fatalf("%s deveria redirecionar para %s: %d %s", tc.path, tc.want, resp.StatusCode, resp.Header.Get("Location"))
+		}
 	}
 }
 

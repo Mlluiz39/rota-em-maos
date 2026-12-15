@@ -82,12 +82,12 @@
 
       <div class="report-toolbar">
         <div class="tabs" role="tablist" aria-label="Tipo de relatório">
-          <a class="tab{{if eq .Tab "viagens"}} active{{end}}" href="{{reportURL "viagens" .Filter "" 0}}" role="tab"{{if eq .Tab "viagens"}} aria-selected="true"{{end}}>Viagens e Paradas</a>
-          <a class="tab{{if eq .Tab "caixas"}} active{{end}}" href="{{reportURL "caixas" .Filter "" 0}}" role="tab"{{if eq .Tab "caixas"}} aria-selected="true"{{end}}>Caixas e Telas</a>
+          <a class="tab{{if eq .Tab "viagens"}} active{{end}}" href="{{reportURL "viagens" .Filter .Day "" 0}}" role="tab"{{if eq .Tab "viagens"}} aria-selected="true"{{end}}>Viagens e Paradas</a>
+          <a class="tab{{if eq .Tab "caixas"}} active{{end}}" href="{{reportURL "caixas" .Filter .Day "" 0}}" role="tab"{{if eq .Tab "caixas"}} aria-selected="true"{{end}}>Caixas e Telas</a>
         </div>
         <div class="report-actions">
-          <a class="primary" href="/relatorios.csv?aba={{.Tab}}&amp;filtro={{.Filter | urlquery}}">Baixar CSV</a>
-          <a class="ghost" href="/relatorios.csv?formato=resumo&amp;aba={{.Tab}}&amp;filtro={{.Filter | urlquery}}">Resumo CSV</a>
+          <a class="primary" href="/relatorios.csv?aba={{.Tab}}&amp;filtro={{.Filter | urlquery}}{{if .Day}}&amp;dia={{.Day | urlquery}}{{end}}">Baixar CSV</a>
+          <a class="ghost" href="/relatorios.csv?formato=resumo&amp;aba={{.Tab}}&amp;filtro={{.Filter | urlquery}}{{if .Day}}&amp;dia={{.Day | urlquery}}{{end}}">Resumo CSV</a>
           <button class="ghost" type="button" onclick="window.print()">Imprimir / PDF</button>
           <form method="post" action="/relatorios/limpar" data-confirm-title="Limpar relatórios?" data-confirm="Apagar TODOS os relatórios? Rotas, paradas, GPS, versões e histórico serão removidos. Esta ação não pode ser desfeita.">
             <button class="ghost danger" type="submit">Limpar relatórios</button>
@@ -97,6 +97,25 @@
       <div class="filters" aria-label="Filtrar por rota">
         {{range .Filters}}<a class="filter{{if .Active}} active{{end}}" href="{{.Href}}">{{.Label}}</a>{{end}}
       </div>
+      <form class="filters report-day" method="get" action="/relatorios" aria-label="Gerar PDF do dia" data-day-form>
+        <input type="hidden" name="aba" value="{{.Tab}}">
+        <input type="hidden" name="filtro" value="{{.Filter}}">
+        <label for="report-day">Dia do relatório</label>
+        <div class="day-picker" data-day-picker>
+          <input type="date" id="report-day" name="dia" class="day-picker-native" value="{{if .Day}}{{.Day}}{{else}}{{.TodayISO}}{{end}}" aria-label="Dia do relatório">
+          <button type="button" class="day-picker-toggle" aria-haspopup="dialog" aria-expanded="false" aria-controls="report-day-calendar">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+            <span class="day-picker-value"></span>
+            <svg class="day-picker-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+          </button>
+          <div class="day-picker-popover" id="report-day-calendar" role="dialog" aria-label="Escolher dia do relatório" hidden></div>
+        </div>
+        <button class="primary report-day-pdf" type="submit" name="imprimir" value="1">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M10 12h5M10 16h5"/></svg>
+          PDF do dia
+        </button>
+        {{if .Day}}<a class="filter" href="{{reportURL .Tab .Filter "" "" 0}}">Ver todos os dias</a>{{end}}
+      </form>
 
       <div class="report-grid">
         <section class="panel report-table-wrap" aria-label="Viagens">
@@ -107,7 +126,7 @@
               <tbody>
               {{range .Rows}}
               <tr{{if .Selected}} class="selected"{{end}}>
-                <td><a href="{{reportURL $.Tab $.Filter .Device .Route.ID}}">{{.Route.Name}}<span class="sub">#{{.Route.ID}} · {{stamp .Updated}}</span></a></td>
+                <td><a href="{{reportURL $.Tab $.Filter $.Day .Device .Route.ID}}">{{.Route.Name}}<span class="sub">#{{.Route.ID}} · {{stamp .Updated}}</span></a></td>
                 <td>{{.Device}}</td>
                 <td class="num">{{.BoxesLeft}}</td>
                 <td class="num">{{.BoxesBack}}</td>
@@ -122,7 +141,7 @@
               <tbody>
               {{range .Rows}}
               <tr{{if .Selected}} class="selected"{{end}}>
-                <td><a href="{{reportURL $.Tab $.Filter .Device .Route.ID}}">{{.Route.Name}}<span class="sub">#{{.Route.ID}} · {{stamp .Updated}}</span></a></td>
+                <td><a href="{{reportURL $.Tab $.Filter $.Day .Device .Route.ID}}">{{.Route.Name}}<span class="sub">#{{.Route.ID}} · {{stamp .Updated}}</span></a></td>
                 <td>{{.Device}}</td>
                 <td class="num">{{.Done}}/{{.Total}}</td>
                 <td><span class="state {{.StateKey}}">{{.State}}</span></td>
@@ -222,14 +241,14 @@
       <section class="print-report" aria-hidden="true">
         <header class="print-head">
           <p class="print-logo">SAINTDENI ROTAS</p>
-          <p class="print-sub">Relatório consolidado de entregas • {{.PrintDate}}</p>
+          <p class="print-sub">{{if .Day}}Relatório do dia de trabalho{{else}}Relatório consolidado de entregas{{end}} • {{.PrintDate}}</p>
         </header>
-        {{range .Rows}}
+        {{range .PrintRows}}
         <section class="print-route">
           <h2>{{upper .Route.Name}}</h2>
           <p class="print-route-meta">{{routeDate .Route .Updated}} <span>Saída {{routeClock .Route .Updated}}</span></p>
           <ol class="print-stops">
-            {{range $i, $s := .Route.Stops}}
+            {{range $i, $s := orderedStops .Route.Stops}}
             <li class="print-stop">
               <header class="print-stop-head">
                 <span class="print-num">{{inc $i}}.</span>
@@ -255,7 +274,7 @@
         {{else}}
         <p class="print-empty">Nenhuma entrega registrada.</p>
         {{end}}
-        <footer class="print-footer">SaintDeni Rotas • Relatório consolidado de entregas • {{.PrintDate}}</footer>
+        <footer class="print-footer">SaintDeni Rotas • {{if .Day}}Relatório do dia de trabalho{{else}}Relatório consolidado de entregas{{end}} • {{.PrintDate}}</footer>
       </section>
     </main>
   </div>
@@ -263,5 +282,17 @@
 
 
 <script src="/static/app.js" defer></script>
+{{if .AutoPrint}}<script>
+window.addEventListener("load", function () {
+  setTimeout(function () {
+    window.print();
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("imprimir");
+      window.history.replaceState(null, "", url.pathname + url.search);
+    } catch (_) {}
+  }, 150);
+});
+</script>{{end}}
 </body>
 </html>{{end}}
