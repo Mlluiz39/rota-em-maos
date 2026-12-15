@@ -706,12 +706,12 @@ public final class MainActivity extends Activity implements LocationListener {
         ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,methods);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);method.setAdapter(adapter);
         box.addView(method,new LinearLayout.LayoutParams(-1,dp(52)));
-        CheckBox paid=new CheckBox(this);paid.setText("Já recebi o pagamento");box.addView(paid);
+        CheckBox paid=new CheckBox(this);paid.setText("Já recebi o pagamento");box.addView(paid);bindPaymentCheckbox(method,paid);
         new AlertDialog.Builder(this).setTitle("Pagamento").setView(box)
             .setPositiveButton("Salvar",(d2,w2)->{
                 try{
                     int index=method.getSelectedItemPosition();String choice=methods[index];
-                    if(paid.isChecked()&&choice.equals("Não pagou")){toast("Escolha Dinheiro, PIX ou Boleto.");return;}
+                    if(paid.isChecked()&&choice.equals("Não pagou")){toast("Escolha Dinheiro ou Boleto.");return;}
                     List<JSONObject> found=db.rows("SELECT * FROM stops WHERE id=?",""+stopId);
                     if(!found.isEmpty()){
                         db.saveStopDetails(stopId,found.get(0).optString("delivery_note"),choice,paid.isChecked());
@@ -918,7 +918,7 @@ public final class MainActivity extends Activity implements LocationListener {
             else box.addView(text("Pendente neste itinerário",14,MUTED));
             if(!h.optString("delivery_note").isEmpty())box.addView(text("Nesta entrega: "+h.optString("delivery_note"),14,INK));
             if(h.optLong("visit_start")>0)box.addView(text(Store.visitTime(h),14,MUTED));
-            box.addView(text(paymentSummary(h),14,h.optLong("paid_at")>0?GREEN:MUTED));
+            box.addView(text(paymentSummary(h),14,Store.isPaid(h)?GREEN:MUTED));
             long visitTrip=h.optLong("trip_id"),visitClient=clientDetail;
             row(box,button("PDF desta visita",()->{
                 JSONObject visit=db.stop(visitTrip,visitClient);
@@ -1004,7 +1004,7 @@ public final class MainActivity extends Activity implements LocationListener {
             if(!s.optString("note").isEmpty())box.addView(text("Cliente: "+s.optString("note"),13,MUTED));
             if(!s.optString("delivery_note").isEmpty())box.addView(text("Nesta entrega: "+s.optString("delivery_note"),14,INK));
             if(s.optLong("visit_start")>0)box.addView(text(Store.visitTime(s),14,MUTED));
-            box.addView(text(paymentSummary(s),14,s.optLong("paid_at")>0?GREEN:MUTED));
+            box.addView(text(paymentSummary(s),14,Store.isPaid(s)?GREEN:MUTED));
             if(!s.optString("missing_items").isEmpty())box.addView(text("Itens faltantes: "+s.optString("missing_items"),14,INK));
             if(s.optInt("night_pickup")==1&&s.optInt("night_trays",-1)>=0)box.addView(text("Telas da noite recolhidas: "+(s.optInt("night_trays")==1?"Sim":"Não"),14,MUTED));
             Button at=button(st.equals("pending")?"Atender":"Corrigir",()->stopDetailsDialog(s));at.setTextSize(16);box.addView(at);
@@ -1235,12 +1235,12 @@ public final class MainActivity extends Activity implements LocationListener {
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);method.setAdapter(adapter);
         for(int i=1;i<methods.length;i++)if(methods[i].equals(s.optString("payment_method")))method.setSelection(i);
         box.addView(method,new LinearLayout.LayoutParams(-1,dp(52)));
-        CheckBox paid=new CheckBox(this);paid.setText("Já recebi o pagamento");paid.setChecked(s.optLong("paid_at")>0);box.addView(paid);
+        CheckBox paid=new CheckBox(this);paid.setText("Já recebi o pagamento");paid.setChecked(s.optLong("paid_at")>0);box.addView(paid);bindPaymentCheckbox(method,paid);
         box.addView(text("Anotar boleto não significa que foi pago.",13,MUTED));
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Pagamento").setView(box).setPositiveButton("Salvar",null).setNegativeButton("Cancelar",null).create();dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             int index=method.getSelectedItemPosition();String choice=methods[index];
-            if(paid.isChecked()&&choice.equals("Não pagou")){toast("Escolha Dinheiro, PIX ou Boleto.");return;}
+            if(paid.isChecked()&&choice.equals("Não pagou")){toast("Escolha Dinheiro ou Boleto.");return;}
             try{db.saveStopDetails(s.optLong("id"),s.optString("delivery_note"),choice,paid.isChecked());dialog.dismiss();show(2);toast("Pagamento salvo.");}catch(Exception e){error(e);}
         });
     }
@@ -1301,7 +1301,22 @@ public final class MainActivity extends Activity implements LocationListener {
         if(!places.isEmpty())url+="&waypoints="+Uri.encode(String.join("|",places));
         launchNavigation(url,"com.google.android.apps.maps");
     }
+    private static String paymentLabel(String method){
+        return "PIX".equals(method)?"PIX • A conferir":method;
+    }
+    private static void bindPaymentCheckbox(Spinner method, CheckBox paid){
+        method.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> parent,View view,int position,long id){
+                boolean pix="PIX".equals(parent.getItemAtPosition(position));
+                if(pix)paid.setChecked(false);
+                paid.setEnabled(!pix);
+                paid.setText(pix?"PIX • A conferir":"Já recebi o pagamento");
+            }
+            public void onNothingSelected(AdapterView<?> parent){}
+        });
+    }
     private String paymentSummary(JSONObject s){
+        if("PIX".equals(s.optString("payment_method")))return paymentLabel("PIX");
         String method=s.optString("payment_method");
         return (s.optLong("paid_at")>0?"Pago":"Pagamento pendente")
             +(method.isEmpty()?" • forma não informada":" • "+method)
@@ -1455,7 +1470,7 @@ public final class MainActivity extends Activity implements LocationListener {
             String initialMethod=savedCash>0?"Dinheiro":(savedMethod.isEmpty()?"Não pagou":savedMethod);
             final String[] chosenMethod={initialMethod};
             fields.addView(text("Forma de pagamento",16,INK));
-            Button payment=button(initialMethod,()->{});
+            Button payment=button(paymentLabel(initialMethod),()->{});
             payment.setTextSize(16);
             payment.setContentDescription("Escolher forma de pagamento");
             final LinearLayout[] cashBlock={column()};
@@ -1463,7 +1478,7 @@ public final class MainActivity extends Activity implements LocationListener {
                 .setItems(new String[]{"Dinheiro","PIX","Boleto","Não pagou"},(d,w)->{
                     String selected=new String[]{"Dinheiro","PIX","Boleto","Não pagou"}[w];
                     chosenMethod[0]=selected;
-                    payment.setText(selected);
+                    payment.setText(paymentLabel(selected));
                     cashBlock[0].setVisibility(selected.equals("Dinheiro")?View.VISIBLE:View.GONE);
                 }).setNegativeButton("Cancelar",null).show());
             fields.addView(payment);
@@ -1508,7 +1523,7 @@ public final class MainActivity extends Activity implements LocationListener {
                             }
                         }
                     }
-                    boolean received="PIX".equals(choice)||"Cartão".equals(choice)||"Dinheiro".equals(choice)&&amount>0;
+                    boolean received="Cartão".equals(choice)||"Dinheiro".equals(choice)&&amount>0;
                     for(int i=0;i<leftFields.length;i++){
                         if(leftFields[i]!=null&&!readDriverQuantity(leftFields[i],out,i))return;
                     }

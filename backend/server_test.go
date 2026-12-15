@@ -323,7 +323,7 @@ func TestReportsDayPDF(t *testing.T) {
 	resp = doBasic(t, "GET", srv.URL+"/relatorios?dia=2026-12-05&visualizar=1&filtro=outra", nil)
 	body, _ = io.ReadAll(resp.Body)
 	resp.Body.Close()
-	for _, want := range []string{"05/12/2026", "MASSAS • MAUÁ", "Imprimir dia / PDF", `onclick="window.print()"`, `<section class="day-data">`} {
+	for _, want := range []string{"05/12/2026", "MASSAS • MAUÁ", "A conferir", "Imprimir dia / PDF", `onclick="window.print()"`, `<section class="day-data">`} {
 		if !bytes.Contains(body, []byte(want)) {
 			t.Fatalf("visualização diária sem %q", want)
 		}
@@ -392,7 +392,7 @@ func TestReportsCSV(t *testing.T) {
 	if !strings.Contains(resp.Header.Get("Content-Disposition"), ".csv") {
 		t.Fatalf("disposition: %s", resp.Header.Get("Content-Disposition"))
 	}
-	for _, want := range []string{"Data;Rota;Saída", "Padaria Central", "Confeitaria", "Pago;Dinheiro", "concluída às 07:41", "Dinheiro", "R$"} {
+	for _, want := range []string{"Data;Rota;Saída", "Padaria Central", "Confeitaria", "Pago;Dinheiro", "A conferir;PIX", "concluída às 07:41", "Dinheiro", "R$"} {
 		if !bytes.Contains(body, []byte(want)) {
 			t.Fatalf("CSV sem %q", want)
 		}

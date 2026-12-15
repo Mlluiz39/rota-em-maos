@@ -19,7 +19,7 @@ public class PaymentTest {
  private JSONObject stop(){return db.stops(trip).get(0);}
  @Test public void paymentAndNoteSurviveBackupAndRemainSeparateFromDelivery() throws Exception {
   db.saveStopDetails(id,"  Recebido na portaria  ","PIX",true);long paidAt=stop().optLong("paid_at");
-  assertTrue(paidAt>0);assertEquals(0,stop().optLong("delivered"));assertEquals("Recebido na portaria",stop().optString("delivery_note"));
+  assertEquals(0,paidAt);assertEquals(0,stop().optLong("delivered"));assertEquals("Recebido na portaria",stop().optString("delivery_note"));
   db.saveStopDetails(id,"Portaria B","PIX",true);assertEquals(paidAt,stop().optLong("paid_at"));
   String backup=db.backup();db.saveStopDetails(id,"","",false);db.restore(backup);
   assertEquals("PIX",stop().optString("payment_method"));assertEquals("Portaria B",stop().optString("delivery_note"));assertEquals(paidAt,stop().optLong("paid_at"));

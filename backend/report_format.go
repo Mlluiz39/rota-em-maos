@@ -39,7 +39,9 @@ func routeClock(route Route, updated int64) string {
 func paymentState(s Stop) string {
 	p := strings.ToLower(strings.TrimSpace(s.Payment))
 	switch p {
-	case "pix", "cartão", "cartao", "crédito", "credito", "débito", "debito", "pago":
+	case "pix":
+		return "A conferir"
+	case "cartão", "cartao", "crédito", "credito", "débito", "debito", "pago":
 		return "Pago"
 	}
 	if s.Cash > 0 {
@@ -53,6 +55,13 @@ func paymentStateClass(s Stop) string {
 		return "paid"
 	}
 	return "pending"
+}
+
+func (s Stop) PaymentSummary() string {
+	if paymentState(s) == "A conferir" {
+		return "PIX · A conferir"
+	}
+	return strings.TrimSpace(s.Payment)
 }
 
 func paymentMethodLabel(s Stop) string {

@@ -185,13 +185,16 @@ public final class Store extends SQLiteOpenHelper {
     public List<JSONObject> clientHistory(long client){
         return rows("SELECT t.id AS trip_id,t.name AS trip_name,t.state,t.started,s.delivered,s.delivery_note,s.payment_method,s.paid_at,s.stopped_at,s.invoice,s.status,s.visit_start,s.visit_end,s.cash_cents,s.missing_items,s.night_trays FROM stops s JOIN trips t ON t.id=s.trip WHERE s.client=? ORDER BY t.id DESC",""+client);
     }
+    static boolean isPaid(JSONObject stop){
+        return !"PIX".equals(stop.optString("payment_method"))&&stop.optLong("paid_at")>0;
+    }
     public synchronized void saveStopDetails(long id,String note,String method,boolean paid){
         if(!List.of("","Não pagou","Dinheiro","PIX","Boleto").contains(method))throw new IllegalArgumentException("Forma de pagamento inválida");
         if(paid&&(method.isEmpty()||method.equals("Não pagou")))throw new IllegalArgumentException("Escolha como o cliente pagou");
         List<JSONObject> matches=rows("SELECT paid_at FROM stops WHERE id=?",""+id);
         if(matches.isEmpty())throw new IllegalArgumentException("Entrega não encontrada");
         long previous=matches.get(0).optLong("paid_at");
-        long paidAt=paid?(previous>0?previous:System.currentTimeMillis()):0;
+        long paidAt=paid&&!"PIX".equals(method)?(previous>0?previous:System.currentTimeMillis()):0;
         exec("UPDATE stops SET delivery_note=?,payment_method=?,paid_at=?,cash_cents=CASE WHEN ? THEN cash_cents ELSE 0 END WHERE id=?",note.trim(),method,paidAt,paid&&method.equals("Dinheiro")?1:0,id);
     }
     public synchronized void moveStop(long id,int delta){

@@ -168,7 +168,7 @@ func (s *Server) buildReport(ctx context.Context, tab, filter, day, device strin
 			if stop.Cash > 0 {
 				data.Stats.Receipts++
 			}
-			method := strings.TrimSpace(stop.Payment)
+			method := stop.PaymentSummary()
 			if method == "" && stop.Cash > 0 {
 				method = "Não informado"
 			}

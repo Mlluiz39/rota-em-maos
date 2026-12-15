@@ -67,7 +67,7 @@
         <div class="stop-head">
           <strong>{{.Name}}</strong>
           <span class="chips">
-            {{if .Payment}}<span class="chip">{{.Payment}}</span>{{end}}
+            {{if .Payment}}<span class="chip">{{.PaymentSummary}}</span>{{end}}
             <span class="chip money">{{if .Cash}}{{money .Cash}}{{else}}—{{end}}</span>
             <span class="chip status">{{status .Status}}</span>
           </span>

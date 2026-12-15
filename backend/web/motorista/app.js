@@ -220,6 +220,9 @@ async function openNewRoute() {
   }
   state.view = "start"; state.stopIndex = -1; save(); render();
 }
+function paymentSummary(method) {
+  return method === "PIX" ? "PIX · A conferir" : method;
+}
 function needsNightPickup(stop) {
   const key = value => String(value || "").trim().toLowerCase();
   return state.clients.some(c => c.nightPickup && key(c.name) === key(stop.name) && key(c.address) === key(stop.address));
@@ -360,7 +363,7 @@ function renderRoute() {
   const cards = route.stops.map((s, i) => {
     const status = s.status || "pending";
     const meta = [];
-    if (s.payment) meta.push(`<span>${esc(s.payment)}</span>`);
+    if (s.payment) meta.push(`<span>${esc(paymentSummary(s.payment))}</span>`);
     if (s.cash) meta.push(`<span><b>${money(s.cash)}</b></span>`);
     if (s.boxesLeft) meta.push(`<span>${s.boxesLeft} cx deixadas</span>`);
     if (s.boxesBack) meta.push(`<span>${s.boxesBack} cx recolhidas</span>`);
@@ -520,7 +523,7 @@ function renderHistoryDetail() {
   if (!route) { state.view = "history"; return renderHistory(); }
   const cards = (route.stops || []).map((s, i) => {
     const details = [];
-    if (s.payment) details.push(esc(s.payment));
+    if (s.payment) details.push(esc(paymentSummary(s.payment)));
     if (s.cash) details.push(money(s.cash));
     if (s.boxesLeft) details.push(`${s.boxesLeft} cx deixadas`);
     if (s.boxesBack) details.push(`${s.boxesBack} cx recolhidas`);
@@ -568,9 +571,9 @@ function pdfStopCard(s, i) {
   if (needsNightPickup(s) && s.night === 0) observations.push("Recolheu telas da noite? Não");
   if (!observations.length) observations.push("Sem observações.");
   const pay = s.payment ? esc(s.payment) : "Não informada";
-  const paid = Number(s.cash || 0) > 0 || s.payment === "PIX" || s.payment === "Dinheiro";
+  const paymentStatus = s.payment === "PIX" ? "A conferir" : (Number(s.cash || 0) > 0 || s.payment === "Dinheiro") ? "Pago" : "Pendente";
   return `<article class="pdf-card">
-    <div class="pdf-band"><strong>${i + 1}. ${esc(s.name)}</strong><span>${paid ? "Pago" : "Pendente"} &nbsp;•&nbsp; ${pay}</span></div>
+    <div class="pdf-band"><strong>${i + 1}. ${esc(s.name)}</strong><span>${paymentStatus} &nbsp;•&nbsp; ${pay}</span></div>
     <div class="pdf-body">
       <div class="pdf-line"><b>Entrega:</b> ${esc(deliveryText(s))}${esc(arrival)}</div>
       <div class="pdf-line"><b>Obs. do cliente:</b> ${esc(clientNote)}</div>
@@ -727,7 +730,7 @@ function renderVisit() {
     </div>
     <div class="form-section">
       <h2>Pagamento</h2>
-      <div class="field"><label>Forma de pagamento</label><select id="payment"><option value="Não pagou"${payment === "Não pagou" ? " selected" : ""}>Não pagou</option><option value="Dinheiro"${payment === "Dinheiro" ? " selected" : ""}>Dinheiro</option><option value="PIX"${payment === "PIX" ? " selected" : ""}>PIX</option><option value="Boleto"${payment === "Boleto" ? " selected" : ""}>Boleto</option></select></div>
+      <div class="field"><label>Forma de pagamento</label><select id="payment"><option value="Não pagou"${payment === "Não pagou" ? " selected" : ""}>Não pagou</option><option value="Dinheiro"${payment === "Dinheiro" ? " selected" : ""}>Dinheiro</option><option value="PIX"${payment === "PIX" ? " selected" : ""}>PIX · A conferir</option><option value="Boleto"${payment === "Boleto" ? " selected" : ""}>Boleto</option></select></div>
       <div class="field" id="cash-field"><label>Dinheiro recebido (R$)</label><input id="cash" inputmode="decimal" value="${stop.cash ? (stop.cash / 100).toFixed(2).replace(".", ",") : ""}" placeholder="0,00"></div>
     </div>
     <div class="form-section">

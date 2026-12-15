@@ -127,8 +127,8 @@ public final class DeliveryPdf {
    float size=9.5f;
    String name=index+". "+s.optString("name","Cliente");
    String method=s.optString("payment_method");
-   boolean paid=s.optLong("paid_at")>0;
-   String status=paid?"Pago":"Pendente";
+   boolean paid=Store.isPaid(s);
+   String status="PIX".equals(method)?"A conferir":paid?"Pago":"Pendente";
    String methodText=method.isEmpty()?"Não informada":method;
    String entrega=s.optLong("delivered")>0?"concluída às "+time(s.optLong("delivered")):"pendente";
    String recorded=s.optString("status");

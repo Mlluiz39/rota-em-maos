@@ -84,7 +84,8 @@ public class FinishRouteReportTest {
   String text=pdfText(report);
   for(String name:new String[]{"Medalhão","Dona Lurdes","Boa Sorte"})assertTrue("contém "+name,text.contains(name));
   assertEquals("uma seção por saída",1,count(text,"CONFEITARIA"));
-  assertTrue("mostra pagamento pago",text.contains("Pago"));
+  assertTrue("PIX a conferir",text.contains("A conferir"));
+  assertFalse("PIX não confirma recebimento",text.contains("Pago"));
   assertTrue("mostra pagamento pendente",text.contains("Pendente"));
   assertTrue("mostra forma de pagamento",text.contains("PIX")&&text.contains("Dinheiro"));
   assertTrue("mostra observação da entrega",text.contains("Obs. da entrega:"));
