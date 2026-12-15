@@ -11,7 +11,7 @@ import (
 // pwaVersion é a única versão da PWA. Ao publicar mudanças no app do motorista,
 // incremente este valor: ele atualiza as URLs do shell, o registro do service
 // worker e o nome do cache nos dois escopos (/motorista/ e /app/).
-const pwaVersion = "20261214-5"
+const pwaVersion = "20261214-6"
 
 const (
 	pwaCachePrefixMotorista = "saintdeni-motorista-v"

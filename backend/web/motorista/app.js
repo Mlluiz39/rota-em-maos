@@ -34,16 +34,20 @@ body{color:#000;font-family:"DejaVu Sans",Arial,sans-serif;font-size:9.5pt;-webk
 function printReport(markup, name) {
   $("print-area").innerHTML = markup;
   const cap = window.Capacitor;
-  if (cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform() && typeof cap.registerPlugin === "function") {
+  if (cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()) {
     try {
-      if (!nativePrinter) nativePrinter = cap.registerPlugin("Printer");
+      if (!nativePrinter) {
+        nativePrinter = (cap.Plugins && cap.Plugins.Printer) || (typeof cap.registerPlugin === "function" ? cap.registerPlugin("Printer") : null);
+      }
       const printer = nativePrinter;
       if (printer && typeof printer.printHtml === "function") {
         const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(name)}</title><style>${PDF_PRINT_CSS}</style></head><body>${markup}</body></html>`;
-        printer.printHtml({ name, html }).catch(() => { window.print(); toast("Não foi possível abrir a impressão."); });
+        printer.printHtml({ name, html }).catch(() => toast("Não foi possível abrir a impressão."));
         return;
       }
     } catch (_) {}
+    toast("Impressão nativa indisponível neste aplicativo.");
+    return;
   }
   window.print();
 }
