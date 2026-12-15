@@ -1096,7 +1096,7 @@ func TestMotoristaPWAAndContext(t *testing.T) {
 
 func TestPWAAppAliasAndVersioning(t *testing.T) {
 	srv, _ := testServer(t)
-	assets := []string{"", "index.html", "app.js", "app.css", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"}
+	assets := []string{"", "index.html", "app.js", "app.css", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png"}
 	bodies := map[string][]byte{}
 	for _, base := range []string{"/motorista/", "/app/"} {
 		for _, asset := range assets {
@@ -1142,7 +1142,7 @@ func TestPWAAppAliasAndVersioning(t *testing.T) {
 			t.Fatalf("app.js de %s não registra o SW no próprio escopo", base)
 		}
 		manifest := bodies[base+"manifest"]
-		for _, want := range []string{`"id": "./"`, `"start_url": "./"`, `"scope": "./"`} {
+		for _, want := range []string{`"id": "./"`, `"start_url": "./"`, `"scope": "./"`, "icon-maskable.png?v=" + pwaVersion, "icon-192.png?v=" + pwaVersion, "icon-512.png?v=" + pwaVersion} {
 			if !bytes.Contains(manifest, []byte(want)) {
 				t.Fatalf("manifest de %s sem %s", base, want)
 			}

@@ -7,9 +7,10 @@ const SHELL = [
   BASE + "app.css?v=" + VERSION,
   BASE + "app.js?v=" + VERSION,
   BASE + "manifest.webmanifest",
-  BASE + "icon-192.png",
-  BASE + "icon-512.png",
-  BASE + "apple-touch-icon.png"
+  BASE + "icon-192.png?v=" + VERSION,
+  BASE + "icon-512.png?v=" + VERSION,
+  BASE + "icon-maskable.png?v=" + VERSION,
+  BASE + "apple-touch-icon.png?v=" + VERSION
 ];
 
 self.addEventListener("install", event => {

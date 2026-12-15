@@ -11,7 +11,7 @@ import (
 // pwaVersion é a única versão da PWA. Ao publicar mudanças no app do motorista,
 // incremente este valor: ele atualiza as URLs do shell, o registro do service
 // worker e o nome do cache nos dois escopos (/motorista/ e /app/).
-const pwaVersion = "20261215-4"
+const pwaVersion = "20261215-5"
 
 const (
 	pwaCachePrefixMotorista = "saintdeni-motorista-v"
@@ -50,7 +50,7 @@ func (s *Server) servePWA(w http.ResponseWriter, r *http.Request, base, cachePre
 		return
 	}
 	switch rel {
-	case "index.html", "app.js", "sw.js":
+	case "index.html", "app.js", "sw.js", "manifest.webmanifest":
 		data = bytes.ReplaceAll(data, []byte("__PWA_VERSION__"), []byte(pwaVersion))
 		data = bytes.ReplaceAll(data, []byte("__PWA_CACHE_PREFIX__"), []byte(cachePrefix))
 		if rel == "index.html" {
