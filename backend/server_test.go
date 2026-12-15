@@ -320,10 +320,10 @@ func TestReportsDayPDF(t *testing.T) {
 		t.Fatal("PDF do dia 05/12 incluiu rota de outro dia")
 	}
 
-	resp = doBasic(t, "GET", srv.URL+"/relatorios?dia=2026-12-05&visualizar=1", nil)
+	resp = doBasic(t, "GET", srv.URL+"/relatorios?dia=2026-12-05&visualizar=1&filtro=outra", nil)
 	body, _ = io.ReadAll(resp.Body)
 	resp.Body.Close()
-	for _, want := range []string{"05/12/2026", "MASSAS • MAUÁ", "Imprimir dia / PDF", `onclick="window.print()"`, `<section class="print-report">`} {
+	for _, want := range []string{"05/12/2026", "MASSAS • MAUÁ", "Imprimir dia / PDF", `onclick="window.print()"`, `<section class="day-data">`} {
 		if !bytes.Contains(body, []byte(want)) {
 			t.Fatalf("visualização diária sem %q", want)
 		}

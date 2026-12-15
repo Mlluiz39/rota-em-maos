@@ -226,6 +226,9 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 	day := q.Get("dia")
 	autoPrint := strings.TrimSpace(q.Get("imprimir")) != ""
 	preview := q.Get("visualizar") == "1"
+	if preview {
+		filter = ""
+	}
 	if (autoPrint || preview) && normalizeReportDay(day) == "" {
 		day = time.Now().Format("2006-01-02")
 	}

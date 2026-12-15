@@ -415,7 +415,6 @@ button{font:inherit;cursor:pointer}
   .day-actions,.day-preview .print-stop-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .day-actions{justify-content:space-between;margin-bottom:20px}
   .day-actions h1{font-size:22px;margin:0}
-  .day-preview .print-report{display:block}
   .day-preview .print-head,.day-preview .print-footer{display:none}
   .day-preview .print-route,.day-preview .print-empty{background:white;border-radius:16px;padding:clamp(14px,3vw,26px);margin-bottom:18px}
   .day-preview h2{font-size:19px;margin:0;color:#003629}

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>{{if .DayPreview}}Relatório do dia • {{.PrintDate}}{{else}}Relatórios do motorista{{end}} · SaintDeni</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css?v=20261215-2">
 </head>
 <body>
 {{if .DayPreview}}
@@ -106,7 +106,6 @@
       </div>
       <form class="filters report-day" method="get" action="/relatorios" target="_blank" rel="noopener" aria-label="Abrir relatório do dia em nova aba" data-day-form>
         <input type="hidden" name="aba" value="{{.Tab}}">
-        <input type="hidden" name="filtro" value="{{.Filter}}">
         <label for="report-day">Dia do relatório</label>
         <div class="day-picker" data-day-picker>
           <input type="date" id="report-day" name="dia" class="day-picker-native" value="{{if .Day}}{{.Day}}{{else}}{{.TodayISO}}{{end}}" aria-label="Dia do relatório">
@@ -246,7 +245,7 @@
       </div>
 
 {{end}}
-      <section class="print-report"{{if not .DayPreview}} aria-hidden="true"{{end}}>
+      <section {{if .DayPreview}}class="day-data"{{else}}class="print-report" aria-hidden="true"{{end}}>
         <header class="print-head">
           <p class="print-logo">SAINTDENI ROTAS</p>
           <p class="print-sub">{{if .Day}}Relatório do dia de trabalho{{else}}Relatório consolidado de entregas{{end}} • {{.PrintDate}}</p>
