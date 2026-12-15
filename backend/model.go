@@ -44,6 +44,7 @@ type Stop struct {
 	Tray25        int64  `json:"tray25"`
 	Tray30        int64  `json:"tray30"`
 	Night         int    `json:"night"`
+	NightPickup   bool   `json:"-"`
 	PlannedCaixa  int64  `json:"plannedCaixa,omitempty"`
 	PlannedTela25 int64  `json:"plannedTela25,omitempty"`
 	PlannedTela30 int64  `json:"plannedTela30,omitempty"`

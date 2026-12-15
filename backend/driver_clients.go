@@ -61,8 +61,8 @@ func (s *Server) handleDriverClients(w http.ResponseWriter, r *http.Request) {
 	switch request.Action {
 	case "create":
 		var client directoryClient
-		err := s.store.db.QueryRowContext(r.Context(), `INSERT INTO directory_clients(name,address,lat,lon) VALUES(?,?,?,?) RETURNING id,name,address,lat,lon,revision`,
-			request.Name, request.Address, request.Lat, request.Lon).Scan(&client.ID, &client.Name, &client.Address, &client.Lat, &client.Lon, &client.Revision)
+		err := s.store.db.QueryRowContext(r.Context(), `INSERT INTO directory_clients(name,address,lat,lon) VALUES(?,?,?,?) RETURNING id,name,address,lat,lon,revision,night_pickup`,
+			request.Name, request.Address, request.Lat, request.Lon).Scan(&client.ID, &client.Name, &client.Address, &client.Lat, &client.Lon, &client.Revision, &client.NightPickup)
 		if err != nil {
 			http.Error(w, "Falha ao cadastrar o cliente.", http.StatusInternalServerError)
 			return
@@ -76,8 +76,8 @@ func (s *Server) handleDriverClients(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var client directoryClient
-		err := s.store.db.QueryRowContext(r.Context(), `UPDATE directory_clients SET name=?,address=?,lat=?,lon=?,revision=revision+1 WHERE id=? AND revision=? RETURNING id,name,address,lat,lon,revision`,
-			request.Name, request.Address, request.Lat, request.Lon, request.ID, request.Revision).Scan(&client.ID, &client.Name, &client.Address, &client.Lat, &client.Lon, &client.Revision)
+		err := s.store.db.QueryRowContext(r.Context(), `UPDATE directory_clients SET name=?,address=?,lat=?,lon=?,revision=revision+1 WHERE id=? AND revision=? RETURNING id,name,address,lat,lon,revision,night_pickup`,
+			request.Name, request.Address, request.Lat, request.Lon, request.ID, request.Revision).Scan(&client.ID, &client.Name, &client.Address, &client.Lat, &client.Lon, &client.Revision, &client.NightPickup)
 		if errors.Is(err, sql.ErrNoRows) {
 			http.Error(w, "O cadastro mudou. Atualize a lista e tente novamente.", http.StatusConflict)
 			return

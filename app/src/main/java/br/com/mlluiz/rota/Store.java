@@ -12,7 +12,7 @@ public final class Store extends SQLiteOpenHelper {
     /** Embalagens padrão: caixas e os dois tipos de tela, que nunca se somam. */
     public static final String ALL_CONTAINERS="caixa,tela25,tela30";
     public Store(Context c){
-        super(c,"routes.db",null,12);
+        super(c,"routes.db",null,13);
         setWriteAheadLoggingEnabled(true);
     }
     @Override public void onConfigure(SQLiteDatabase db){db.setForeignKeyConstraintsEnabled(true);}
@@ -20,6 +20,7 @@ public final class Store extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE clients(id INTEGER PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, address TEXT NOT NULL DEFAULT '')");
         addColumn(db,"clients","archived INTEGER NOT NULL DEFAULT 0","archived");
         addDirectoryKey(db);
+        addNightPickup(db);
         db.execSQL("CREATE TABLE trips(id INTEGER PRIMARY KEY, name TEXT NOT NULL, state TEXT NOT NULL, started INTEGER NOT NULL, ended INTEGER NOT NULL DEFAULT 0, route INTEGER NOT NULL DEFAULT 0, containers TEXT NOT NULL DEFAULT '"+ALL_CONTAINERS+"')");
         db.execSQL("CREATE TABLE points(id INTEGER PRIMARY KEY, trip INTEGER NOT NULL REFERENCES trips(id), lat REAL NOT NULL, lon REAL NOT NULL, time INTEGER NOT NULL, accuracy REAL NOT NULL, segment INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX points_trip ON points(trip,id)");
@@ -73,6 +74,10 @@ public final class Store extends SQLiteOpenHelper {
         if(a<10)addVisitTimes(db);
         if(a<11)addColumn(db,"clients","archived INTEGER NOT NULL DEFAULT 0","archived");
         if(a<12)addDirectoryKey(db);
+        if(a<13)addNightPickup(db);
+    }
+    private static void addNightPickup(SQLiteDatabase db){
+        addColumn(db,"clients","night_pickup INTEGER NOT NULL DEFAULT 0","night_pickup");
     }
     private static void addDirectoryKey(SQLiteDatabase db){
         addColumn(db,"clients","directory_id TEXT NOT NULL DEFAULT ''","directory_id");
@@ -93,7 +98,7 @@ public final class Store extends SQLiteOpenHelper {
                 double lat=client.getDouble("lat"),lon=client.getDouble("lon");
                 if(!key.matches("[0-9a-f]{32}")||!received.add(key)||name.trim().isEmpty()||address.trim().isEmpty()||!TrackRules.validCoordinate(lat,lon))
                     throw new JSONException("Cadastro de cliente inválido");
-                ContentValues fields=values("name",name,"address",address,"lat",lat,"lon",lon,"archived",0);
+                ContentValues fields=values("name",name,"address",address,"lat",lat,"lon",lon,"archived",0,"night_pickup",client.optBoolean("nightPickup")?1:0);
                 if(db.update("clients",fields,"directory_id=?",new String[]{key})==0){
                     fields.put("directory_id",key);
                     fields.put("note","");
@@ -161,7 +166,7 @@ public final class Store extends SQLiteOpenHelper {
     public long openTrip(){List<JSONObject> a=rows("SELECT id FROM trips WHERE state!='done' ORDER BY id DESC LIMIT 1");return a.isEmpty()?0:a.get(0).optLong("id");}
     public long createTrip(String name){return insert("trips",values("name",name,"state","planned","started",System.currentTimeMillis()));}
     public void addStop(long trip,long client){exec("INSERT OR IGNORE INTO stops(trip,client,position) SELECT ?,?,COALESCE(MAX(position),0)+1 FROM stops WHERE trip=?",trip,client,trip);}
-    public List<JSONObject> stops(long trip){return rows("SELECT s.*,c.name,c.note,c.address,c.lat,c.lon FROM stops s JOIN clients c ON c.id=s.client WHERE trip=? ORDER BY position,id",""+trip);}    public JSONObject stop(long trip,long client){List<JSONObject> a=rows("SELECT * FROM stops WHERE trip=? AND client=?",""+trip,""+client);return a.isEmpty()?null:a.get(0);}
+    public List<JSONObject> stops(long trip){return rows("SELECT s.*,c.night_pickup,c.name,c.note,c.address,c.lat,c.lon FROM stops s JOIN clients c ON c.id=s.client WHERE trip=? ORDER BY position,id",""+trip);}    public JSONObject stop(long trip,long client){List<JSONObject> a=rows("SELECT s.*,c.night_pickup FROM stops s JOIN clients c ON c.id=s.client WHERE s.trip=? AND s.client=?",""+trip,""+client);return a.isEmpty()?null:a.get(0);}
     public synchronized long visitNote(long trip,long client,String note){
         addStop(trip,client);
         List<JSONObject> found=rows("SELECT id FROM stops WHERE trip=? AND client=?",""+trip,""+client);
@@ -563,7 +568,7 @@ public final class Store extends SQLiteOpenHelper {
     /** Resumo da conferência para o relatório do cliente; vazio quando ainda não foi conferida. */
     public synchronized JSONObject visitReport(long trip,long client){
         String[] keys={String.valueOf(trip),String.valueOf(client)};
-        List<JSONObject> visits=rows("SELECT s.*, c.name,c.note FROM stops s JOIN clients c ON c.id=s.client WHERE s.trip=? AND s.client=?",keys);
+        List<JSONObject> visits=rows("SELECT s.*,c.night_pickup,c.name,c.note FROM stops s JOIN clients c ON c.id=s.client WHERE s.trip=? AND s.client=?",keys);
         if(visits.isEmpty())return null;
         JSONObject visit=visits.get(0);
         try{
@@ -596,7 +601,7 @@ public final class Store extends SQLiteOpenHelper {
         }finally{db.endTransaction();}
     }
     public synchronized String backup() throws JSONException{
-        JSONObject o=new JSONObject().put("format","rota-em-maos").put("version",12);
+        JSONObject o=new JSONObject().put("format","rota-em-maos").put("version",13);
         SQLiteDatabase db=getReadableDatabase();db.beginTransaction();
         try{for(String t:BACKUP)o.put(t,new JSONArray(rows("SELECT * FROM "+t+" ORDER BY id")));db.setTransactionSuccessful();}
         finally{db.endTransaction();} return o.toString(2);
@@ -604,7 +609,7 @@ public final class Store extends SQLiteOpenHelper {
     public synchronized JSONObject validated(String json) throws JSONException{
         JSONObject o=new JSONObject(json);
         int version=o.optInt("version");
-        if(!"rota-em-maos".equals(o.optString("format"))||version<1||version>12)throw new JSONException("Formato de backup inválido");
+        if(!"rota-em-maos".equals(o.optString("format"))||version<1||version>13)throw new JSONException("Formato de backup inválido");
         // tabelas criadas depois da versão do arquivo vêm vazias, nunca como erro de importação
         for(String t:new String[]{"routes","route_clients","movements","invoices","invoice_items","products"})if(!o.has(t))o.put(t,new JSONArray());
         if(version<4){
@@ -628,6 +633,7 @@ public final class Store extends SQLiteOpenHelper {
             if(t.equals("stops")&&version<9){
                 r.put("missing_items","").put("cash_cents",0).put("night_trays",-1);
             }
+            if(t.equals("clients")&&version<13)r.put("night_pickup",0);
             if(t.equals("clients")&&version<12)r.put("directory_id","");
             if(t.equals("clients")&&version<11)r.put("archived",0);
             if(t.equals("stops")&&version<10)r.put("visit_start",0).put("visit_end",0);
@@ -674,7 +680,7 @@ public final class Store extends SQLiteOpenHelper {
         }finally{db.endTransaction();}
     }
     private static final Map<String,String[]> SCHEMA=Map.of(
-        "clients",new String[]{"id","name","note","lat","lon","address","archived","directory_id"},
+        "clients",new String[]{"id","name","note","lat","lon","address","archived","directory_id","night_pickup"},
         "trips",new String[]{"id","name","state","started","ended","route","containers"},
         "points",new String[]{"id","trip","lat","lon","time","accuracy","segment"},
         "stops",new String[]{"id","trip","client","position","delivered","delivery_note","payment_method","paid_at","stopped_at","invoice","status","missing_items","cash_cents","night_trays","visit_start","visit_end"},

@@ -201,7 +201,7 @@ func (s *Server) handleClientCSV(w http.ResponseWriter, r *http.Request) {
 			strings.Join(deliveryLines(stop), " · "),
 			reportClock(stop.Stopped),
 			deliveryLine(stop),
-			nightLabel(stop.Night),
+			stop.nightReport(),
 		})
 	}
 	out.Flush()

@@ -17,16 +17,17 @@ var directoryHTML string
 var directoryTemplate = template.Must(template.New("clientes").Parse(directoryHTML))
 
 type directoryClient struct {
-	ID       string  `json:"id"`
-	Name     string  `json:"name"`
-	Address  string  `json:"address"`
-	Lat      float64 `json:"lat"`
-	Lon      float64 `json:"lon"`
-	Revision int64   `json:"revision"`
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	Address     string  `json:"address"`
+	Lat         float64 `json:"lat"`
+	Lon         float64 `json:"lon"`
+	NightPickup bool    `json:"nightPickup"`
+	Revision    int64   `json:"revision"`
 }
 
 func (s *Store) directory(ctx context.Context) ([]directoryClient, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,name,address,lat,lon,revision FROM directory_clients ORDER BY name COLLATE NOCASE,address,id")
+	rows, err := s.db.QueryContext(ctx, "SELECT id,name,address,lat,lon,revision,night_pickup FROM directory_clients ORDER BY name COLLATE NOCASE,address,id")
 	if err != nil {
 		return nil, err
 	}
@@ -34,7 +35,7 @@ func (s *Store) directory(ctx context.Context) ([]directoryClient, error) {
 	list := []directoryClient{}
 	for rows.Next() {
 		var c directoryClient
-		if err := rows.Scan(&c.ID, &c.Name, &c.Address, &c.Lat, &c.Lon, &c.Revision); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Address, &c.Lat, &c.Lon, &c.Revision, &c.NightPickup); err != nil {
 			return nil, err
 		}
 		list = append(list, c)
@@ -126,10 +127,11 @@ func (s *Server) saveDirectoryForm(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		night := form.Get("night_pickup") == "1"
 		if action == "create" {
-			result, err = s.store.db.ExecContext(ctx, "INSERT INTO directory_clients(name,address,lat,lon) VALUES(?,?,?,?)", name, address, lat, lon)
+			result, err = s.store.db.ExecContext(ctx, "INSERT INTO directory_clients(name,address,lat,lon,night_pickup) VALUES(?,?,?,?,?)", name, address, lat, lon, night)
 		} else {
-			result, err = s.store.db.ExecContext(ctx, "UPDATE directory_clients SET name=?,address=?,lat=?,lon=?,revision=revision+1 WHERE id=? AND revision=?", name, address, lat, lon, id, revision)
+			result, err = s.store.db.ExecContext(ctx, "UPDATE directory_clients SET name=?,address=?,lat=?,lon=?,night_pickup=?,revision=revision+1 WHERE id=? AND revision=?", name, address, lat, lon, night, id, revision)
 		}
 	default:
 		http.Error(w, "Ação inválida", 400)
@@ -144,4 +146,30 @@ func (s *Server) saveDirectoryForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/clientes", 303)
+}
+
+type nightPickupSet map[[2]string]bool
+
+func (s *Store) nightPickups(ctx context.Context) (nightPickupSet, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT name,address FROM directory_clients WHERE night_pickup=1")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	set := make(nightPickupSet)
+	for rows.Next() {
+		var name, address string
+		if err := rows.Scan(&name, &address); err != nil {
+			return nil, err
+		}
+		set[[2]string{normalizeName(name), normalizeName(address)}] = true
+	}
+	return set, rows.Err()
+}
+
+func (set nightPickupSet) apply(route *Route) {
+	for i := range route.Stops {
+		st := &route.Stops[i]
+		st.NightPickup = set[[2]string{normalizeName(st.Name), normalizeName(st.Address)}]
+	}
 }

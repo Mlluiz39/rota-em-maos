@@ -220,6 +220,10 @@ async function openNewRoute() {
   }
   state.view = "start"; state.stopIndex = -1; save(); render();
 }
+function needsNightPickup(stop) {
+  const key = value => String(value || "").trim().toLowerCase();
+  return state.clients.some(c => c.nightPickup && key(c.name) === key(stop.name) && key(c.address) === key(stop.address));
+}
 function clientKey(item) {
   return normalizeProductText(item.name).trim() + "|" + normalizeProductText(item.address).trim();
 }
@@ -560,8 +564,8 @@ function pdfStopCard(s, i) {
   if (s.tray25) observations.push("Deixei " + quantity(s.tray25, "tela de 25", "telas de 25"));
   if (s.tray30) observations.push("Deixei " + quantity(s.tray30, "tela de 30", "telas de 30"));
   if (s.boxesBack) observations.push("Recolhi " + quantity(s.boxesBack, "caixa", "caixas"));
-  if (s.night === 1) observations.push("Recolheu telas da noite? Sim");
-  if (s.night === 0) observations.push("Recolheu telas da noite? Não");
+  if (needsNightPickup(s) && s.night === 1) observations.push("Recolheu telas da noite? Sim");
+  if (needsNightPickup(s) && s.night === 0) observations.push("Recolheu telas da noite? Não");
   if (!observations.length) observations.push("Sem observações.");
   const pay = s.payment ? esc(s.payment) : "Não informada";
   const paid = Number(s.cash || 0) > 0 || s.payment === "PIX" || s.payment === "Dinheiro";
@@ -719,7 +723,7 @@ function renderVisit() {
     <div id="tab-right" class="form-section" hidden>
       <h2>O que você recolheu</h2>
       ${stepper("boxesBack", stop.boxesBack, "Caixas recolhidas")}
-      <div class="field"><label>Recolheu telas da noite?</label><select id="night"><option value="-1"${stop.night === -1 ? " selected" : ""}>Não informado</option><option value="0"${stop.night === 0 ? " selected" : ""}>Não</option><option value="1"${stop.night === 1 ? " selected" : ""}>Sim</option></select></div>
+      ${needsNightPickup(stop) ? `<div class="field"><label>Recolheu telas da noite?</label><select id="night"><option value="-1"${stop.night === -1 ? " selected" : ""}>Não informado</option><option value="0"${stop.night === 0 ? " selected" : ""}>Não</option><option value="1"${stop.night === 1 ? " selected" : ""}>Sim</option></select></div>` : ""}
     </div>
     <div class="form-section">
       <h2>Pagamento</h2>
@@ -775,7 +779,7 @@ function readVisit() {
     boxesBack: number($("boxesBack").value),
     tray25: number($("tray25").value),
     tray30: number($("tray30").value),
-    night: Number($("night").value),
+    ...($("night") ? {night: Number($("night").value)} : {}),
     payment: $("payment").value,
     cash: $("payment").value === "Dinheiro" ? cents($("cash").value) : 0,
     missing: $("missing").value.trim(),

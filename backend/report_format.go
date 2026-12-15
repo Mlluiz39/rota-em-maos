@@ -176,3 +176,10 @@ func plural(n int64, one, many string) string {
 func todayLabel() string {
 	return time.Now().Format("02/01/2006")
 }
+
+func (s Stop) nightReport() string {
+	if !s.NightPickup {
+		return ""
+	}
+	return nightLabel(s.Night)
+}

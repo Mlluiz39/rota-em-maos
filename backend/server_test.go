@@ -964,11 +964,12 @@ func TestDirectoryPanelAndDevice(t *testing.T) {
 	form.Set("revision", "1")
 	form.Set("action", "edit")
 	form.Set("address", "Rua B, 20")
+	form.Set("night_pickup", "1")
 	form.Set("lat", "-23,55")
 	form.Set("lon", "-46.63")
 	submit(303, "same-origin")
 	list = fetch()
-	if list[0].Address != "Rua B, 20" || list[0].Lat != -23.55 {
+	if list[0].Address != "Rua B, 20" || list[0].Lat != -23.55 || !list[0].NightPickup {
 		t.Fatal(list)
 	}
 	form.Set("action", "delete")
@@ -1296,4 +1297,28 @@ func TestDeliveryDiscrepancies(t *testing.T) {
 			t.Errorf("obtido %+v, esperado %+v", got[i], want[i])
 		}
 	}
+}
+
+func TestNightPickupReport(t *testing.T) {
+	srv, store := testServer(t)
+	resp := do(t, "POST", srv.URL+"/api/rota", "key1", strings.NewReader(validRouteJSON))
+	resp.Body.Close()
+	check := func(want int) {
+		t.Helper()
+		page := doBasic(t, "GET", srv.URL+"/relatorios?dia=2026-12-05&visualizar=1", nil)
+		defer page.Body.Close()
+		body, _ := io.ReadAll(page.Body)
+		if !bytes.Contains(body, []byte("Padaria Central")) || bytes.Count(body, []byte("Recolheu telas da noite?")) != want || (want == 1 && !bytes.Contains(body, []byte("Recolheu telas da noite? Sim"))) {
+			t.Fatalf("retiradas esperadas: %d", want)
+		}
+	}
+	check(0)
+	if _, err := store.db.Exec("INSERT INTO directory_clients(name,address,lat,lon,night_pickup) VALUES('Padaria Central','Outro endereço',0,0,1)"); err != nil {
+		t.Fatal(err)
+	}
+	check(0)
+	if _, err := store.db.Exec("UPDATE directory_clients SET address='Rua A, 10'"); err != nil {
+		t.Fatal(err)
+	}
+	check(1)
 }

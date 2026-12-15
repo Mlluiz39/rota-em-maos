@@ -27,7 +27,7 @@ public class DeliveryPdfTest {
  @Test public void partialReportIncludesOldNoteAndDriverFields() throws Exception {
   JSONObject legacy=stop("Cliente A","Deixando e retirando 2 caixas, faltou 1 bauruzinho").put("status","partial");
   JSONObject current=stop("Cliente B","").put("status","partial").put("missing_items","2 broas")
-      .put("cash_cents",2850).put("night_trays",1).put("embalagens",new org.json.JSONArray()
+      .put("cash_cents",2850).put("night_pickup",1).put("night_trays",1).put("embalagens",new org.json.JSONArray()
           .put(new JSONObject().put("container","caixa").put("kind","left").put("qty",4))
           .put(new JSONObject().put("container","caixa").put("kind","collected").put("qty",2)));
   File pdf=DeliveryPdf.create(RuntimeEnvironment.getApplication(),"Teste",List.of(legacy,current));

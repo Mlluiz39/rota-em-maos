@@ -153,7 +153,7 @@ public final class DeliveryPdf {
     String action="left".equals(m.optString("kind"))?"Deixei":"Recolhi";
     observations.add(action+" "+m.optLong("qty")+" "+Containers.shortLabel(m.optString("container")));
    }
-   if(s.optInt("night_trays",-1)>=0)observations.add("Recolheu telas da noite? "+(s.optInt("night_trays")==1?"Sim":"Não"));
+   if(s.optInt("night_pickup")==1&&s.optInt("night_trays",-1)>=0)observations.add("Recolheu telas da noite? "+(s.optInt("night_trays")==1?"Sim":"Não"));
    List<String> details=wrap("Obs. da entrega: ",String.join("\n",observations),size);
    String firstObservation=details.remove(0);
    float cardHeight=72f+(clientLines.size()-1)*LINE_GAP;

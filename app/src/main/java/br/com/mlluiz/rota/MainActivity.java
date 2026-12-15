@@ -1006,7 +1006,7 @@ public final class MainActivity extends Activity implements LocationListener {
             if(s.optLong("visit_start")>0)box.addView(text(Store.visitTime(s),14,MUTED));
             box.addView(text(paymentSummary(s),14,s.optLong("paid_at")>0?GREEN:MUTED));
             if(!s.optString("missing_items").isEmpty())box.addView(text("Itens faltantes: "+s.optString("missing_items"),14,INK));
-            if(s.optInt("night_trays",-1)>=0)box.addView(text("Telas da noite recolhidas: "+(s.optInt("night_trays")==1?"Sim":"Não"),14,MUTED));
+            if(s.optInt("night_pickup")==1&&s.optInt("night_trays",-1)>=0)box.addView(text("Telas da noite recolhidas: "+(s.optInt("night_trays")==1?"Sim":"Não"),14,MUTED));
             Button at=button(st.equals("pending")?"Atender":"Corrigir",()->stopDetailsDialog(s));at.setTextSize(16);box.addView(at);
             row(box,button("Navegar",()->chooseNavigation(s)),button("Mais opções",()->moreStopOptions(s)));
         }
@@ -1383,7 +1383,7 @@ public final class MainActivity extends Activity implements LocationListener {
             EditText[] leftFields=new EditText[3];
             EditText[] backFields=new EditText[3];
             boolean hasTrays=kinds.contains(Containers.TELA25)||kinds.contains(Containers.TELA30);
-            boolean hasNight=hasTrays||stop.optInt("night_trays",-1)>=0;
+            boolean hasNight=stop.optInt("night_pickup")==1;
 
             LinearLayout leftPanel=column(),backPanel=column();
             Button leftTab=button("Deixei",()->{});
@@ -1447,7 +1447,7 @@ public final class MainActivity extends Activity implements LocationListener {
             fields.addView(leftPanel);
             fields.addView(backPanel);
             showLeft.run();
-            if(hasTrays){
+            if(hasNight){
                 fields.addView(text("As telas recolhidas não entram na conta: o gestor só precisa saber quantas foram deixadas e se as telas da noite voltaram.",12,MUTED));
             }
             long savedCash=stop.optLong("cash_cents");
@@ -1520,7 +1520,7 @@ public final class MainActivity extends Activity implements LocationListener {
                     JSONObject previousState=db.visitState(trip,clientId);
                     int nightAnswer=night.getCheckedRadioButtonId();
                     db.saveDriverVisit(trip,clientId,out,backFinal,loaded,visitNote.getText().toString(),stop.optLong("invoice")>0,
-                        partial?"partial":"done",choice,received,missingItems,amount,nightAnswer==yes?1:nightAnswer==no?0:-1);
+                        partial?"partial":"done",choice,received,missingItems,amount,!hasNight?stop.optInt("night_trays",-1):nightAnswer==yes?1:nightAnswer==no?0:-1);
                     confirmFeedback();
                     dialog.dismiss();clearRoute();show(-1);
                     offerUndo(s.optString("name"),clientId,previousState);

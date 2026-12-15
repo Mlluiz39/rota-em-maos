@@ -208,7 +208,7 @@
                 <p class="stop-meta">{{container .}}</p>
                 <p class="stop-foot">
                   {{if .Missing}}<span class="missing">Faltou: {{.Missing}}</span>{{else}}<span>Sem faltas</span>{{end}}
-                  <span>Telas à noite: {{night .Night}}</span>
+                  {{if .NightPickup}}<span>Telas à noite: {{night .Night}}</span>{{end}}
                 </p>
               </li>
               {{else}}
@@ -270,7 +270,7 @@
                 {{$lines := deliveryLines $s}}
                 <p class="print-line"><b>Obs. da entrega:</b> {{index $lines 0}}</p>
                 {{range $j, $line := $lines}}{{if $j}}<p class="print-block-line">{{$line}}</p>{{end}}{{end}}
-                <p class="print-line">Recolheu telas da noite? {{night $s.Night}}</p>
+                {{if $s.NightPickup}}<p class="print-line">Recolheu telas da noite? {{night $s.Night}}</p>{{end}}
               </div>
             </li>
             {{else}}

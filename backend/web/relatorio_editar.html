@@ -70,14 +70,14 @@
             <label>Caixas recolhidas<input type="number" min="0" name="stop_{{$i}}_boxes_back" value="{{$s.BoxesBack}}"></label>
             <label>Telas 25 deixadas<input type="number" min="0" name="stop_{{$i}}_tray25" value="{{$s.Tray25}}"></label>
             <label>Telas 30 deixadas<input type="number" min="0" name="stop_{{$i}}_tray30" value="{{$s.Tray30}}"></label>
-            <label>Telas à noite
+            {{if $s.NightPickup}}<label>Telas à noite
               <select name="stop_{{$i}}_night">
                 <option value="-1"{{if eq $s.Night -1}} selected{{end}}>Não informado</option>
                 <option value="0"{{if eq $s.Night 0}} selected{{end}}>Não</option>
                 <option value="1"{{if eq $s.Night 1}} selected{{end}}>Sim</option>
               </select>
             </label>
-            <label>Chegada<input type="datetime-local" name="stop_{{$i}}_stopped" value="{{dtInput $s.Stopped}}"></label>
+            {{end}}<label>Chegada<input type="datetime-local" name="stop_{{$i}}_stopped" value="{{dtInput $s.Stopped}}"></label>
             <label>Entrega<input type="datetime-local" name="stop_{{$i}}_delivered" value="{{dtInput $s.Delivered}}"></label>
           </div>
           <div class="edit-wide">

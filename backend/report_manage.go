@@ -113,10 +113,12 @@ func (s *Server) handleReportEdit(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		if st.Night, err = parseNight(r.FormValue(p + "night")); err != nil {
-			data.Error = "Opção de telas à noite inválida."
-			s.renderReportEdit(w, data, http.StatusBadRequest)
-			return
+		if st.NightPickup {
+			if st.Night, err = parseNight(r.FormValue(p + "night")); err != nil {
+				data.Error = "Opção de telas à noite inválida."
+				s.renderReportEdit(w, data, http.StatusBadRequest)
+				return
+			}
 		}
 		if st.Delivered, err = parseDateInput(r.FormValue(p + "delivered")); err != nil {
 			data.Error = "Horário de entrega inválido."

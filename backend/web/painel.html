@@ -76,7 +76,7 @@
         <p class="stop-meta">{{container .}}</p>
         <p class="stop-foot">
           {{if .Missing}}<span class="missing">Faltou: {{.Missing}}</span>{{else}}<span>Sem faltas</span>{{end}}
-          <span>Telas à noite: {{night .Night}}</span>
+          {{if .NightPickup}}<span>Telas à noite: {{night .Night}}</span>{{end}}
         </p>
       </li>
       {{else}}

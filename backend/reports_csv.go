@@ -77,7 +77,7 @@ func (s *Server) handleReportCSV(w http.ResponseWriter, r *http.Request) {
 				arrivalClock(stop),
 				clientObservation(stop),
 				strings.Join(deliveryLines(stop), " · "),
-				nightLabel(stop.Night),
+				stop.nightReport(),
 			})
 		}
 	}

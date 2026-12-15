@@ -141,6 +141,16 @@ func (s *Store) init() error {
 			PRIMARY KEY(device, template, position)
 		);
 `)
+	if err != nil {
+		return err
+	}
+	var exists bool
+	if err := s.db.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('directory_clients') WHERE name='night_pickup')").Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		_, err = s.db.Exec("ALTER TABLE directory_clients ADD COLUMN night_pickup INTEGER NOT NULL DEFAULT 0")
+	}
 	return err
 }
 
@@ -363,6 +373,10 @@ func pointKey(device string, id int64) string {
 }
 
 func (s *Store) List(ctx context.Context) ([]StoredRoute, error) {
+	pickups, err := s.nightPickups(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT device, updated, payload FROM routes ORDER BY updated DESC`)
 	if err != nil {
 		return nil, err
@@ -383,6 +397,7 @@ func (s *Store) List(ctx context.Context) ([]StoredRoute, error) {
 			log.Printf("rota corrompida ignorada device=%q id?: %v", device, err)
 			continue
 		}
+		pickups.apply(&route)
 		out = append(out, StoredRoute{Device: device, Updated: updated, Route: route})
 	}
 	return out, rows.Err()
@@ -404,6 +419,11 @@ func (s *Store) Get(ctx context.Context, device string, id int64) (StoredRoute, 
 	if err := json.Unmarshal([]byte(payload), &route); err != nil {
 		return StoredRoute{}, fmt.Errorf("payload inválido: %w", err)
 	}
+	pickups, err := s.nightPickups(ctx)
+	if err != nil {
+		return StoredRoute{}, err
+	}
+	pickups.apply(&route)
 	return StoredRoute{Device: device, Updated: updated, Route: route}, nil
 }
 
