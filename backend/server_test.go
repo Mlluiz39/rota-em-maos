@@ -1268,6 +1268,9 @@ func TestHistoryAPI(t *testing.T) {
 }
 
 func TestDeliveryDiscrepancies(t *testing.T) {
+	if got := stampFull(1796464260000); !strings.HasPrefix(got, "05/12/2026 ") {
+		t.Fatalf("horário da parada: %s", got)
+	}
 	got := deliveryDiscrepancies([]Stop{
 		{Name: "PIX", Status: "done", Payment: "PIX"},
 		{Name: "Dinheiro", Status: "done", Cash: 100},

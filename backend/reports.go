@@ -386,11 +386,11 @@ func filterLabel(name string) string {
 	return name
 }
 
-func stampFull(seconds int64) string {
-	if seconds <= 0 {
+func stampFull(ms int64) string {
+	if ms <= 0 {
 		return "—"
 	}
-	return time.Unix(seconds, 0).Local().Format("02/01/2006 15:04:05")
+	return time.UnixMilli(ms).Local().Format("02/01/2006 15:04:05")
 }
 
 func reportStateClass(state string) string {
