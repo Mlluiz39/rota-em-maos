@@ -181,8 +181,8 @@ public final class Store extends SQLiteOpenHelper {
         return rows("SELECT t.id AS trip_id,t.name AS trip_name,t.state,t.started,s.delivered,s.delivery_note,s.payment_method,s.paid_at,s.stopped_at,s.invoice,s.status,s.visit_start,s.visit_end,s.cash_cents,s.missing_items,s.night_trays FROM stops s JOIN trips t ON t.id=s.trip WHERE s.client=? ORDER BY t.id DESC",""+client);
     }
     public synchronized void saveStopDetails(long id,String note,String method,boolean paid){
-        if(!List.of("","Dinheiro","PIX","Boleto").contains(method))throw new IllegalArgumentException("Forma de pagamento inválida");
-        if(paid&&method.isEmpty())throw new IllegalArgumentException("Escolha como o cliente pagou");
+        if(!List.of("","Não pagou","Dinheiro","PIX","Boleto").contains(method))throw new IllegalArgumentException("Forma de pagamento inválida");
+        if(paid&&(method.isEmpty()||method.equals("Não pagou")))throw new IllegalArgumentException("Escolha como o cliente pagou");
         List<JSONObject> matches=rows("SELECT paid_at FROM stops WHERE id=?",""+id);
         if(matches.isEmpty())throw new IllegalArgumentException("Entrega não encontrada");
         long previous=matches.get(0).optLong("paid_at");
@@ -634,8 +634,8 @@ public final class Store extends SQLiteOpenHelper {
             for(String k:SCHEMA.get(t))if(!r.has(k)||r.isNull(k))throw new JSONException("Campo ausente: "+k);
             if(t.equals("stops")){
                 if(!(r.get("delivery_note") instanceof String)||!(r.get("payment_method") instanceof String))throw new JSONException("Texto de pagamento inválido");
-                if(!List.of("","Dinheiro","PIX","Boleto").contains(r.getString("payment_method")))throw new JSONException("Forma de pagamento inválida");
-                if(r.getLong("paid_at")<0||(r.getLong("paid_at")>0&&r.getString("payment_method").isEmpty()))throw new JSONException("Pagamento inválido");
+                if(!List.of("","Não pagou","Dinheiro","PIX","Boleto").contains(r.getString("payment_method")))throw new JSONException("Forma de pagamento inválida");
+                if(r.getLong("paid_at")<0||(r.getLong("paid_at")>0&&List.of("","Não pagou").contains(r.getString("payment_method"))))throw new JSONException("Pagamento inválido");
                 if(!(r.get("missing_items") instanceof String)
                     || !(r.get("cash_cents") instanceof Number cash) || cash.doubleValue()!=cash.longValue()
                     || cash.longValue()<0 || (cash.longValue()>0&&(!"Dinheiro".equals(r.getString("payment_method"))||r.getLong("paid_at")==0))

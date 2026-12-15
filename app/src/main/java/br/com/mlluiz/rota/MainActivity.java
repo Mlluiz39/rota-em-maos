@@ -698,7 +698,7 @@ public final class MainActivity extends Activity implements LocationListener {
         }
     }
     private void askPaymentAfterNote(JSONObject client,long stopId,int returnTab){
-        String[] methods={"Não informado","Dinheiro","PIX","Boleto"};
+        String[] methods={"Não pagou","Dinheiro","PIX","Boleto"};
         LinearLayout box=column();box.setPadding(dp(20),dp(8),dp(20),dp(8));
         box.addView(text("Entrega de "+client.optString("name")+" marcada como concluída às "+time(System.currentTimeMillis())+".",14,GREEN));
         box.addView(text("Como o cliente pagou?",16,INK));
@@ -710,8 +710,8 @@ public final class MainActivity extends Activity implements LocationListener {
         new AlertDialog.Builder(this).setTitle("Pagamento").setView(box)
             .setPositiveButton("Salvar",(d2,w2)->{
                 try{
-                    int index=method.getSelectedItemPosition();String choice=index==0?"":methods[index];
-                    if(paid.isChecked()&&choice.isEmpty()){toast("Escolha Dinheiro, PIX ou Boleto.");return;}
+                    int index=method.getSelectedItemPosition();String choice=methods[index];
+                    if(paid.isChecked()&&choice.equals("Não pagou")){toast("Escolha Dinheiro, PIX ou Boleto.");return;}
                     List<JSONObject> found=db.rows("SELECT * FROM stops WHERE id=?",""+stopId);
                     if(!found.isEmpty()){
                         db.saveStopDetails(stopId,found.get(0).optString("delivery_note"),choice,paid.isChecked());
@@ -1230,7 +1230,7 @@ public final class MainActivity extends Activity implements LocationListener {
     }
     private void paymentDialog(JSONObject s){
         LinearLayout box=column();box.setPadding(dp(20),dp(8),dp(20),dp(8));
-        String[] methods={"Não informado","Dinheiro","PIX","Boleto"};Spinner method=new Spinner(this);
+        String[] methods={"Não pagou","Dinheiro","PIX","Boleto"};Spinner method=new Spinner(this);
         ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,methods);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);method.setAdapter(adapter);
         for(int i=1;i<methods.length;i++)if(methods[i].equals(s.optString("payment_method")))method.setSelection(i);
@@ -1239,8 +1239,8 @@ public final class MainActivity extends Activity implements LocationListener {
         box.addView(text("Anotar boleto não significa que foi pago.",13,MUTED));
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Pagamento").setView(box).setPositiveButton("Salvar",null).setNegativeButton("Cancelar",null).create();dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            int index=method.getSelectedItemPosition();String choice=index==0?"":methods[index];
-            if(paid.isChecked()&&choice.isEmpty()){toast("Escolha Dinheiro, PIX ou Boleto.");return;}
+            int index=method.getSelectedItemPosition();String choice=methods[index];
+            if(paid.isChecked()&&choice.equals("Não pagou")){toast("Escolha Dinheiro, PIX ou Boleto.");return;}
             try{db.saveStopDetails(s.optLong("id"),s.optString("delivery_note"),choice,paid.isChecked());dialog.dismiss();show(2);toast("Pagamento salvo.");}catch(Exception e){error(e);}
         });
     }
@@ -1452,17 +1452,17 @@ public final class MainActivity extends Activity implements LocationListener {
             }
             long savedCash=stop.optLong("cash_cents");
             String savedMethod=stop.optString("payment_method").trim();
-            String initialMethod=savedCash>0?"Dinheiro":(savedMethod.isEmpty()?"Não informado":savedMethod);
-            final String[] chosenMethod={initialMethod.equals("Não informado")?"":initialMethod};
+            String initialMethod=savedCash>0?"Dinheiro":(savedMethod.isEmpty()?"Não pagou":savedMethod);
+            final String[] chosenMethod={initialMethod};
             fields.addView(text("Forma de pagamento",16,INK));
             Button payment=button(initialMethod,()->{});
             payment.setTextSize(16);
             payment.setContentDescription("Escolher forma de pagamento");
             final LinearLayout[] cashBlock={column()};
             payment.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Forma de pagamento")
-                .setItems(new String[]{"Dinheiro","PIX","Boleto","Não informado"},(d,w)->{
-                    String selected=new String[]{"Dinheiro","PIX","Boleto","Não informado"}[w];
-                    chosenMethod[0]=selected.equals("Não informado")?"":selected;
+                .setItems(new String[]{"Dinheiro","PIX","Boleto","Não pagou"},(d,w)->{
+                    String selected=new String[]{"Dinheiro","PIX","Boleto","Não pagou"}[w];
+                    chosenMethod[0]=selected;
                     payment.setText(selected);
                     cashBlock[0].setVisibility(selected.equals("Dinheiro")?View.VISIBLE:View.GONE);
                 }).setNegativeButton("Cancelar",null).show());

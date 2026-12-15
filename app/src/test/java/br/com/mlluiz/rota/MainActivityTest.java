@@ -65,7 +65,7 @@ public class MainActivityTest {
     findText(screen,"Retomar visita").performClick();
     stop=ShadowAlertDialog.getLatestAlertDialog();
     form=stop.getWindow().getDecorView();
-    findText(form,"Não informado").performClick();
+    findText(form,"Não pagou").performClick();
     AlertDialog payment=ShadowAlertDialog.getLatestAlertDialog();
     shadowOf(payment).clickOnItem(0);
     findText(form,"Recebi em dinheiro").performClick();

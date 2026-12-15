@@ -32,6 +32,15 @@ public class PaymentTest {
  @Test public void rejectsPaidWithoutMethod(){
   try{db.saveStopDetails(id,"","",true);fail();}catch(IllegalArgumentException expected){}assertEquals(0,stop().optLong("paid_at"));
  }
+ @Test public void unpaidClearsReceiptAndSurvivesBackup() throws Exception {
+  db.saveStopDetails(id,"","Dinheiro",true);
+  db.exec("UPDATE stops SET cash_cents=1500 WHERE id=?",id);
+  db.saveStopDetails(id,"","Não pagou",false);
+  db.restore(db.backup());
+  assertEquals("Não pagou",stop().optString("payment_method"));
+  assertEquals(0,stop().optLong("paid_at"));
+  assertEquals(0,stop().optLong("cash_cents"));
+ }
  @Test public void oldBackupImportsWithPendingPayment() throws Exception {
   JSONObject backup=new JSONObject(db.backup()).put("version",1);JSONObject s=backup.getJSONArray("stops").getJSONObject(0);
   s.remove("delivery_note");s.remove("payment_method");s.remove("paid_at");db.restore(backup.toString());

@@ -698,7 +698,7 @@ function renderVisit() {
   const stop = route.stops[state.stopIndex];
   if (!stop) { state.view = "route"; return renderRoute(); }
   if (!stop.stopped && stop.status !== "done" && stop.status !== "partial") recordArrival(stop);
-  const payment = stop.payment || "";
+  const payment = stop.payment || (stop.cash > 0 ? "Dinheiro" : "Não pagou");
   $("main").innerHTML = `
     <button class="ghost small" type="button" data-back>← Voltar</button>
     <div class="card">
@@ -723,7 +723,7 @@ function renderVisit() {
     </div>
     <div class="form-section">
       <h2>Pagamento</h2>
-      <div class="field"><label>Forma de pagamento</label><select id="payment"><option value=""${payment === "" ? " selected" : ""}>Não informado</option><option value="Dinheiro"${payment === "Dinheiro" ? " selected" : ""}>Dinheiro</option><option value="PIX"${payment === "PIX" ? " selected" : ""}>PIX</option><option value="Boleto"${payment === "Boleto" ? " selected" : ""}>Boleto</option></select></div>
+      <div class="field"><label>Forma de pagamento</label><select id="payment"><option value="Não pagou"${payment === "Não pagou" ? " selected" : ""}>Não pagou</option><option value="Dinheiro"${payment === "Dinheiro" ? " selected" : ""}>Dinheiro</option><option value="PIX"${payment === "PIX" ? " selected" : ""}>PIX</option><option value="Boleto"${payment === "Boleto" ? " selected" : ""}>Boleto</option></select></div>
       <div class="field" id="cash-field"><label>Dinheiro recebido (R$)</label><input id="cash" inputmode="decimal" value="${stop.cash ? (stop.cash / 100).toFixed(2).replace(".", ",") : ""}" placeholder="0,00"></div>
     </div>
     <div class="form-section">
