@@ -18,6 +18,21 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
 public class MainActivityTest {
+ @Test public void backReturnsToMapAndOnlyExitButtonFinishes(){
+  try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()){
+   MainActivity activity=controller.get();
+   View screen=activity.getWindow().getDecorView();
+   findText(screen,"Mais").performClick();
+   assertNotNull(findText(screen,"Sair do aplicativo"));
+   activity.onBackPressed();
+   assertNotNull(findText(screen,"Cheguei"));
+   activity.onBackPressed();
+   assertFalse(activity.isFinishing());
+   findText(screen,"Mais").performClick();
+   findText(screen,"Sair do aplicativo").performClick();
+   assertTrue(activity.isFinishing());
+  }
+ }
  @Test public void startsWithoutLocationPermissionOrStoredClients(){
   try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()){
    assertNotNull(c.get().findViewById(android.R.id.content));

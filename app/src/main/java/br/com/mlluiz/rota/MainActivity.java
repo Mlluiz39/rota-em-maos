@@ -54,6 +54,10 @@ public final class MainActivity extends Activity implements LocationListener {
         Configuration.getInstance().setUserAgentValue("SaintDeniRotas/0.2 (br.com.mlluiz.rota.v2)");
         Configuration.getInstance().setOsmdroidBasePath(new java.io.File(getCacheDir(),"osm"));
         Configuration.getInstance().setOsmdroidTileCache(new java.io.File(getCacheDir(),"osm/tiles"));
+        if(Build.VERSION.SDK_INT>=33){
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::backToHome);
+        }
         show(b!=null?Math.max(0,b.getInt("tab",0)):0);
     }
     @Override protected void onSaveInstanceState(Bundle out){out.putLong("trip",trip);out.putInt("tab",tab);out.putLong("clientDetail",clientDetail);out.putString("routeSummary",routeSummary);
@@ -104,7 +108,14 @@ public final class MainActivity extends Activity implements LocationListener {
     @Override protected void onResume(){super.onResume();resumed=true;listen();if(map!=null)map.onResume();handler.post(tick);}
     @Override protected void onPause(){resumed=false;handler.removeCallbacks(tick);lm.removeUpdates(this);if(map!=null)map.onPause();super.onPause();}
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);worker.execute(db::close);worker.shutdown();if(map!=null)map.onDetach();super.onDestroy();}
-    @Override public void onBackPressed(){if(tab==0)super.onBackPressed();else show(0);}
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed(){backToHome();}
+    private void backToHome(){
+        if(tab==0){toast("Para sair, toque em Mais → Sair do aplicativo.");return;}
+        long open=db.openTrip();
+        if(trip!=open){trip=open;clearRoute();}
+        show(0);
+    }
     @Override public void onLocationChanged(Location l){
         if(!l.hasAccuracy()||!TrackRules.usable(SystemClock.elapsedRealtimeNanos()/1_000_000,l.getElapsedRealtimeNanos()/1_000_000,l.getAccuracy()))return;
         boolean first=fix==null;fix=l;
@@ -236,7 +247,7 @@ public final class MainActivity extends Activity implements LocationListener {
             startTracking();
         });
         Button arrived=button("Cheguei",this::arrived);arrived.setTextSize(20);controls.addView(arrived,new LinearLayout.LayoutParams(-1,dp(64)));
-        row(controls,gpsButton,button("Mais",()->mapOptions()));
+        row(controls,gpsButton,button("Opções do mapa",this::mapOptions));
         boolean landscape=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         if(landscape){
             LinearLayout area=column();area.setOrientation(LinearLayout.HORIZONTAL);
