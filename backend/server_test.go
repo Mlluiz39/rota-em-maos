@@ -1351,7 +1351,7 @@ func TestClientHistoryAcrossDevicesAndAddresses(t *testing.T) {
 		return string(body)
 	}
 	index := get("/relatorios/cliente?busca=Jose")
-	if strings.Count(index, `class="client-result"`) != 3 || !strings.Contains(index, `value="Jose"`) {
+	if strings.Count(index, `class="client-result"`) != 2 || !strings.Contains(index, `value="Jose"`) {
 		t.Fatal("lista de clientes ou busca incorreta")
 	}
 	for _, path := range []string{"/", "/clientes", "/relatorios"} {
@@ -1359,7 +1359,7 @@ func TestClientHistoryAcrossDevicesAndAddresses(t *testing.T) {
 			t.Fatal("sem acesso ao histórico em " + path)
 		}
 	}
-	path := clientURL(first)
+	path := clientLink(first.Name, first.Address, true)
 	report := get(path)
 	for _, want := range []string{"01/01/2021 a 02/01/2021", "Van 1", "Van 2", "1 bolo", "2 pães", "saída da fábrica 4", "<b>5</b> caixas deixadas", "Imprimir / PDF", "Ver todos os endereços"} {
 		if !strings.Contains(report, want) {
@@ -1372,8 +1372,42 @@ func TestClientHistoryAcrossDevicesAndAddresses(t *testing.T) {
 			t.Error("filtro de endereço incorreto")
 		}
 	}
-	all := get(clientLink(name, "", false))
+	all := get(clientURL(first))
 	if !strings.Contains(all, "Outra filial") || strings.Contains(all, "Não incluir") || strings.Count(all, `class="panel client-visit"`) != 3 {
 		t.Fatal("histórico completo incorreto")
+	}
+}
+
+func TestFullHistoryIncludesOldStopsWithoutAddressAndAllDays(t *testing.T) {
+	srv, store := testServer(t)
+	for i := 0; i < 15; i++ {
+		stop := Stop{Name: "Mercado Antigo", Address: "Rua do Mercado", Status: "done", Note: fmt.Sprintf("registro %02d", i)}
+		if i == 0 {
+			stop.Address = ""
+		}
+		if i == 14 {
+			stop.Name = "Padaria do Bairro"
+		}
+		r := Route{ID: int64(i + 1), Name: "Rota diária", State: "done", Started: 1609502400000 + int64(i)*86400000, Stops: []Stop{stop}}
+		if err := store.Save(context.Background(), "Van 1", r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		path  string
+		count int
+		want  string
+	}{
+		{"/relatorios/cliente?nome=Mercado+Antigo", 14, "14 registros em 14 dias"},
+		{"/relatorios/cliente?todos=1", 15, "15 registros em 15 dias"},
+		{"/relatorios/cliente.csv?todos=1", 15, "Padaria do Bairro"},
+	} {
+		res := doBasic(t, "GET", srv.URL+tc.path, nil)
+		b, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		text := string(b)
+		if err != nil || res.StatusCode != 200 || strings.Count(text, "registro ") != tc.count || !strings.Contains(text, "registro 00") || !strings.Contains(text, tc.want) {
+			t.Errorf("incompleto: %s (%d registros)", tc.path, strings.Count(text, "registro "))
+		}
 	}
 }

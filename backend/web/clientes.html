@@ -6,7 +6,7 @@
 <form method="post" class="edit-form"><input type="hidden" name="action" value="create">{{template "fields"}}<div><button class="primary">Adicionar cliente</button></div></form></section>
 <section class="panel edit-route"><h2>Clientes cadastrados ({{len .}})</h2>
 {{range .}}<article class="edit-stop"><strong>{{.Name}}</strong><p>{{.Address}}</p>
-<a class="ghost" href="/relatorios/cliente?nome={{.Name | urlquery}}&amp;endereco={{.Address | urlquery}}">Ver histórico</a>
+<a class="ghost" href="/relatorios/cliente?nome={{.Name | urlquery}}">Ver histórico</a>
 <details><summary>Editar cliente</summary><form method="post" class="edit-form"><input type="hidden" name="action" value="edit">{{template "key" .}}{{template "fields" .}}<div><button class="primary">Salvar alterações</button></div></form></details>
 <form method="post" onsubmit="return confirm('Excluir este cliente da lista de novas rotas?')"><input type="hidden" name="action" value="delete">{{template "key" .}}<button class="ghost">Excluir</button></form></article>
 {{else}}<p>Adicione o primeiro cliente para disponibilizá-lo aos motoristas.</p>{{end}}</section></main>

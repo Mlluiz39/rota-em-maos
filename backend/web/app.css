@@ -455,3 +455,12 @@ button{font:inherit;cursor:pointer}
   .client-visit-head{break-after:avoid}
   .client-footer{position:static}
 }
+.client-addresses{margin-top:10px}
+.client-addresses summary{cursor:pointer;color:var(--pine);font-weight:600}
+.client-addresses a{display:block;width:fit-content;margin-top:6px}
+.client-group .client-hero{margin-bottom:12px}
+.client-summary{margin:0;font-weight:600}
+@media print{
+  .client-group + .client-group{break-before:page}
+  .client-group .client-hero{display:block}
+}

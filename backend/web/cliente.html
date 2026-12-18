@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" href="/app/icon-192.png?v=logo1">
 <title>Histórico{{if .Selected}} · {{.Name}}{{end}} · SaintDeni</title>
-<link rel="stylesheet" href="/static/app.css?v=clientes-1">
+<link rel="stylesheet" href="/static/app.css?v=clientes-2">
 </head>
 <body>
 <div class="app">
@@ -34,8 +34,9 @@
       <div class="top-actions client-actions">
         <a class="ghost" href="/relatorios">Relatórios</a>
         {{if .Selected}}<a class="ghost" href="/relatorios/cliente">Buscar outro cliente</a>
-        {{if .Visits}}<a class="ghost" href="{{.CSVURL}}">Baixar CSV</a>
+        {{if .Count}}<a class="ghost" href="{{.CSVURL}}">Baixar CSV</a>
         <button class="primary" type="button" onclick="window.print()">Imprimir / PDF</button>{{end}}{{end}}
+        {{if not .Selected}}<a class="primary" href="/relatorios/cliente?todos=1">Todos os clientes</a>{{end}}
         <a class="ghost" href="/logout">Sair</a>
       </div>
     </header>
@@ -48,8 +49,8 @@
         <div id="client-results">
           {{range .Options}}
           <a href="{{.URL}}" class="client-result">
-            <span><strong>{{.Name}}</strong><small>{{if .Address}}{{.Address}}{{else}}Sem endereço registrado{{end}}</small></span>
-            <span>{{.Count}} {{if eq .Count 1}}registro{{else}}registros{{end}} →</span>
+            <span><strong>{{.Name}}</strong><small>{{range $i, $a := .Addresses}}{{if $i}} · {{end}}{{if $a.Address}}{{$a.Address}}{{else}}Sem endereço registrado{{end}}{{end}}</small></span>
+            <span>{{len .Visits}} {{if eq (len .Visits) 1}}registro{{else}}registros{{end}} →</span>
           </a>
           {{end}}
         </div>
@@ -80,13 +81,21 @@
       })();
       </script>
       {{else}}
+      {{if .All}}<h2>Todos os clientes · {{len .Groups}} com registros</h2>{{end}}
+      {{if .Count}}<p class="client-summary">{{.Count}} {{if eq .Count 1}}registro{{else}}registros{{end}} em {{.Days}} {{if eq .Days 1}}dia{{else}}dias{{end}} · Todos os períodos</p>
+      <p class="no-print client-tip">Para guardar o histórico, clique em <b>Imprimir / PDF</b> e escolha <b>Salvar como PDF</b> no destino da impressão.</p>{{end}}
+      {{range $group := .Groups}}
+      <section class="client-group">
       <section class="panel client-hero">
         <div>
           <p class="eyebrow">SaintDeni Rotas · Histórico do cliente</p>
           <h2>{{.Name}}</h2>
           <p>{{if .Multiple}}Todos os endereços com este nome{{else if .Address}}{{.Address}}{{else}}Sem endereço registrado{{end}}</p>
           {{if .Visits}}<p class="client-period">{{msDate .First}} a {{msDate .Last}}</p>{{end}}
-          {{if .AllURL}}<p>Este histórico inclui apenas o endereço selecionado.</p><a class="no-print client-link" href="{{.AllURL}}">Ver todos os endereços com este nome</a>{{end}}
+          {{if .AllURL}}<a class="no-print client-link" href="{{.AllURL}}">Ver todos os endereços com este nome</a>{{end}}
+          {{if and .Multiple (not $.All)}}<details class="no-print client-addresses"><summary>Filtrar por endereço</summary>
+            {{range .Addresses}}<a class="client-link" href="{{.URL}}">{{if .Address}}{{.Address}}{{else}}Sem endereço registrado{{end}}</a>{{end}}
+          </details>{{end}}
         </div>
         <div class="client-totals">
           <span><b>{{len .Visits}}</b> {{if eq (len .Visits) 1}}registro{{else}}registros{{end}}</span>
@@ -98,7 +107,7 @@
         </div>
       </section>
 
-      {{if .Visits}}<p class="no-print client-tip">Para guardar o histórico, clique em <b>Imprimir / PDF</b> e escolha <b>Salvar como PDF</b> no destino da impressão.</p>{{end}}
+
       <section class="client-list" aria-label="Visitas">
         {{range $i, $v := .Visits}}
         <article class="panel client-visit">
@@ -109,7 +118,7 @@
             <span class="print-pay {{paymentClass $v.Stop}}">{{paymentStatus $v.Stop}} · {{paymentMethod $v.Stop}}</span>
           </header>
           <div class="client-visit-body">
-            <p><b>Motorista:</b> {{$v.Device}}{{if $.Multiple}} · {{if $v.Stop.Address}}{{$v.Stop.Address}}{{else}}Sem endereço registrado{{end}}{{end}}</p>
+            <p><b>Motorista:</b> {{$v.Device}}{{if $group.Multiple}} · {{if $v.Stop.Address}}{{$v.Stop.Address}}{{else}}Sem endereço registrado{{end}}{{end}}</p>
             <p><b>Entrega:</b> {{deliveryLine $v.Stop}}{{with arrivalClock $v.Stop}} <span class="client-arrival"><b>Chegada:</b> {{.}}</span>{{end}}</p>
             {{with $v.Stop.ClientNote}}<p><b>Obs. do cliente:</b> {{.}}</p>{{end}}
             {{with $v.Stop.Note}}<p><b>Obs. da entrega:</b> {{.}}</p>{{end}}
@@ -124,6 +133,8 @@
         <section class="panel"><div class="empty-state"><h2>Nenhuma visita encontrada</h2><p>Esse cliente ainda não tem entregas registradas.</p></div></section>
         {{end}}
       </section>
+      </section>
+      {{else}}<p>Nenhum registro encontrado.</p>{{end}}
       <footer class="client-footer">SaintDeni Rotas · Histórico do cliente · {{today}}</footer>
       {{end}}
     </main>
