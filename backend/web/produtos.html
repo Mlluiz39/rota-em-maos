@@ -2,7 +2,11 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" href="/app/icon-192.png?v=logo1">
 <title>Produtos · Saint Deni</title><link rel="stylesheet" href="/static/app.css"></head>
-<body><header class="topbar"><h1>Produtos</h1><div class="top-actions"><a class="ghost" href="/clientes">Clientes</a><a class="ghost" href="/">Voltar ao painel</a></div></header>
+<body>
+<div class="app">
+  <aside class="sidebar">{{template "navigation" "/produtos"}}</aside>
+  <div class="workspace">
+    <header class="topbar"><h1>Produtos</h1></header>
 <main class="content">
 <section class="panel edit-route"><h2>Novo produto</h2>
 <form method="post" class="edit-form"><input type="hidden" name="action" value="create">
@@ -17,6 +21,8 @@
 <form method="post" onsubmit="return confirm('Excluir este produto do catálogo?')">{{template "key" .}}<input type="hidden" name="action" value="delete"><button class="ghost">Excluir produto</button></form>
 </details></article>{{end}}
 <p id="vazio" {{if .}}hidden{{end}}>Nenhum produto encontrado.</p></section></main>
+  </div>
+</div>
 <script>
 const busca=document.getElementById('busca');
 const normalizar=texto=>texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();

@@ -20,7 +20,7 @@ var reportEditTmpl = template.Must(template.New("editar").Funcs(template.FuncMap
 	"inc":       func(i int) int { return i + 1 },
 	"dtInput":   datetimeInput,
 	"cashInput": cashInput,
-}).Parse(reportEditHTML))
+}).Parse(reportEditHTML + navigationHTML))
 
 type reportEditData struct {
 	Device string

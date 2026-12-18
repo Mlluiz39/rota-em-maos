@@ -1354,9 +1354,10 @@ func TestClientHistoryAcrossDevicesAndAddresses(t *testing.T) {
 	if strings.Count(index, `class="client-result"`) != 2 || !strings.Contains(index, `value="Jose"`) {
 		t.Fatal("lista de clientes ou busca incorreta")
 	}
-	for _, path := range []string{"/", "/clientes", "/relatorios"} {
-		if !strings.Contains(get(path), "/relatorios/cliente") {
-			t.Fatal("sem acesso ao histórico em " + path)
+	for _, path := range []string{"/", "/clientes", "/produtos", "/relatorios", "/relatorios/cliente", "/parear"} {
+		page := get(path)
+		if strings.Count(page, `class="nav-icon"`) != 6 || !strings.Contains(page, `class="nav active" href="`+path+`" aria-current="page"`) || !strings.Contains(page, `href="/relatorios/cliente"`) {
+			t.Fatal("menu ou página ativa incorreta em " + path)
 		}
 	}
 	path := clientLink(first.Name, first.Address, true)

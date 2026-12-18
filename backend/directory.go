@@ -14,7 +14,7 @@ import (
 
 //go:embed web/clientes.html
 var directoryHTML string
-var directoryTemplate = template.Must(template.New("clientes").Parse(directoryHTML))
+var directoryTemplate = template.Must(template.New("clientes").Parse(directoryHTML + navigationHTML))
 
 type directoryClient struct {
 	ID          string  `json:"id"`

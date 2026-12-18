@@ -42,7 +42,7 @@ var reportsTmpl = template.Must(template.New("relatorios").Funcs(template.FuncMa
 	"orderedStops":  attendanceOrderedStops,
 	"today":         todayLabel,
 	"clientURL":     clientURL,
-}).Parse(reportsHTML))
+}).Parse(reportsHTML + navigationHTML))
 
 type reportData struct {
 	Stats         reportStats

@@ -12,7 +12,7 @@ import (
 
 //go:embed web/produtos.html
 var productsHTML string
-var productsTemplate = template.Must(template.New("produtos").Parse(productsHTML))
+var productsTemplate = template.Must(template.New("produtos").Parse(productsHTML + navigationHTML))
 
 func (s *Server) handleManageProducts(w http.ResponseWriter, r *http.Request) {
 	if !s.pageAllowed(w, r) {

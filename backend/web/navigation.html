@@ -1,0 +1,46 @@
+{{define "navigation"}}
+<div>
+  <div class="brand">
+    <img class="brand-mark" src="/app/icon-192.png?v=logo1" alt="" width="56" height="56">
+    <div><strong>Saint Deni</strong><small>Rota em Mãos</small></div>
+  </div>
+  <nav aria-label="Principal">
+    <a class="nav{{if eq . "/clientes"}} active{{end}}" href="/clientes"{{if eq . "/clientes"}} aria-current="page"{{end}}>
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a5 5 0 0 1 4 5"/></svg>
+      </span>
+      Clientes
+    </a>
+    <a class="nav{{if eq . "/produtos"}} active{{end}}" href="/produtos"{{if eq . "/produtos"}} aria-current="page"{{end}}>
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>
+      </span>
+      Produtos
+    </a>
+    <a class="nav{{if eq . "/"}} active{{end}}" href="/"{{if eq . "/"}} aria-current="page"{{end}}>
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      </span>
+      Painel ao vivo
+    </a>
+    <a class="nav{{if eq . "/relatorios"}} active{{end}}" href="/relatorios"{{if eq . "/relatorios"}} aria-current="page"{{end}}>
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V9M12 19V5M19 19v-7"/></svg>
+      </span>
+      Relatórios
+    </a>
+    <a class="nav{{if eq . "/relatorios/cliente"}} active{{end}}" href="/relatorios/cliente"{{if eq . "/relatorios/cliente"}} aria-current="page"{{end}}>
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3.3 10a9 9 0 1 1 1.6 7M12 7v5l3 2"/></svg>
+      </span>
+      Histórico por cliente
+    </a>
+    <a class="nav{{if eq . "/parear"}} active{{end}}" href="/parear"{{if eq . "/parear"}} aria-current="page"{{end}}>
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10H7zM4 10V4h6M20 14v6h-6"/></svg>
+      </span>
+      Parear aparelho
+    </a>
+  </nav>
+</div>
+{{end}}

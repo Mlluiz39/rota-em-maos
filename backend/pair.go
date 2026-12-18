@@ -15,7 +15,7 @@ import (
 //go:embed web/parear.html
 var pairHTML string
 
-var pairTmpl = template.Must(template.New("parear").Parse(pairHTML))
+var pairTmpl = template.Must(template.New("parear").Parse(pairHTML + navigationHTML))
 
 type pairData struct {
 	Address      string

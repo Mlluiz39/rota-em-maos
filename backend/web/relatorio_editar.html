@@ -11,17 +11,7 @@
 <body>
 <div class="app">
   <aside class="sidebar">
-    <div>
-      <div class="brand">
-        <img class="brand-mark" src="/app/icon-192.png?v=logo1" alt="" width="56" height="56">
-        <div><strong>Saint Deni</strong><small>Rota em Mãos</small></div>
-      </div>
-      <nav aria-label="Principal">
-        <a class="nav" href="/">Painel ao vivo</a>
-        <a class="nav active" href="/relatorios" aria-current="page">Relatórios</a>
-        <a class="nav" href="/parear">Parear aparelho</a>
-      </nav>
-    </div>
+    {{template "navigation" "/relatorios"}}
     <div class="sidebar-foot"><span class="dot"></span><div><strong>Edição</strong><small>As alterações ficam na auditoria</small></div></div>
   </aside>
   <div class="workspace">

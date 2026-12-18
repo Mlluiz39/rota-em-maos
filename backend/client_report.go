@@ -30,7 +30,7 @@ var clientTmpl = template.Must(template.New("cliente").Funcs(template.FuncMap{
 	"night":         nightLabel,
 	"inc":           func(i int) int { return i + 1 },
 	"today":         todayLabel,
-}).Parse(clientHTML))
+}).Parse(clientHTML + navigationHTML))
 
 type clientVisit struct {
 	Device    string

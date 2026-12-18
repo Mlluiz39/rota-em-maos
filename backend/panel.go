@@ -11,6 +11,9 @@ import (
 	"time"
 )
 
+//go:embed web/navigation.html
+var navigationHTML string
+
 //go:embed web/painel.html
 var painelHTML string
 
@@ -31,7 +34,7 @@ var painelTmpl = template.Must(template.New("painel").Funcs(template.FuncMap{
 	"state":       stateLabel,
 	"statusClass": statusClass,
 	"container":   containerLine,
-}).Parse(painelHTML))
+}).Parse(painelHTML + navigationHTML))
 
 type panelData struct {
 	Cards         []panelCard
