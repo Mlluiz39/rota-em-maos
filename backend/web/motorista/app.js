@@ -129,6 +129,7 @@ function updateConnection() {
   $("sync").classList.toggle("pending", state.pending);
 }
 function render() {
+  guardWebBack();
   updateConnection();
   $("new-route").hidden = !state.token || state.view === "start" || state.view === "visit" || state.view === "pick";
   if (!state.token) { showLogin(); return; }
@@ -460,23 +461,71 @@ function useClientLocation() {
     $("client-location").textContent = "Usar minha localização";
   }, () => { $("client-location").textContent = "Usar minha localização"; toast("Não foi possível obter a localização."); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
 }
+function installedApp() {
+  return window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone ||
+    window.Capacitor?.isNativePlatform?.();
+}
+function nativeApp() {
+  return window.Capacitor?.Plugins?.App;
+}
+function guardWebBack() {
+  if (nativeApp() || history.state?.saintDeniBack) return;
+  // Uma única entrada de retorno. Em uma aba comum, o início permite sair do site.
+  if (installedApp() || (state.token && state.view !== "start")) {
+    history.pushState({ saintDeniBack: true }, "");
+  }
+}
 async function goHome() {
-  if (state.view === "visit" || state.view === "load") {
+  const dialogs = document.querySelectorAll("dialog[open]");
+  if (dialogs.length) {
+    const confirm = $("confirm-dialog");
+    (confirm.open ? confirm : dialogs[dialogs.length - 1]).close("cancel");
+    return;
+  }
+  if (!state.token || !$("login").hidden) return;
+  if (state.view === "start") {
+    window.scrollTo(0, 0);
+    toast("Você já está no início. Para sair, toque em Sair.");
+    return;
+  }
+  if (["visit", "load", "pick"].includes(state.view)) {
     if (!(await askConfirm("Voltar ao início?", "As alterações não salvas desta tela serão perdidas."))) return;
   }
-  if ($("catalog-dialog").open) $("catalog-dialog").close();
-  if ($("template-dialog").open) $("template-dialog").close();
-  if ($("backup-dialog").open) $("backup-dialog").close();
-  state.view = state.route && state.route.state !== "done" ? "route" : "start";
-  state.stopIndex = -1; save(); render();
+  state.view = "start";
+  state.pick = null;
+  state.stopIndex = -1;
+  save(); render(); window.scrollTo(0, 0);
+}
+function bindBack() {
+  const app = nativeApp();
+  if (app) {
+    app.addListener("backButton", goHome);
+  } else {
+    guardWebBack();
+    window.addEventListener("popstate", async () => {
+      if (installedApp()) guardWebBack();
+      await goHome();
+      guardWebBack();
+    });
+  }
+  $("login-exit").hidden = !installedApp();
+  $("login-exit").onclick = closeApp;
+}
+function closeApp() {
+  const app = nativeApp();
+  if (app) return app.exitApp();
+  if (installedApp()) window.close();
 }
 async function openHistory() {
   state.view = "history"; state.history = []; save(); showApp();
   try {
     const response = await api("/api/motorista/historico");
     if (!response.ok) throw new Error("HTTP " + response.status);
-    state.history = await response.json(); save(); renderHistory();
+    const list = await response.json();
+    if (state.view !== "history") return;
+    state.history = list; save(); renderHistory();
   } catch (error) {
+    if (state.view !== "history") return;
     $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Voltar</button><div class="card"><h2>Histórico</h2><p>${error instanceof AuthError ? "Sessão expirada." : "Não foi possível carregar o histórico."}</p></div>`;
     document.querySelector("[data-back]").onclick = () => { state.view = "route"; save(); render(); };
   }
@@ -518,7 +567,9 @@ async function openHistoryDetail(id) {
   try {
     const response = await api("/api/motorista/historico?id=" + id);
     if (!response.ok) throw new Error("HTTP " + response.status);
-    state.historyRoute = await response.json(); state.view = "history-detail"; save(); render();
+    const route = await response.json();
+    if (state.view !== "history") return;
+    state.historyRoute = route; state.view = "history-detail"; save(); render();
   } catch (_) { toast("Não foi possível abrir a saída."); }
 }
 function renderHistoryDetail() {
@@ -1094,6 +1145,7 @@ function bind() {
   $("client-cancel").onclick = () => $("client-dialog").close();
   $("client-delete").onclick = deleteClient;
   $("client-location").onclick = useClientLocation;
+  bindBack();
   $("home").onclick = goHome;
   $("new-route").onclick = openNewRoute;
   $("history").onclick = openHistory;
@@ -1106,7 +1158,10 @@ function bind() {
   $("sync").onclick = () => sync(true);
   $("logout").onclick = async () => {
     if (state.pending) { toast("Sincronize os dados pendentes antes de sair."); return; }
-    if (await askConfirm("Sair do app?", "Você precisará do código do aparelho para entrar novamente.")) clearSession("");
+    if (!(await askConfirm("Sair do app?", "Você precisará do código do aparelho para entrar novamente."))) return;
+    if (state.pending) { toast("Sincronize os dados pendentes antes de sair."); return; }
+    clearSession("");
+    closeApp();
   };
   $("catalog-close").onclick = () => $("catalog-dialog").close();
   $("add-missing").onclick = () => addVisitItem("missing");
