@@ -35,6 +35,7 @@ type Stop struct {
 	Address       string `json:"address,omitempty"`
 	ClientNote    string `json:"clientNote,omitempty"`
 	Payment       string `json:"payment,omitempty"`
+	PaidInPDF     bool   `json:"paidInPdf,omitempty"`
 	Status        string `json:"status"`
 	Missing       string `json:"missing"`
 	Returned      string `json:"returned,omitempty"`

@@ -115,3 +115,19 @@ func TestReturnedProductsSeparateFromMissing(t *testing.T) {
 		t.Fatalf("relatório: %s", lines)
 	}
 }
+
+func TestPaymentInPDF(t *testing.T) {
+	for _, tc := range []struct {
+		stop Stop
+		want string
+	}{
+		{Stop{Payment: "Dinheiro"}, "Pendente"},
+		{Stop{Payment: "Dinheiro", PaidInPDF: true}, "Pago no PDF · conferir valor"},
+		{Stop{Payment: "Dinheiro", PaidInPDF: true, Cash: 1200}, "Pago"},
+		{Stop{Payment: "PIX", PaidInPDF: true}, "A conferir"},
+	} {
+		if got := paymentState(tc.stop); got != tc.want {
+			t.Errorf("paymentState(%+v) = %q, esperado %q", tc.stop, got, tc.want)
+		}
+	}
+}

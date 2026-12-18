@@ -47,6 +47,9 @@ func paymentState(s Stop) string {
 	if s.Cash > 0 {
 		return "Pago"
 	}
+	if s.PaidInPDF && p == "dinheiro" {
+		return "Pago no PDF · conferir valor"
+	}
 	return "Pendente"
 }
 

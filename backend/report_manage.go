@@ -94,7 +94,11 @@ func (s *Server) handleReportEdit(w http.ResponseWriter, r *http.Request) {
 		st.Name = strings.TrimSpace(r.FormValue(p + "name"))
 		st.Address = strings.TrimSpace(r.FormValue(p + "address"))
 		st.ClientNote = strings.TrimSpace(r.FormValue(p + "client_note"))
+		previousPayment := st.Payment
 		st.Payment = strings.TrimSpace(r.FormValue(p + "payment"))
+		if previousPayment != st.Payment {
+			st.PaidInPDF = false
+		}
 		st.Status = r.FormValue(p + "status")
 		st.Missing = strings.TrimSpace(r.FormValue(p + "missing"))
 		st.Returned = strings.TrimSpace(r.FormValue(p + "returned"))
