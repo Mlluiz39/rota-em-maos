@@ -145,6 +145,8 @@ public final class DeliveryPdf {
    if(!note.isEmpty())observations.add(note);
    if(!s.optString("missing_items").isBlank())
     observations.add("Itens faltantes: "+s.optString("missing_items"));
+   if(!s.optString("returned_items").isBlank())
+    observations.add("Itens devolvidos: "+s.optString("returned_items"));
    if(s.optLong("cash_cents")>0)observations.add("Dinheiro recebido: "+InvoiceParser.money(s.optLong("cash_cents")));
    org.json.JSONArray movements=s.optJSONArray("embalagens");
    for(int i=0;movements!=null&&i<movements.length();i++){

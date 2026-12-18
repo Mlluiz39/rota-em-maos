@@ -12,7 +12,7 @@ public final class Store extends SQLiteOpenHelper {
     /** Embalagens padrão: caixas e os dois tipos de tela, que nunca se somam. */
     public static final String ALL_CONTAINERS="caixa,tela25,tela30";
     public Store(Context c){
-        super(c,"routes.db",null,13);
+        super(c,"routes.db",null,14);
         setWriteAheadLoggingEnabled(true);
     }
     @Override public void onConfigure(SQLiteDatabase db){db.setForeignKeyConstraintsEnabled(true);}
@@ -26,6 +26,7 @@ public final class Store extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX points_trip ON points(trip,id)");
         db.execSQL("CREATE TABLE stops(id INTEGER PRIMARY KEY, trip INTEGER NOT NULL REFERENCES trips(id), client INTEGER NOT NULL REFERENCES clients(id), position INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0, delivery_note TEXT NOT NULL DEFAULT '', payment_method TEXT NOT NULL DEFAULT '', paid_at INTEGER NOT NULL DEFAULT 0, stopped_at INTEGER NOT NULL DEFAULT 0, invoice INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', UNIQUE(trip,client))");
         addDriverFields(db);
+        addVisitFieldsV14(db);
         addVisitTimes(db);
         db.execSQL("CREATE TABLE routes(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, note TEXT NOT NULL DEFAULT '', containers TEXT NOT NULL DEFAULT '"+ALL_CONTAINERS+"')");
         db.execSQL("CREATE TABLE route_clients(id INTEGER PRIMARY KEY, route INTEGER NOT NULL REFERENCES routes(id), client INTEGER NOT NULL REFERENCES clients(id), position INTEGER NOT NULL, caixa INTEGER NOT NULL DEFAULT 0, tela25 INTEGER NOT NULL DEFAULT 0, tela30 INTEGER NOT NULL DEFAULT 0, UNIQUE(route,client))");
@@ -75,6 +76,11 @@ public final class Store extends SQLiteOpenHelper {
         if(a<11)addColumn(db,"clients","archived INTEGER NOT NULL DEFAULT 0","archived");
         if(a<12)addDirectoryKey(db);
         if(a<13)addNightPickup(db);
+        if(a<14)addVisitFieldsV14(db);
+    }
+    private static void addVisitFieldsV14(SQLiteDatabase db){
+        addColumn(db,"stops","load_confirmed INTEGER NOT NULL DEFAULT 0","load_confirmed");
+        addColumn(db,"stops","returned_items TEXT NOT NULL DEFAULT ''","returned_items");
     }
     private static void addNightPickup(SQLiteDatabase db){
         addColumn(db,"clients","night_pickup INTEGER NOT NULL DEFAULT 0","night_pickup");
@@ -183,7 +189,7 @@ public final class Store extends SQLiteOpenHelper {
     public List<JSONObject> visitNotes(long trip){return rows("SELECT s.client,s.delivery_note AS note,s.stopped_at,t.id AS trip_id,t.name AS trip_name,t.started FROM stops s JOIN trips t ON t.id=s.trip WHERE s.trip=? AND s.delivery_note!='' ORDER BY s.stopped_at ASC",""+trip);}
     public List<JSONObject> visitNotesAll(){return rows("SELECT s.client,s.delivery_note AS note,s.stopped_at,s.delivered,t.id AS trip_id,t.name AS trip_name,t.started,t.state,c.name AS client_name,c.note AS client_note FROM stops s JOIN trips t ON t.id=s.trip JOIN clients c ON c.id=s.client WHERE s.delivery_note!='' ORDER BY s.stopped_at DESC");}
     public List<JSONObject> clientHistory(long client){
-        return rows("SELECT t.id AS trip_id,t.name AS trip_name,t.state,t.started,s.delivered,s.delivery_note,s.payment_method,s.paid_at,s.stopped_at,s.invoice,s.status,s.visit_start,s.visit_end,s.cash_cents,s.missing_items,s.night_trays FROM stops s JOIN trips t ON t.id=s.trip WHERE s.client=? ORDER BY t.id DESC",""+client);
+        return rows("SELECT t.id AS trip_id,t.name AS trip_name,t.state,t.started,s.delivered,s.delivery_note,s.payment_method,s.paid_at,s.stopped_at,s.invoice,s.status,s.visit_start,s.visit_end,s.cash_cents,s.missing_items,s.returned_items,s.night_trays FROM stops s JOIN trips t ON t.id=s.trip WHERE s.client=? ORDER BY t.id DESC",""+client);
     }
     static boolean isPaid(JSONObject stop){
         return !"PIX".equals(stop.optString("payment_method"))&&stop.optLong("paid_at")>0;
@@ -370,14 +376,14 @@ public final class Store extends SQLiteOpenHelper {
         }finally{db.endTransaction();}
     }
     public synchronized void saveDriverVisit(long trip,long client,int[] left,int[] collected,int[] loaded,
-            String note,boolean invoice,String status,String method,boolean paid,String missing,long cash,int nightTrays){
+            String note,boolean invoice,String status,String method,boolean paid,String missing,String returned,long cash,int nightTrays){
         SQLiteDatabase db=getWritableDatabase();
         db.beginTransaction();
         try{
             long id=saveVisit(trip,client,left[0],left[1],left[2],collected[0],collected[1],collected[2],
                 loaded[0],loaded[1],loaded[2],note,invoice,status);
             saveStopDetails(id,note,method,paid);
-            exec("UPDATE stops SET missing_items=?,cash_cents=?,night_trays=?,visit_end=CASE WHEN visit_start>0 AND visit_end=0 THEN MAX(visit_start,?) ELSE visit_end END WHERE id=?",missing.trim(),cash,nightTrays,System.currentTimeMillis(),id);
+            exec("UPDATE stops SET missing_items=?,returned_items=?,cash_cents=?,night_trays=?,visit_end=CASE WHEN visit_start>0 AND visit_end=0 THEN MAX(visit_start,?) ELSE visit_end END WHERE id=?",missing.trim(),returned.trim(),cash,nightTrays,System.currentTimeMillis(),id);
             db.setTransactionSuccessful();
         }finally{db.endTransaction();}
     }
@@ -431,6 +437,7 @@ public final class Store extends SQLiteOpenHelper {
         SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
         try{
             db.delete("movements","trip=? AND client=? AND kind='loaded'",new String[]{""+trip,""+client});
+            exec("UPDATE stops SET load_confirmed=1 WHERE trip=? AND client=?",trip,client);
             int[] v={caixa,tela25,tela30};
             for(int i=0;i<3;i++)if(v[i]!=0)addMovement(trip,client,Containers.ALL.get(i),"loaded",v[i],"");
             db.setTransactionSuccessful();
@@ -519,7 +526,7 @@ public final class Store extends SQLiteOpenHelper {
                     "delivery_note",stop.optString("delivery_note",""),
                     "payment_method",stop.optString("payment_method",""),
                     "paid_at",stop.optLong("paid_at"),
-                    "missing_items",stop.optString("missing_items"),"cash_cents",stop.optLong("cash_cents"),
+                    "missing_items",stop.optString("missing_items"),"returned_items",stop.optString("returned_items"),"cash_cents",stop.optLong("cash_cents"),
                     "visit_start",stop.optLong("visit_start"),"visit_end",stop.optLong("visit_end"),"night_trays",stop.optInt("night_trays",-1)),"id=?",new String[]{""+stop.optLong("id")});
             }
             db.setTransactionSuccessful();
@@ -604,7 +611,7 @@ public final class Store extends SQLiteOpenHelper {
         }finally{db.endTransaction();}
     }
     public synchronized String backup() throws JSONException{
-        JSONObject o=new JSONObject().put("format","rota-em-maos").put("version",13);
+        JSONObject o=new JSONObject().put("format","rota-em-maos").put("version",14);
         SQLiteDatabase db=getReadableDatabase();db.beginTransaction();
         try{for(String t:BACKUP)o.put(t,new JSONArray(rows("SELECT * FROM "+t+" ORDER BY id")));db.setTransactionSuccessful();}
         finally{db.endTransaction();} return o.toString(2);
@@ -612,7 +619,7 @@ public final class Store extends SQLiteOpenHelper {
     public synchronized JSONObject validated(String json) throws JSONException{
         JSONObject o=new JSONObject(json);
         int version=o.optInt("version");
-        if(!"rota-em-maos".equals(o.optString("format"))||version<1||version>13)throw new JSONException("Formato de backup inválido");
+        if(!"rota-em-maos".equals(o.optString("format"))||version<1||version>14)throw new JSONException("Formato de backup inválido");
         // tabelas criadas depois da versão do arquivo vêm vazias, nunca como erro de importação
         for(String t:new String[]{"routes","route_clients","movements","invoices","invoice_items","products"})if(!o.has(t))o.put(t,new JSONArray());
         if(version<4){
@@ -636,6 +643,7 @@ public final class Store extends SQLiteOpenHelper {
             if(t.equals("stops")&&version<9){
                 r.put("missing_items","").put("cash_cents",0).put("night_trays",-1);
             }
+            if(t.equals("stops")&&version<14)r.put("returned_items","").put("load_confirmed",0);
             if(t.equals("clients")&&version<13)r.put("night_pickup",0);
             if(t.equals("clients")&&version<12)r.put("directory_id","");
             if(t.equals("clients")&&version<11)r.put("archived",0);
@@ -645,7 +653,7 @@ public final class Store extends SQLiteOpenHelper {
                 if(!(r.get("delivery_note") instanceof String)||!(r.get("payment_method") instanceof String))throw new JSONException("Texto de pagamento inválido");
                 if(!List.of("","Não pagou","Dinheiro","PIX","Boleto").contains(r.getString("payment_method")))throw new JSONException("Forma de pagamento inválida");
                 if(r.getLong("paid_at")<0||(r.getLong("paid_at")>0&&List.of("","Não pagou").contains(r.getString("payment_method"))))throw new JSONException("Pagamento inválido");
-                if(!(r.get("missing_items") instanceof String)
+                if(!List.of(0,1).contains(r.getInt("load_confirmed")) || !(r.get("missing_items") instanceof String)||!(r.get("returned_items") instanceof String)
                     || !(r.get("cash_cents") instanceof Number cash) || cash.doubleValue()!=cash.longValue()
                     || cash.longValue()<0 || (cash.longValue()>0&&(!"Dinheiro".equals(r.getString("payment_method"))||r.getLong("paid_at")==0))
                     || !(r.get("night_trays") instanceof Number night) || !List.of(-1.0,0.0,1.0).contains(night.doubleValue()))
@@ -686,7 +694,7 @@ public final class Store extends SQLiteOpenHelper {
         "clients",new String[]{"id","name","note","lat","lon","address","archived","directory_id","night_pickup"},
         "trips",new String[]{"id","name","state","started","ended","route","containers"},
         "points",new String[]{"id","trip","lat","lon","time","accuracy","segment"},
-        "stops",new String[]{"id","trip","client","position","delivered","delivery_note","payment_method","paid_at","stopped_at","invoice","status","missing_items","cash_cents","night_trays","visit_start","visit_end"},
+        "stops",new String[]{"id","trip","client","position","delivered","delivery_note","payment_method","paid_at","stopped_at","invoice","status","missing_items","returned_items","load_confirmed","cash_cents","night_trays","visit_start","visit_end"},
         "routes",new String[]{"id","name","note","containers"},
         "route_clients",new String[]{"id","route","client","position","caixa","tela25","tela30"},
         "movements",new String[]{"id","trip","client","container","kind","qty","time","note"},

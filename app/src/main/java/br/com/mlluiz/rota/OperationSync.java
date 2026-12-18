@@ -39,7 +39,8 @@ final class OperationSync {
     static JSONObject snapshot(Store db,JSONObject trip,Location live) throws Exception {
         long id=trip.getLong("id");
         JSONArray stops=new JSONArray();
-        for(JSONObject row:db.rows("SELECT c.name,c.address,c.note AS clientNote,s.client,s.payment_method AS payment,s.status,s.delivered,s.stopped_at AS stopped,s.visit_start AS arrivedAt,s.visit_end AS finishedAt,s.delivery_note AS note,s.missing_items AS missing,s.cash_cents AS cash,s.night_trays AS night,"+
+        for(JSONObject row:db.rows("SELECT c.name,c.address,c.note AS clientNote,s.client,s.load_confirmed,s.payment_method AS payment,s.status,s.delivered,s.stopped_at AS stopped,s.visit_start AS arrivedAt,s.visit_end AS finishedAt,s.delivery_note AS note,s.missing_items AS missing,s.returned_items AS returned,s.cash_cents AS cash,s.night_trays AS night,"+
+            "COALESCE(SUM(CASE WHEN m.container='caixa' AND m.kind='loaded' THEN m.qty END),0) loadedCaixa,"+
             "COALESCE(SUM(CASE WHEN m.container='caixa' AND m.kind='left' THEN m.qty END),0) boxesLeft,"+
             "COALESCE(SUM(CASE WHEN m.container='caixa' AND m.kind='collected' THEN m.qty END),0) boxesBack,"+
             "COALESCE(SUM(CASE WHEN m.container='tela25' AND m.kind='left' THEN m.qty END),0) tray25,"+
@@ -47,6 +48,8 @@ final class OperationSync {
             "FROM stops s JOIN clients c ON c.id=s.client LEFT JOIN movements m ON m.trip=s.trip AND m.client=s.client "+
             "WHERE s.trip=? GROUP BY s.id ORDER BY s.position,s.id",String.valueOf(id))){
             if(row.optLong("delivered")>0&&row.optString("status").equals("pending"))row.put("status","done");
+            if(row.optInt("load_confirmed")==1)row.put("loadConfirmed",true);
+            row.remove("load_confirmed");
             stops.put(row);
         }
         JSONObject data=new JSONObject().put("id",id).put("name",trip.getString("name"))

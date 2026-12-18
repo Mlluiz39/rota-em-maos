@@ -402,28 +402,56 @@ public final class MainActivity extends Activity implements LocationListener {
         if(!editable()){l.addView(text("Nenhum itinerário aberto. Inicie uma rota para preparar a carga do veículo.",18,INK));l.addView(button("+ Nova rota",this::newTrip));l.addView(button("Iniciar rota habitual",this::routePicker));return;}
         JSONObject t=db.trip(trip);long routeId=t==null?0:t.optLong("route");
         l.addView(text("Carga do dia • "+t.optString("name"),18,INK));
-        l.addView(text("Ajuste o que você colocou no veículo. Isso não muda o pedido habitual da rota.",13,MUTED));
+        l.addView(text("Informe quantas caixas saíram da fábrica para cada cliente. A quantidade será sugerida na entrega.",13,MUTED));
         Map<Long,int[]> predictedAll=new HashMap<>();
         if(routeId>0)for(JSONObject rc:db.routeClients(routeId))predictedAll.put(rc.optLong("client"),new int[]{rc.optInt("caixa"),rc.optInt("tela25"),rc.optInt("tela30")});
         Map<Long,int[]> loaded=new HashMap<>();
         for(JSONObject m:db.tripLoad(trip)){int i=Containers.ALL.indexOf(m.optString("container"));if(i>=0)loaded.computeIfAbsent(m.optLong("client"),k->new int[3])[i]=(int)m.optLong("loaded");}
+        TextView total=text("",16,INK);
+        Runnable refreshTotal=()->{
+            int[] sum=new int[3];
+            for(int[] entry:loaded.values())for(int i=0;i<3;i++)sum[i]+=entry[i];
+            total.setText("Carga total: "+Containers.summary(map("caixa",sum[0],"tela25",sum[1],"tela30",sum[2])));
+        };
+        l.addView(total);
         for(JSONObject s:db.stops(trip)){
-            long c=s.optLong("client");int[] predicted=predictedAll.getOrDefault(c,new int[3]);
-            int[] plan=loaded.containsKey(c)?loaded.get(c):predicted.clone();
+            long c=s.optLong("client");
+            int[] predicted=predictedAll.getOrDefault(c,new int[3]);
+            int[] plan=loaded.computeIfAbsent(c,key->s.optInt("load_confirmed")==1?new int[3]:predicted.clone());
             LinearLayout box=card(l);
             box.addView(text(s.optString("name"),17,INK));
             box.addView(text("Previsto: "+Containers.summary(map("caixa",predicted[0],"tela25",predicted[1],"tela30",predicted[2])),14,MUTED));
-            for(int i=0;i<3;i++)counterRow(box,Containers.label(Containers.ALL.get(i)),plan,i);
-            box.addView(text("Carregado: "+Containers.summary(map("caixa",plan[0],"tela25",plan[1],"tela30",plan[2])),13,MUTED));
-            row(box,button("Carregado",()->{try{db.saveLoad(trip,c,plan[0],plan[1],plan[2]);show(6);toast("Carga de "+s.optString("name")+" registrada.");}catch(Exception e){error(e);}}),button("Atender",()->stopDetailsDialog(s)));
+            for(int i=0;i<3;i++){
+                EditText field=counterRow(box,i==0?"Caixas da fábrica":Containers.label(Containers.ALL.get(i)),plan,i);
+                field.setSelectAllOnFocus(true);
+                field.addTextChangedListener(new android.text.TextWatcher(){
+                    public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+                    public void onTextChanged(CharSequence s,int a,int b,int c){}
+                    public void afterTextChanged(android.text.Editable e){refreshTotal.run();}
+                });
+            }
+            row(box,button("Salvar carga",()->{
+                try{
+                    db.saveLoad(trip,c,plan[0],plan[1],plan[2]);nextOperationSync=0;
+                    toast("Carga de "+s.optString("name")+" registrada.");
+                }catch(Exception e){error(e);}
+            }),visitButton(s,()->{
+                try{
+                    db.saveLoad(trip,c,plan[0],plan[1],plan[2]);
+                    stopDetailsDialog(s);
+                }catch(Exception e){error(e);}
+            }));
         }
-        Map<String,Integer> totals=new HashMap<>();
-        for(JSONObject m:db.tripTotals(trip))totals.put(m.optString("container"),(int)m.optLong("loaded"));
-        LinearLayout res=card(l);
-        res.addView(text("Carga total no veículo",18,INK));
-        for(String k:Containers.ALL){int n=totals.getOrDefault(k,0);res.addView(text(Containers.label(k)+": "+n+(Containers.carriesBread(k)?" = "+Containers.breads(k,n)+" pães":""),15,INK));}
-        res.addView(text("Pães somados apenas em telas: "+Containers.totalBreads(totals)+". Caixas não entram nessa conta.",14,MUTED));
-        l.addView(button("Marcar tudo como carregado",()->{try{for(JSONObject s:db.stops(trip)){long c=s.optLong("client");int[] p=loaded.containsKey(c)?loaded.get(c):predictedAll.getOrDefault(c,new int[3]);db.saveLoad(trip,c,p[0],p[1],p[2]);}show(6);toast("Carga registrada conforme o previsto de cada cliente.");}catch(Exception e){error(e);}}));
+        refreshTotal.run();
+        l.addView(button("Salvar carga de todos os clientes",()->{
+            try{
+                for(Map.Entry<Long,int[]> entry:loaded.entrySet()){
+                    int[] p=entry.getValue();
+                    db.saveLoad(trip,entry.getKey(),p[0],p[1],p[2]);
+                }
+                nextOperationSync=0;show(2);toast("Carga de todos os clientes salva.");
+            }catch(Exception e){error(e);}
+        }));
     }
     private void returnsScreen(){
         LinearLayout l=list();
@@ -983,6 +1011,15 @@ public final class MainActivity extends Activity implements LocationListener {
             catch(Exception e){error(e);}
         });
     }
+    private Button visitButton(JSONObject stop,Runnable action){
+        boolean finished=stop.optLong("delivered")>0;
+        Button b=button(finished?"Corrigir":stop.optLong("visit_start")>0?"Retomar visita":"Atender",action);
+        if(finished){
+            b.setTextColor(0xff794000);
+            b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffffe2aa));
+        }
+        return b;
+    }
     private void planScreen(){
         updateProximityOrder();
         LinearLayout l=list();
@@ -994,6 +1031,8 @@ public final class MainActivity extends Activity implements LocationListener {
         if(editable())row(l,button("Próximo cliente",this::navigateNext),button("Reordenar daqui",this::reorderPendingFromHere),button("Outras ações",()->itineraryOptions(t)));
         else l.addView(button("+ Nova saída",this::newTrip));
         List<JSONObject> stops=db.stops(trip);
+        Map<Long,Integer> factoryBoxes=new HashMap<>();
+        for(JSONObject m:db.tripLoad(trip))if(Containers.CAIXA.equals(m.optString("container")))factoryBoxes.put(m.optLong("client"),m.optInt("loaded"));
         if(editable())l.addView(button("Escolher clientes",this::addClientsByName));
         for(int i=0;i<stops.size();i++){JSONObject s=stops.get(i);LinearLayout box=card(l);boolean done=s.optLong("delivered")>0;
             box.addView(text((i+1)+". "+s.optString("name"),20,INK));
@@ -1001,13 +1040,16 @@ public final class MainActivity extends Activity implements LocationListener {
             if(done&&!st.equals("partial"))statusBand(box,"ENTREGUE • "+date(s.optLong("delivered")),GREEN);
             else if(st.equals("pending"))statusBand(box,"PENDENTE",0xff6b7a75);
             else statusBand(box,Containers.statusLabel(st).toUpperCase(new Locale("pt","BR")),0xffb26a00);
+            int boxes=factoryBoxes.getOrDefault(s.optLong("client"),0);
+            if(boxes>0||s.optInt("load_confirmed")==1)box.addView(text("Caixas da fábrica: "+boxes,16,INK));
             if(!s.optString("note").isEmpty())box.addView(text("Cliente: "+s.optString("note"),13,MUTED));
             if(!s.optString("delivery_note").isEmpty())box.addView(text("Nesta entrega: "+s.optString("delivery_note"),14,INK));
             if(s.optLong("visit_start")>0)box.addView(text(Store.visitTime(s),14,MUTED));
             box.addView(text(paymentSummary(s),14,Store.isPaid(s)?GREEN:MUTED));
             if(!s.optString("missing_items").isEmpty())box.addView(text("Itens faltantes: "+s.optString("missing_items"),14,INK));
+            if(!s.optString("returned_items").isEmpty())box.addView(text("Itens devolvidos: "+s.optString("returned_items"),14,INK));
             if(s.optInt("night_pickup")==1&&s.optInt("night_trays",-1)>=0)box.addView(text("Telas da noite recolhidas: "+(s.optInt("night_trays")==1?"Sim":"Não"),14,MUTED));
-            Button at=button(st.equals("pending")?"Atender":"Corrigir",()->stopDetailsDialog(s));at.setTextSize(16);box.addView(at);
+            Button at=visitButton(s,()->stopDetailsDialog(s));at.setTextSize(16);box.addView(at);
             row(box,button("Navegar",()->chooseNavigation(s)),button("Mais opções",()->moreStopOptions(s)));
         }
     }
@@ -1057,11 +1099,11 @@ public final class MainActivity extends Activity implements LocationListener {
     private void addClientsByName(){
         chooseClients(null,db.openTrip());
     }
-    private void chooseMissingProduct(TextView missing){
+    private void chooseVisitProduct(TextView items,boolean returned){
         SharedPreferences settings=getSharedPreferences("operation",MODE_PRIVATE);
-        if(settings.getString("token","").isEmpty()){openProductList(missing);return;}
+        if(settings.getString("token","").isEmpty()){openProductList(items,returned);return;}
         AlertDialog loading=new AlertDialog.Builder(this).setMessage("Atualizando produtos…")
-            .setNegativeButton("Usar lista salva",(d,w)->openProductList(missing)).show();
+            .setNegativeButton("Usar lista salva",(d,w)->openProductList(items,returned)).show();
         worker.execute(()->{
             boolean updated;
             try{ProductCatalog.refresh(settings,true);updated=true;}
@@ -1071,12 +1113,12 @@ public final class MainActivity extends Activity implements LocationListener {
                 if(isFinishing()||isDestroyed()||!loading.isShowing())return;
                 loading.dismiss();
                 if(offline)toast("Painel indisponível. Usando a lista salva.");
-                openProductList(missing);
+                openProductList(items,returned);
             });
         });
     }
-    private void openProductList(TextView missing){
-        try{ProductCatalog.choose(this,missing);}catch(Exception e){error(e);}
+    private void openProductList(TextView items,boolean returned){
+        try{ProductCatalog.choose(this,items,returned);}catch(Exception e){error(e);}
     }
     private void chooseClients(JSONObject route,long current){
         SharedPreferences settings=getSharedPreferences("operation",MODE_PRIVATE);
@@ -1385,7 +1427,11 @@ public final class MainActivity extends Activity implements LocationListener {
                 }
             }
             boolean repeated=stop.optLong("delivered")>0;
-            List<String> kinds=db.containers(trip);
+            boolean hasLoad=stop.optInt("load_confirmed")==1||loaded[0]>0;
+            if(hasLoad)predicted[0]=loaded[0];
+            boolean hasNight=stop.optInt("night_pickup")==1;
+            List<String> kinds=new ArrayList<>(db.containers(trip));
+            if(!hasNight)kinds.retainAll(List.of(Containers.CAIXA));
             if(!repeated&&!hasDeliveryMovement){
                 for(String kind:kinds){int i=Containers.ALL.indexOf(kind);out[i]=predicted[i];}
             }
@@ -1398,7 +1444,6 @@ public final class MainActivity extends Activity implements LocationListener {
             EditText[] leftFields=new EditText[3];
             EditText[] backFields=new EditText[3];
             boolean hasTrays=kinds.contains(Containers.TELA25)||kinds.contains(Containers.TELA30);
-            boolean hasNight=stop.optInt("night_pickup")==1;
 
             LinearLayout leftPanel=column(),backPanel=column();
             Button leftTab=button("Deixei",()->{});
@@ -1425,6 +1470,7 @@ public final class MainActivity extends Activity implements LocationListener {
             backTab.setOnClickListener(v->showBack.run());
             fields.addView(tabs);
 
+            if(hasLoad)leftPanel.addView(text("Caixas da fábrica: "+loaded[0],17,GREEN));
             leftPanel.addView(text("O que você deixou no cliente",16,INK));
             leftPanel.addView(text("Use + e − ou digite a quantidade.",12,MUTED));
             for(String k:kinds){
@@ -1491,8 +1537,11 @@ public final class MainActivity extends Activity implements LocationListener {
             fields.addView(cashBlock[0]);
             cashBlock[0].setVisibility(initialMethod.equals("Dinheiro")?View.VISIBLE:View.GONE);
             TextView missing=text(stop.optString("missing_items"),15,INK);
-            fields.addView(button("Faltou item",()->chooseMissingProduct(missing)));
+            fields.addView(button("Faltou item",()->chooseVisitProduct(missing,false)));
             fields.addView(missing);
+            TextView returned=text(stop.optString("returned_items"),15,INK);
+            fields.addView(button("Devolução",()->chooseVisitProduct(returned,true)));
+            fields.addView(returned);
             EditText visitNote=new EditText(this);
             visitNote.setHint("Anotações da visita");visitNote.setText(stop.optString("delivery_note"));
             fields.addView(visitNote);
@@ -1535,7 +1584,7 @@ public final class MainActivity extends Activity implements LocationListener {
                     JSONObject previousState=db.visitState(trip,clientId);
                     int nightAnswer=night.getCheckedRadioButtonId();
                     db.saveDriverVisit(trip,clientId,out,backFinal,loaded,visitNote.getText().toString(),stop.optLong("invoice")>0,
-                        partial?"partial":"done",choice,received,missingItems,amount,!hasNight?stop.optInt("night_trays",-1):nightAnswer==yes?1:nightAnswer==no?0:-1);
+                        partial?"partial":"done",choice,received,missingItems,returned.getText().toString().trim(),amount,!hasNight?stop.optInt("night_trays",-1):nightAnswer==yes?1:nightAnswer==no?0:-1);
                     confirmFeedback();
                     dialog.dismiss();clearRoute();show(-1);
                     offerUndo(s.optString("name"),clientId,previousState);

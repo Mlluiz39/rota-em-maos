@@ -44,7 +44,7 @@ final class ProductCatalog {
         }finally{c.disconnect();}
     }
 
-    static void choose(Context ctx,TextView summary) throws Exception{
+    static void choose(Context ctx,TextView summary,boolean returned) throws Exception{
         String raw=ctx.getSharedPreferences("operation",Context.MODE_PRIVATE).getString("catalog",null);
         if(raw==null)raw=read(ctx.getAssets().open("catalogo.json"));
         JSONArray data=new JSONArray(raw);
@@ -68,11 +68,11 @@ final class ProductCatalog {
             public boolean onQueryTextSubmit(String text){return false;}
             public boolean onQueryTextChange(String text){adapter.getFilter().filter(text);return true;}
         });
-        AlertDialog.Builder builder=new AlertDialog.Builder(ctx).setTitle("Qual produto faltou?").setView(box).setNegativeButton("Voltar",null);
-        if(summary.length()>0)builder.setNeutralButton("Editar faltas",(d,w)->{
+        AlertDialog.Builder builder=new AlertDialog.Builder(ctx).setTitle(returned?"Qual produto foi devolvido?":"Qual produto faltou?").setView(box).setNegativeButton("Voltar",null);
+        if(summary.length()>0)builder.setNeutralButton(returned?"Editar devoluções":"Editar faltas",(d,w)->{
             String[] lines=summary.getText().toString().split("\n");
             boolean[] keep=new boolean[lines.length];Arrays.fill(keep,true);
-            new AlertDialog.Builder(ctx).setTitle("Manter estas faltas").setMultiChoiceItems(lines,keep,(v,i,on)->keep[i]=on)
+            new AlertDialog.Builder(ctx).setTitle(returned?"Manter estas devoluções":"Manter estas faltas").setMultiChoiceItems(lines,keep,(v,i,on)->keep[i]=on)
                 .setPositiveButton("Aplicar",(v,w2)->{
                     List<String> kept=new ArrayList<>();
                     for(int i=0;i<lines.length;i++)if(keep[i])kept.add(lines[i]);
@@ -83,10 +83,10 @@ final class ProductCatalog {
         list.setOnItemClickListener((parent,view,index,id)->{
             JSONObject product=choices.get(adapter.getItem(index));
             picker.dismiss();
-            quantity(ctx,summary,product);
+            quantity(ctx,summary,product,returned);
         });
     }
-    private static void quantity(Context ctx,TextView summary,JSONObject product){
+    private static void quantity(Context ctx,TextView summary,JSONObject product,boolean returned){
         String name=product.optString("name"),unit=product.optString("unit"),suffix=" [#"+product.optInt("code")+"]";
         List<String> lines=new ArrayList<>();
         if(summary.length()>0)Collections.addAll(lines,summary.getText().toString().split("\n"));
@@ -98,7 +98,7 @@ final class ProductCatalog {
             match=i;amount.setText(lines.get(i).split(" ",2)[0]);break;
         }
         final int at=match;amount.selectAll();
-        AlertDialog dialog=new AlertDialog.Builder(ctx).setTitle(name).setMessage("Quantidade faltante ("+unit+")").setView(amount)
+        AlertDialog dialog=new AlertDialog.Builder(ctx).setTitle(name).setMessage((returned?"Quantidade devolvida (":"Quantidade faltante (")+unit+")").setView(amount)
             .setPositiveButton("Confirmar",null).setNegativeButton("Cancelar",null).show();
         dialog.getButton(-1).setOnClickListener(v->{
             String input=amount.getText().toString().trim().replace(',','.');

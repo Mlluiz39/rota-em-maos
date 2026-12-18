@@ -57,7 +57,7 @@ public class StoreTest {
  @Test public void operationSnapshotContainsOnlySelectedTrip() throws Exception {
   long client=client("Padaria"),trip=db.createTrip("Rota"),other=db.createTrip("Outra");
   db.addStop(trip,client);db.addStop(other,client);
-  db.saveDriverVisit(trip,client,new int[]{4,3,1},new int[]{2,0,0},new int[3],"",false,"partial","Dinheiro",true,"2 broas",2850,1);
+  db.saveDriverVisit(trip,client,new int[]{4,3,1},new int[]{2,0,0},new int[3],"",false,"partial","Dinheiro",true,"2 broas","1 bolo",2850,1);
   android.location.Location gps=new android.location.Location("gps");
   gps.setLatitude(-23.5);gps.setLongitude(-46.5);gps.setTime(12345);
   JSONObject route=OperationSync.snapshot(db,db.trip(trip),gps);
@@ -66,6 +66,7 @@ public class StoreTest {
   JSONObject stop=route.getJSONArray("stops").getJSONObject(0);
   assertEquals("partial",stop.getString("status"));
   assertEquals("2 broas",stop.getString("missing"));
+  assertEquals("1 bolo",stop.getString("returned"));
   assertEquals(2850,stop.getInt("cash"));
   assertEquals(4,stop.getInt("boxesLeft"));
   assertEquals(2,stop.getInt("boxesBack"));
@@ -77,7 +78,7 @@ public class StoreTest {
   long c=client("Padaria de exemplo"),t=db.createTrip("Teste");
   db.addStop(t,c);
   db.saveDriverVisit(t,c,new int[]{4,0,0},new int[]{2,0,0},new int[3],
-      "",false,"partial","",false,"1 bauruzinho",0,-1);
+      "",false,"partial","",false,"1 bauruzinho","2 bolos",0,-1);
   var items=List.of(new InvoiceParser.Item("Pão doce",3,250));
   long invoice=db.saveInvoice(t,c,"123",items);
   db.setInvoiceItemDelivered(db.invoiceItems(invoice).get(0).getLong("id"),2);
@@ -89,12 +90,25 @@ public class StoreTest {
     assertFalse(text.matches("(?s).*Obs\\. da entrega:\\s*Sem observações.*"));
     assertFalse(text.contains("Pão doce"));
     assertFalse(text.contains("Conferência:"));
-    for(String expected:List.of("Entrega parcial","1 bauruzinho","Deixei 4 caixas","Recolhi 2 caixas"))
+    for(String expected:List.of("Entrega parcial","1 bauruzinho","2 bolos","Deixei 4 caixas","Recolhi 2 caixas"))
      assertTrue(expected,text.contains(expected));
    }
   var sample=new java.io.File("build/reports/pdf-samples/visita-parcial.pdf");
   sample.getParentFile().mkdirs();
   java.nio.file.Files.copy(report.toPath(),sample.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+ }
+ @Test public void backupBeforeReturnsPreservesMissingItems() throws Exception {
+  long c=client("Padaria"),t=db.createTrip("Entrega");
+  db.addStop(t,c);
+  db.exec("UPDATE stops SET missing_items=? WHERE trip=?","2 broas",t);
+  JSONObject old=new JSONObject(db.backup()).put("version",13);
+  old.getJSONArray("stops").getJSONObject(0).remove("returned_items");
+  old.getJSONArray("stops").getJSONObject(0).remove("load_confirmed");
+  db.restore(old.toString());
+  JSONObject stop=db.stop(t,c);
+  assertEquals(0,stop.getInt("load_confirmed"));
+  assertEquals("2 broas",stop.getString("missing_items"));
+  assertEquals("",stop.getString("returned_items"));
  }
  @Test public void driverVisitSurvivesBackupAndUndo() throws Exception {
   long c=client("Padaria"),t=db.createTrip("Entrega");
@@ -102,10 +116,11 @@ public class StoreTest {
   db.saveLoad(t,c,5,6,0);
   JSONObject before=db.visitState(t,c);
   db.saveDriverVisit(t,c,new int[]{4,6,0},new int[]{2,0,0},new int[]{5,6,0},
-      "",false,"partial","Dinheiro",true,"2 pães",12550,1);
+      "",false,"partial","Dinheiro",true,"2 pães","1 bolo",12550,1);
   db.restore(db.backup());
   JSONObject stop=db.stop(t,c);
   assertEquals("2 pães",stop.getString("missing_items"));
+  assertEquals("1 bolo",stop.getString("returned_items"));
   assertEquals(12550,stop.getLong("cash_cents"));
   assertEquals(1,stop.getInt("night_trays"));
   assertEquals(4,containerTotal(t,"caixa","delivered"));
@@ -115,6 +130,7 @@ public class StoreTest {
   JSONObject restored=db.stop(t,c);
   assertEquals(0,restored.getLong("cash_cents"));
   assertEquals("",restored.getString("missing_items"));
+  assertEquals("",restored.getString("returned_items"));
   assertEquals(-1,restored.getInt("night_trays"));
   assertEquals(0,containerTotal(t,"caixa","collected"));
   assertEquals(5,containerTotal(t,"caixa","loaded"));
