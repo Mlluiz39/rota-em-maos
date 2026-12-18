@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" href="/app/icon-192.png?v=logo1">
-<title>{{.Name}} · SaintDeni</title>
-<link rel="stylesheet" href="/static/app.css">
+<title>Histórico{{if .Selected}} · {{.Name}}{{end}} · SaintDeni</title>
+<link rel="stylesheet" href="/static/app.css?v=clientes-1">
 </head>
 <body>
 <div class="app">
@@ -18,35 +18,78 @@
       </div>
       <nav aria-label="Principal">
         <a class="nav" href="/">Painel ao vivo</a>
-        <a class="nav active" href="/relatorios" aria-current="page">Relatórios</a>
+        <a class="nav" href="/relatorios">Relatórios</a>
+        <a class="nav active" aria-current="page" href="/relatorios/cliente">Histórico por cliente</a>
         <a class="nav" href="/parear">Parear aparelho</a>
       </nav>
     </div>
-    <div class="sidebar-foot"><span class="dot"></span><div><strong>Cliente</strong><small>{{len .Visits}} visita(s)</small></div></div>
+    <div class="sidebar-foot"><span class="dot"></span><div><strong>Histórico</strong><small>Todos os períodos</small></div></div>
   </aside>
   <div class="workspace">
     <header class="topbar">
       <div>
-        <p class="eyebrow">Histórico do cliente</p>
-        <h1>{{.Name}}</h1>
-        <p>{{if .Address}}{{.Address}}{{else}}Sem endereço cadastrado{{end}}</p>
+        <h1>Histórico do cliente</h1>
+        <p>Todos os registros disponíveis, da primeira à última rota.</p>
       </div>
       <div class="top-actions client-actions">
-        <a class="ghost" href="/relatorios">Voltar aos relatórios</a>
-        <a class="primary" href="/relatorios/cliente.csv?{{if .QueryCliente}}cliente={{.QueryCliente}}&amp;{{end}}nome={{.QueryNome | urlquery}}">Baixar CSV</a>
-        <button class="ghost" type="button" onclick="window.print()">Imprimir / PDF</button>
+        <a class="ghost" href="/relatorios">Relatórios</a>
+        {{if .Selected}}<a class="ghost" href="/relatorios/cliente">Buscar outro cliente</a>
+        {{if .Visits}}<a class="ghost" href="{{.CSVURL}}">Baixar CSV</a>
+        <button class="primary" type="button" onclick="window.print()">Imprimir / PDF</button>{{end}}{{end}}
         <a class="ghost" href="/logout">Sair</a>
       </div>
     </header>
-    <main class="content">
+    <main class="content client-content">
+      {{if not .Selected}}
+      <section class="panel client-finder">
+        <label for="client-search">Buscar por nome ou endereço</label>
+        <input type="search" id="client-search" value="{{.Search}}" placeholder="Digite o nome do cliente, rua ou cidade" autofocus>
+        <p id="client-count" role="status"></p>
+        <div id="client-results">
+          {{range .Options}}
+          <a href="{{.URL}}" class="client-result">
+            <span><strong>{{.Name}}</strong><small>{{if .Address}}{{.Address}}{{else}}Sem endereço registrado{{end}}</small></span>
+            <span>{{.Count}} {{if eq .Count 1}}registro{{else}}registros{{end}} →</span>
+          </a>
+          {{end}}
+        </div>
+      </section>
+      <script>
+      (() => {
+        const search = document.getElementById("client-search");
+        const normalize = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const entries = Array.from(document.querySelectorAll(".client-result"), link => ({
+          link, text: normalize(link.querySelector("strong").textContent + " " + link.querySelector("small").textContent)
+        }));
+        function filter() {
+          const words = normalize(search.value.trim()).split(/\s+/);
+          let count = 0;
+          for (const entry of entries) {
+            entry.link.hidden = !words.every(word => entry.text.includes(word));
+            if (!entry.link.hidden) count++;
+          }
+          document.getElementById("client-count").textContent = count ? count + (count === 1 ? " resultado" : " resultados") : "Nenhum cliente encontrado. Tente outro nome ou endereço.";
+        }
+        search.addEventListener("input", filter);
+        search.addEventListener("keydown", e => {
+          if (e.key !== "Enter") return;
+          const visible = entries.filter(item => !item.link.hidden);
+          if (visible.length === 1) visible[0].link.click();
+        });
+        filter();
+      })();
+      </script>
+      {{else}}
       <section class="panel client-hero">
         <div>
-          <p class="eyebrow">Cliente</p>
+          <p class="eyebrow">SaintDeni Rotas · Histórico do cliente</p>
           <h2>{{.Name}}</h2>
-          <p>{{if .Address}}{{.Address}}{{else}}Sem endereço cadastrado{{end}}</p>
+          <p>{{if .Multiple}}Todos os endereços com este nome{{else if .Address}}{{.Address}}{{else}}Sem endereço registrado{{end}}</p>
+          {{if .Visits}}<p class="client-period">{{msDate .First}} a {{msDate .Last}}</p>{{end}}
+          {{if .AllURL}}<p>Este histórico inclui apenas o endereço selecionado.</p><a class="no-print client-link" href="{{.AllURL}}">Ver todos os endereços com este nome</a>{{end}}
         </div>
         <div class="client-totals">
-          <span><b>{{len .Visits}}</b> visitas</span>
+          <span><b>{{len .Visits}}</b> {{if eq (len .Visits) 1}}registro{{else}}registros{{end}}</span>
           <span><b>{{money .Cash}}</b> em dinheiro</span>
           <span><b>{{.BoxesLeft}}</b> caixas deixadas</span>
           <span><b>{{.BoxesBack}}</b> recolhidas</span>
@@ -55,6 +98,7 @@
         </div>
       </section>
 
+      {{if .Visits}}<p class="no-print client-tip">Para guardar o histórico, clique em <b>Imprimir / PDF</b> e escolha <b>Salvar como PDF</b> no destino da impressão.</p>{{end}}
       <section class="client-list" aria-label="Visitas">
         {{range $i, $v := .Visits}}
         <article class="panel client-visit">
@@ -65,14 +109,15 @@
             <span class="print-pay {{paymentClass $v.Stop}}">{{paymentStatus $v.Stop}} · {{paymentMethod $v.Stop}}</span>
           </header>
           <div class="client-visit-body">
+            <p><b>Motorista:</b> {{$v.Device}}{{if $.Multiple}} · {{if $v.Stop.Address}}{{$v.Stop.Address}}{{else}}Sem endereço registrado{{end}}{{end}}</p>
             <p><b>Entrega:</b> {{deliveryLine $v.Stop}}{{with arrivalClock $v.Stop}} <span class="client-arrival"><b>Chegada:</b> {{.}}</span>{{end}}</p>
-            <p><b>Obs. do cliente:</b> {{clientObs $v.Stop}}</p>
-            <p><b>Obs. da entrega:</b> {{index (deliveryLines $v.Stop) 0}}</p>
-            {{range $j, $line := deliveryLines $v.Stop}}{{if $j}}<p class="client-line">{{$line}}</p>{{end}}{{end}}
-            <p><b>Caixas:</b> {{$v.Stop.BoxesLeft}} deixadas · {{$v.Stop.BoxesBack}} recolhidas
-              <span class="client-sep">|</span> <b>Telas:</b> {{$v.Stop.Tray25}} de 25 · {{$v.Stop.Tray30}} de 30
-              {{if $v.Stop.NightPickup}}<span class="client-sep">|</span> <b>Noite:</b> {{night $v.Stop.Night}}{{end}}</p>
-            {{if $v.Stop.Missing}}<p class="client-missing"><b>Faltou:</b> {{$v.Stop.Missing}}</p>{{end}}
+            {{with $v.Stop.ClientNote}}<p><b>Obs. do cliente:</b> {{.}}</p>{{end}}
+            {{with $v.Stop.Note}}<p><b>Obs. da entrega:</b> {{.}}</p>{{end}}
+            {{with $v.Stop.Cash}}<p><b>Dinheiro recebido:</b> {{money .}}</p>{{end}}
+            {{with $v.Stop.Missing}}<p><b>Itens faltantes:</b> {{.}}</p>{{end}}
+            {{with $v.Stop.Returned}}<p><b>Itens devolvidos:</b> {{.}}</p>{{end}}
+            <p><b>Caixas:</b> {{if or $v.Stop.LoadConfirmed $v.Stop.LoadedCaixa}}saída da fábrica {{$v.Stop.LoadedCaixa}} · {{end}}deixadas {{$v.Stop.BoxesLeft}} · recolhidas {{$v.Stop.BoxesBack}}</p>
+            {{if or $v.Stop.Tray25 $v.Stop.Tray30 $v.Stop.NightPickup}}<p><b>Telas:</b> {{$v.Stop.Tray25}} de 25 · {{$v.Stop.Tray30}} de 30{{if $v.Stop.NightPickup}} · Recolhimento à noite: {{night $v.Stop.Night}}{{end}}</p>{{end}}
           </div>
         </article>
         {{else}}
@@ -80,6 +125,7 @@
         {{end}}
       </section>
       <footer class="client-footer">SaintDeni Rotas · Histórico do cliente · {{today}}</footer>
+      {{end}}
     </main>
   </div>
 </div>

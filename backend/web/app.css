@@ -425,3 +425,33 @@ button{font:inherit;cursor:pointer}
   .day-preview p{font-size:14px;line-height:1.55;margin:6px 0}
   .day-preview .print-route-meta{color:#53645c;margin-bottom:16px}
 }
+
+/* Histórico por cliente */
+.client-search-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:16px}
+.client-search-bar label,.client-finder label{font-size:15px;font-weight:700;color:var(--pine)}
+.client-search-bar input,.client-finder input{min-width:0;width:100%;border:1px solid var(--outline);border-radius:12px;padding:11px 14px;font:inherit;background:white;color:var(--ink)}
+.client-search-bar input{flex:1 1 220px}
+.client-finder{padding:20px}
+.client-finder input{display:block;margin:10px 0}
+#client-count,.client-tip{font-size:13px;color:var(--muted);margin:8px 0}
+.client-result{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--outline);padding:15px 8px;overflow-wrap:anywhere}
+.client-result:hover,.client-result:focus-visible{background:var(--sage)}
+.client-result small{display:block;color:var(--muted);margin-top:3px}
+.client-result span:last-child{white-space:nowrap;font-size:12px;font-weight:600}
+.client-content{gap:12px}
+.client-hero{margin-bottom:0;overflow-wrap:anywhere}
+.client-hero .client-period{font-size:14px;font-weight:600;color:var(--ink);margin-top:6px}
+.client-visit-body p{white-space:pre-line;overflow-wrap:anywhere}
+@media screen{
+  .client-visit-body p,.client-visit-head strong{font-size:14px}
+  .client-date{font-size:12px}
+  .client-visit-body{padding:14px}
+  .client-visit-head{padding:12px 14px}
+}
+@media print{
+  .client-content,.client-list{display:block}
+  .client-hero{break-after:avoid}
+  .client-visit{margin-bottom:9px;overflow:visible}
+  .client-visit-head{break-after:avoid}
+  .client-footer{position:static}
+}

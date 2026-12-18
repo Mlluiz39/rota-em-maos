@@ -1323,3 +1323,57 @@ func TestNightPickupReport(t *testing.T) {
 	}
 	check(1)
 }
+
+func TestClientHistoryAcrossDevicesAndAddresses(t *testing.T) {
+	srv, store := testServer(t)
+	const name = "Mercado São José & Filhos"
+	first := Stop{Name: name, Address: "Rua A, 1", Client: 7, Status: "done", BoxesLeft: 3, Cash: 1200, Payment: "Dinheiro", Returned: "1 bolo"}
+	second := Stop{Name: name, Address: "Rua A, 1", Status: "partial", BoxesLeft: 2, Missing: "2 pães", LoadedCaixa: 4}
+	other := Stop{Name: name, Address: "Rua B, 2", Status: "done", Note: "Outra filial"}
+	unrelated := Stop{Name: "Outro cliente", Client: 7, Address: "Rua A, 1", Status: "done", Note: "Não incluir"}
+	for i, stop := range []Stop{first, second, other, unrelated} {
+		device := "Van 1"
+		if i > 0 {
+			device = "Van 2"
+		}
+		if err := store.Save(context.Background(), device, Route{ID: int64(i + 1), Name: fmt.Sprintf("Viagem %d", i+1), State: "done", Started: 1609502400000 + int64(i)*86400000, Stops: []Stop{stop}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(path string) string {
+		t.Helper()
+		resp := doBasic(t, "GET", srv.URL+path, nil)
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != 200 {
+			t.Fatalf("%s: %d %v", path, resp.StatusCode, err)
+		}
+		return string(body)
+	}
+	index := get("/relatorios/cliente?busca=Jose")
+	if strings.Count(index, `class="client-result"`) != 3 || !strings.Contains(index, `value="Jose"`) {
+		t.Fatal("lista de clientes ou busca incorreta")
+	}
+	for _, path := range []string{"/", "/clientes", "/relatorios"} {
+		if !strings.Contains(get(path), "/relatorios/cliente") {
+			t.Fatal("sem acesso ao histórico em " + path)
+		}
+	}
+	path := clientURL(first)
+	report := get(path)
+	for _, want := range []string{"01/01/2021 a 02/01/2021", "Van 1", "Van 2", "1 bolo", "2 pães", "saída da fábrica 4", "<b>5</b> caixas deixadas", "Imprimir / PDF", "Ver todos os endereços"} {
+		if !strings.Contains(report, want) {
+			t.Errorf("faltou %q", want)
+		}
+	}
+	csv := get(strings.Replace(path, "cliente?", "cliente.csv?", 1))
+	for _, body := range []string{report, csv} {
+		if strings.Contains(body, "Outra filial") || strings.Contains(body, "Não incluir") || !strings.Contains(body, "1 bolo") || !strings.Contains(body, "2 pães") {
+			t.Error("filtro de endereço incorreto")
+		}
+	}
+	all := get(clientLink(name, "", false))
+	if !strings.Contains(all, "Outra filial") || strings.Contains(all, "Não incluir") || strings.Count(all, `class="panel client-visit"`) != 3 {
+		t.Fatal("histórico completo incorreto")
+	}
+}
