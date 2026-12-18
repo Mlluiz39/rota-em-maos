@@ -82,6 +82,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/login", s.handleLogin)
 	mux.HandleFunc("/logout", s.handleLogout)
+	mux.HandleFunc("/backup", s.handleBackup)
 	mux.HandleFunc("/", s.handleRoot)
 	mux.HandleFunc("/acompanhar", s.handleAcompanhar)
 	mux.HandleFunc("/relatorios", s.handleReports)
