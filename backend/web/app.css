@@ -405,10 +405,15 @@ button{font:inherit;cursor:pointer}
 .client-open{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--outline);border-radius:999px;padding:3px 7px;color:var(--accent);background:var(--surface);font-size:9px;font-weight:700;white-space:nowrap}
 .client-open:hover{background:var(--container);border-color:var(--accent)}
 .client-open svg{width:11px;height:11px}
-.pair-driver{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;margin-bottom:14px;flex-wrap:wrap}
-.pair-driver h2{font-family:var(--font-head);font-size:18px;margin:2px 0 0}
-.pair-driver-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
-.pair-driver-actions code{font-family:var(--font-mono);font-size:11px;background:var(--container);padding:7px 9px;border-radius:8px;color:var(--ink)}
+.pair-install{margin:20px 0}
+.pair-install h2{margin:0;font-size:18px}
+.pair-install>p,.install-option p:not(.eyebrow){font-size:13px;color:var(--muted);margin:4px 0 0}
+.install-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:14px;margin:12px 0}
+.install-option{display:flex;flex-direction:column;align-items:stretch;padding:18px;min-width:0}
+.install-option h3{font-size:18px;margin:3px 0 0}
+.install-option small{display:block;margin-top:auto;padding:16px 0 10px;font-weight:600;color:var(--accent)}
+.install-option .ghost{margin-top:8px;justify-content:center}
+.install-refresh{font-size:12px;text-align:center;text-decoration:underline;margin-top:10px}
 
 @media screen {
   .day-preview{max-width:960px;margin:auto;padding:clamp(12px,3vw,32px);overflow-wrap:anywhere}

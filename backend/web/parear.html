@@ -32,17 +32,40 @@
         <button class="ghost" type="button" data-copy="{{.Address}}">Copiar endereço</button>
       </section>
 
-      <section class="panel pair-driver">
-        <div>
-          <p class="eyebrow">App do motorista</p>
-          <h2>PWA para iPhone e Android</h2>
-          <p class="pair-note">O motorista abre este endereço no celular, entra com o código e adiciona à tela inicial. Não precisa instalar APK.</p>
+      <section class="pair-install" aria-labelledby="install-title">
+        <h2 id="install-title">Instalar ou atualizar o app</h2>
+        <p>Escolha a mesma versão que o motorista já usa. Os links de instalação não incluem o código do aparelho.</p>
+        <div class="install-options">
+          <article class="panel install-option">
+            <p class="eyebrow">Android · APK</p>
+            <h3>Android nativo</h3>
+            <p>App independente. Para atualizar, baixe o novo APK e instale sobre o anterior.</p>
+            {{with .APKs.nativo}}
+            <small>v{{.Version}} · {{.MB}} MB</small>
+            <a class="primary" href="/baixar/nativo" download>Baixar APK nativo</a>
+            <button class="ghost" type="button" data-copy="{{$.Address}}/baixar/nativo">Copiar link do nativo</button>
+            {{else}}<small>APK nativo ainda indisponível</small>{{end}}
+          </article>
+          <article class="panel install-option">
+            <p class="eyebrow">Android e iPhone · Web</p>
+            <h3>PWA</h3>
+            <p>Abra no navegador e adicione à tela inicial. As atualizações vêm do servidor.</p>
+            <small>Versão {{.PWAVersion}}</small>
+            <a class="primary" href="/app/" target="_blank" rel="noopener">Abrir PWA</a>
+            <button class="ghost" type="button" data-copy="{{.MotoristaURL}}">Copiar link da PWA</button>
+          </article>
+          <article class="panel install-option">
+            <p class="eyebrow">Android · APK</p>
+            <h3>Capacitor</h3>
+            <p>Abre a PWA no app Android. Baixe outro APK quando mudar a versão do instalador.</p>
+            {{with .APKs.capacitor}}
+            <small>v{{.Version}} · {{.MB}} MB</small>
+            <a class="primary" href="/baixar/capacitor" download>Baixar APK Capacitor</a>
+            <button class="ghost" type="button" data-copy="{{$.Address}}/baixar/capacitor">Copiar link do Capacitor</button>
+            {{else}}<small>APK Capacitor ainda indisponível</small>{{end}}
+          </article>
         </div>
-        <div class="pair-driver-actions">
-          <code>{{.MotoristaURL}}</code>
-          <a class="primary" href="/app/" target="_blank" rel="noopener">Abrir app do motorista</a>
-          <a class="ghost small" href="/atualizar-pwa" target="_blank" rel="noopener">Forçar atualização</a>
-        </div>
+        <p>Os APKs atuais usam assinatura de teste. O painel busca novas versões a cada 5 minutos. Recarregue a página para conferir. <a class="install-refresh" href="/atualizar-pwa" target="_blank" rel="noopener">Forçar atualização da PWA</a></p>
       </section>
 
       <section class="panel pair-add">
@@ -111,12 +134,12 @@
       <section class="panel pair-help">
         <h2>Como conectar</h2>
         <ol>
-          <li>No celular, abra <strong>Mais → Painel do gestor</strong>.</li>
-          <li>Digite o endereço acima. No USB, use <code>http://localhost:8765</code> após <code>adb reverse tcp:8765 tcp:8765</code>.</li>
-          <li>Digite o código de 6 dígitos deste aparelho.</li>
-          <li>Toque em <strong>Conectar</strong>.</li>
+          <li>Cadastre o motorista e envie o link da opção escolhida.</li>
+          <li>No Android nativo, abra <strong>Mais → Painel do gestor</strong> e informe o endereço do servidor.</li>
+          <li>Na PWA ou no Capacitor, abra o app. O servidor já está configurado.</li>
+          <li>Digite o código de 6 dígitos do aparelho para conectar.</li>
         </ol>
-        <p class="pair-note">O código funciona como uma senha curta. Se vazar, gere um novo; o celular antigo para de enviar até receber o novo código.</p>
+        <p class="pair-note">O código funciona como uma senha. Compartilhe apenas com o motorista. Se precisar, gere um novo para bloquear o acesso anterior.</p>
       </section>
     </main>
   </div>

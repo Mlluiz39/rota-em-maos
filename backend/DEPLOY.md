@@ -216,3 +216,35 @@ O schema é criado/atualizado automaticamente; faça backup antes.
 ## Alternativa sem domínio
 
 Para testar antes do DNS, use o IP da VPS e um domínio temporário ou `sslip.io` (por exemplo `painel.IP.sslip.io`). O app exige HTTPS; não use HTTP público para enviar códigos.
+
+## Distribuição sem Play Store
+
+Em **Parear aparelho**, o gestor pode baixar os APKs ou copiar os links públicos
+`/baixar/nativo`, `/baixar/capacitor` e `/app/`. Os links não contêm códigos de
+pareamento. Envie o código separadamente e apenas ao motorista autorizado.
+
+- Para o nativo, incremente `versionCode` e `versionName` em `app/build.gradle`.
+  Publique o commit e a tag `vX.Y.Z`.
+- Para o instalador Capacitor, incremente os dois campos em
+  `capacitor/android/app/build.gradle`. Publique o commit e a tag `capacitor-vX.Y.Z`.
+- Para a PWA, incremente `pwaVersion` em `backend/pwa.go`, compile e publique o
+  painel na VPS. A PWA e o Capacitor carregam a interface do servidor. O Android
+  nativo é independente.
+
+Os workflows de tags geram os APKs e criam releases públicas no GitHub.
+Use versões numéricas crescentes e iguais na tag e no Gradle. Cada versão deve
+ter uma tag nova. O painel consulta as 100 publicações mais recentes ao iniciar
+e a cada cinco minutos. Ignora rascunhos e pré-lançamentos. Procura os nomes
+`SaintDeni-Rotas-X.Y.Z-debug.apk` e `SaintDeni-Rotas-Capacitor-X.Y.Z-debug.apk`,
+também aceitando o sufixo `-release.apk`.
+
+O servidor precisa de acesso HTTPS à API e aos arquivos do GitHub. Ele confere
+tamanho, SHA-256 e presença do manifesto antes de publicar em `<data>/apks`.
+Se a atualização falhar, a versão anterior continua disponível. Consulte os
+registros com `journalctl -u saintdeni`. Recarregue a tela de pareamento para
+ver a nova versão. A instalação dos APKs no celular é manual.
+
+**Assinatura** — Os workflows atuais geram APKs de teste com uma chave pública
+no repositório. Para produção, use uma chave privada fora do repositório,
+com cópia segura e segredos da CI. Planeje a migração dos aparelhos e faça
+backup antes de trocar a assinatura, pois o Android pode exigir reinstalação.

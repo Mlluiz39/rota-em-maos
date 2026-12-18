@@ -120,6 +120,7 @@ func serveCommand(args []string) {
 	defer store.Close()
 
 	server := NewServer(store, newCredentials(keys))
+	server.apkDir = filepath.Join(*data, "apks")
 	httpServer := &http.Server{
 		Addr:              *addr,
 		Handler:           server.Handler(),
@@ -130,6 +131,7 @@ func serveCommand(args []string) {
 	}
 
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	go server.watchAPKs(stop)
 	defer cancel()
 	go func() {
 		<-stop.Done()

@@ -15,6 +15,7 @@ import (
 )
 
 type Server struct {
+	apkDir   string
 	store    *Store
 	creds    *credentials
 	hub      *hub
@@ -92,6 +93,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/relatorios/cliente", s.handleClientReport)
 	mux.HandleFunc("/relatorios/cliente.csv", s.handleClientCSV)
 	mux.HandleFunc("/parear", s.handlePair)
+	mux.HandleFunc("GET /baixar/{kind}", s.handleAPK)
 	mux.HandleFunc("/relatorios.csv", s.handleReportCSV)
 	mux.HandleFunc("/relatorios/pontos.csv", s.handlePointsCSV)
 	mux.HandleFunc("/relatorios/historico.csv", s.handleHistoryCSV)

@@ -18,6 +18,8 @@ var pairHTML string
 var pairTmpl = template.Must(template.New("parear").Parse(pairHTML + navigationHTML))
 
 type pairData struct {
+	APKs         map[string]apkFile
+	PWAVersion   string
 	Address      string
 	MotoristaURL string
 	Devices      []pairDevice
@@ -98,7 +100,7 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	data := pairData{Address: requestAddress(r), MotoristaURL: requestAddress(r) + "/app/"}
+	data := pairData{APKs: s.localAPKs(), PWAVersion: pwaVersion, Address: requestAddress(r), MotoristaURL: requestAddress(r) + "/app/"}
 	for _, name := range names {
 		data.Devices = append(data.Devices, pairDevice{Name: name, Code: codes[name]})
 	}
