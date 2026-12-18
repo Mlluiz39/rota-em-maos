@@ -166,6 +166,9 @@ func deliveryLines(s Stop) []string {
 	if missing := strings.TrimSpace(s.Missing); missing != "" && !strings.Contains(noteLower, "falt") {
 		lines = append(lines, "Itens faltantes: "+missing)
 	}
+	if returned := strings.TrimSpace(s.Returned); returned != "" {
+		lines = append(lines, "Itens devolvidos: "+returned)
+	}
 	if s.Cash > 0 {
 		lines = append(lines, "Dinheiro recebido: "+money(s.Cash))
 	}

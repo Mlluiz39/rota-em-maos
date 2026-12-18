@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" href="/app/icon-192.png?v=logo1">
 <title>Editar relatório · SaintDeni</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
@@ -12,7 +13,7 @@
   <aside class="sidebar">
     <div>
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V9l6-4 5 3 5-2v9l-5 2-5-3-6 3z"/><path d="M10 5v9M15 8v9"/></svg></div>
+        <img class="brand-mark" src="/app/icon-192.png?v=logo1" alt="" width="56" height="56">
         <div><strong>Saint Deni</strong><small>Rota em Mãos</small></div>
       </div>
       <nav aria-label="Principal">
@@ -84,6 +85,7 @@
             <label>Observação do cliente<textarea name="stop_{{$i}}_client_note" rows="2">{{$s.ClientNote}}</textarea></label>
             <label>Observação da entrega<textarea name="stop_{{$i}}_note" rows="2">{{$s.Note}}</textarea></label>
             <label>Itens faltantes<textarea name="stop_{{$i}}_missing" rows="2">{{$s.Missing}}</textarea></label>
+            <label>Itens devolvidos<textarea name="stop_{{$i}}_returned" rows="2">{{$s.Returned}}</textarea></label>
           </div>
         </section>
         {{end}}

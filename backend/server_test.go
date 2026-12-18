@@ -776,6 +776,7 @@ func TestReportEditDeleteAndClear(t *testing.T) {
 
 	form := url.Values{}
 	form.Set("name", "Rota editada")
+	form.Set("stop_0_returned", "1 bolo")
 	form.Set("state", "active")
 	form.Set("started", "2026-12-05T06:51")
 	form.Set("ended", "")
@@ -803,7 +804,7 @@ func TestReportEditDeleteAndClear(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 1 || rows[0].Route.Name != "Rota editada" || rows[0].Route.Stops[0].Cash != 3000 {
+	if len(rows) != 1 || rows[0].Route.Name != "Rota editada" || rows[0].Route.Stops[0].Cash != 3000 || rows[0].Route.Stops[0].Returned != "1 bolo" {
 		t.Fatalf("edição não aplicada: %+v", rows)
 	}
 

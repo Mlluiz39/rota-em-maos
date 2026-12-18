@@ -295,6 +295,7 @@ func insertStopEvents(ctx context.Context, tx *sql.Tx, device string, route Rout
 			{"Pagamento", paymentLabel(before.Payment), paymentLabel(s.Payment)},
 			{"Dinheiro", money(before.Cash), money(s.Cash)},
 			{"Falta", display(before.Missing), display(s.Missing)},
+			{"Devolução", display(before.Returned), display(s.Returned)},
 			{"Caixas deixadas", fmt.Sprintf("%d", before.BoxesLeft), fmt.Sprintf("%d", s.BoxesLeft)},
 			{"Caixas recolhidas", fmt.Sprintf("%d", before.BoxesBack), fmt.Sprintf("%d", s.BoxesBack)},
 			{"Telas 25", fmt.Sprintf("%d", before.Tray25), fmt.Sprintf("%d", s.Tray25)},

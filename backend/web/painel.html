@@ -76,6 +76,7 @@
         <p class="stop-meta">{{container .}}</p>
         <p class="stop-foot">
           {{if .Missing}}<span class="missing">Faltou: {{.Missing}}</span>{{else}}<span>Sem faltas</span>{{end}}
+          {{if .Returned}}<span class="missing">Devolução: {{.Returned}}</span>{{end}}
           {{if .NightPickup}}<span>Telas à noite: {{night .Night}}</span>{{end}}
         </p>
       </li>
@@ -100,6 +101,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" href="/app/icon-192.png?v=logo1">
 <title>Painel ao vivo · SaintDeni</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
@@ -108,9 +110,7 @@
   <aside class="sidebar">
     <div>
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V9l6-4 5 3 5-2v9l-5 2-5-3-6 3z"/><path d="M10 5v9M15 8v9"/></svg>
-        </div>
+        <img class="brand-mark" src="/app/icon-192.png?v=logo1" alt="" width="56" height="56">
         <div><strong>Saint Deni</strong><small>Rota em Mãos</small></div>
       </div>
       <nav aria-label="Principal">

@@ -15,8 +15,10 @@ button{cursor:pointer}
 .muted{color:var(--muted)}
 .error{color:var(--danger);font-size:13px;min-height:18px;margin:8px 0 0}
 .hint{color:var(--muted);font-size:11px;line-height:1.5;margin:18px 0 0;text-align:center}
-.primary,.ghost,.danger,.small{border-radius:10px;border:1px solid transparent;padding:12px 14px;font-weight:700}
+.primary,.correct,.ghost,.danger,.small{border-radius:10px;border:1px solid transparent;padding:12px 14px;font-weight:700}
 .primary{background:var(--pine);color:#fff;border-color:var(--pine)}
+.correct{background:#ffe2aa;color:#794000;border-color:#dbac59}
+.correct:active{background:#f4cb82}
 .primary:active{background:var(--pine-2)}
 .ghost{background:#fff;color:var(--pine);border-color:var(--line)}
 .danger{background:var(--danger);color:#fff;border-color:var(--danger)}

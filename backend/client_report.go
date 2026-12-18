@@ -180,7 +180,7 @@ func (s *Server) handleClientCSV(w http.ResponseWriter, r *http.Request) {
 	buf.WriteString("\xEF\xBB\xBF")
 	out := csv.NewWriter(&buf)
 	out.Comma = ';'
-	out.Write([]string{"Data", "Rota", "Motorista", "Cliente", "Endereço", "Situação", "Pagamento", "Dinheiro (R$)", "Caixas deixadas", "Caixas recolhidas", "Telas 25", "Telas 30", "Faltou", "Obs. do cliente", "Obs. da entrega", "Chegada", "Entrega", "Telas à noite"})
+	out.Write([]string{"Data", "Rota", "Motorista", "Cliente", "Endereço", "Situação", "Pagamento", "Dinheiro (R$)", "Caixas deixadas", "Caixas recolhidas", "Telas 25", "Telas 30", "Faltou", "Devolução", "Obs. do cliente", "Obs. da entrega", "Chegada", "Entrega", "Telas à noite"})
 	for _, visit := range data.Visits {
 		stop := visit.Stop
 		out.Write([]string{
@@ -197,6 +197,7 @@ func (s *Server) handleClientCSV(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("%d", stop.Tray25),
 			fmt.Sprintf("%d", stop.Tray30),
 			stop.Missing,
+			stop.Returned,
 			clientObservation(stop),
 			strings.Join(deliveryLines(stop), " · "),
 			reportClock(stop.Stopped),

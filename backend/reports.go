@@ -318,6 +318,9 @@ func deliveryDiscrepancies(stops []Stop) []deliveryDiscrepancy {
 		case "closed", "failed":
 			reasons = append(reasons, statusLabel(stop.Status))
 		}
+		if returned := strings.TrimSpace(stop.Returned); returned != "" {
+			reasons = append(reasons, "Devolução: "+returned)
+		}
 		if len(reasons) > 0 {
 			result = append(result, deliveryDiscrepancy{Name: stop.Name, Reason: strings.Join(reasons, " · "), At: attendanceTime(stop)})
 		}

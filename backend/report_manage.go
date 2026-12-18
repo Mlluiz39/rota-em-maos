@@ -97,6 +97,7 @@ func (s *Server) handleReportEdit(w http.ResponseWriter, r *http.Request) {
 		st.Payment = strings.TrimSpace(r.FormValue(p + "payment"))
 		st.Status = r.FormValue(p + "status")
 		st.Missing = strings.TrimSpace(r.FormValue(p + "missing"))
+		st.Returned = strings.TrimSpace(r.FormValue(p + "returned"))
 		st.Note = strings.TrimSpace(r.FormValue(p + "note"))
 		if st.Cash, err = parseMoneyInput(r.FormValue(p + "cash")); err != nil {
 			data.Error = "Dinheiro inválido na parada " + strconv.Itoa(i+1) + "."

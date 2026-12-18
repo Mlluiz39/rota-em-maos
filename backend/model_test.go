@@ -98,3 +98,20 @@ func TestAttendanceOrderedStops(t *testing.T) {
 		t.Fatal("a ordenação alterou a fatia original")
 	}
 }
+
+func TestReturnedProductsSeparateFromMissing(t *testing.T) {
+	input := strings.Replace(validRouteJSON, `"missing":""`, `"missing":"","returned":"2 UN × Bolo [#8]"`, 1)
+	route, err := decodeRoute(strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop := route.Stops[0]
+	if stop.Status != "done" || stop.Missing != "" || stop.Returned != "2 UN × Bolo [#8]" {
+		t.Fatalf("devolução alterou a entrega: %+v", stop)
+	}
+	stop.Missing = "1 UN × Bolo [#8]"
+	lines := strings.Join(deliveryLines(stop), "\n")
+	if !strings.Contains(lines, "Itens faltantes: "+stop.Missing) || !strings.Contains(lines, "Itens devolvidos: "+stop.Returned) {
+		t.Fatalf("relatório: %s", lines)
+	}
+}

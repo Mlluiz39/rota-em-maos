@@ -37,6 +37,7 @@ type Stop struct {
 	Payment       string `json:"payment,omitempty"`
 	Status        string `json:"status"`
 	Missing       string `json:"missing"`
+	Returned      string `json:"returned,omitempty"`
 	Note          string `json:"note,omitempty"`
 	Cash          int64  `json:"cash"`
 	BoxesLeft     int64  `json:"boxesLeft"`
@@ -48,6 +49,7 @@ type Stop struct {
 	PlannedCaixa  int64  `json:"plannedCaixa,omitempty"`
 	PlannedTela25 int64  `json:"plannedTela25,omitempty"`
 	PlannedTela30 int64  `json:"plannedTela30,omitempty"`
+	LoadConfirmed bool   `json:"loadConfirmed,omitempty"`
 	LoadedCaixa   int64  `json:"loadedCaixa,omitempty"`
 	LoadedTela25  int64  `json:"loadedTela25,omitempty"`
 	LoadedTela30  int64  `json:"loadedTela30,omitempty"`

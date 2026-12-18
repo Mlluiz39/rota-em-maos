@@ -66,7 +66,7 @@
 </dialog>
 
 <dialog id="catalog-dialog">
-  <div class="dialog-head"><h2>Qual produto faltou?</h2><button id="catalog-close" class="ghost small" type="button">Fechar</button></div>
+  <div class="dialog-head"><h2 id="catalog-title">Qual produto faltou?</h2><button id="catalog-close" class="ghost small" type="button">Fechar</button></div>
   <div class="manual-missing">
     <p class="section-label">Digitar o item</p>
     <div class="manual-grid">
@@ -77,7 +77,7 @@
     <button id="add-missing" class="primary" type="button">Adicionar falta</button>
   </div>
   <p class="catalog-help">Ou escolha um produto do catálogo do servidor.</p>
-  <div class="catalog-qty"><label for="catalog-qty">Quantidade do catálogo</label><input id="catalog-qty" type="number" inputmode="numeric" min="1" step="1" value="1"><span id="catalog-unit">unidade</span></div>
+  <div class="catalog-qty"><label for="catalog-qty">Quantidade do catálogo</label><input id="catalog-qty" inputmode="decimal" value="1"><span id="catalog-unit">unidade</span></div>
   <input id="catalog-search" type="search" placeholder="Buscar produto ou código" autocomplete="off">
   <div id="catalog-list" class="catalog-list"></div>
 </dialog>

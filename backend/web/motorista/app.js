@@ -193,7 +193,7 @@ async function startRoute() {
     id: Date.now(), name, state: "active", started: Date.now(), ended: 0,
     stops: selected.map(c => ({
       client: 0, name: c.name, address: c.address || "", lat: Number(c.lat) || 0, lon: Number(c.lon) || 0, clientNote: "",
-      payment: "", status: "pending", missing: "", note: "", cash: 0,
+      payment: "", status: "pending", missing: "", returned: "", note: "", cash: 0,
       boxesLeft: 0, boxesBack: 0, tray25: 0, tray30: 0, night: -1,
       plannedCaixa: 0, plannedTela25: 0, plannedTela30: 0,
       loadedCaixa: 0, loadedTela25: 0, loadedTela30: 0,
@@ -267,7 +267,7 @@ function openRouteEditor() {
 function makeStopFromPick(item) {
   return {
     client: 0, name: item.name, address: item.address || "", lat: Number(item.lat) || 0, lon: Number(item.lon) || 0, clientNote: "",
-    payment: "", status: "pending", missing: "", note: "", cash: 0,
+    payment: "", status: "pending", missing: "", returned: "", note: "", cash: 0,
     boxesLeft: 0, boxesBack: 0, tray25: 0, tray30: 0, night: -1, delivered: 0, stopped: 0,
     plannedCaixa: Number(item.plannedCaixa) || 0, plannedTela25: Number(item.plannedTela25) || 0, plannedTela30: Number(item.plannedTela30) || 0,
     loadedCaixa: Number(item.plannedCaixa) || 0, loadedTela25: Number(item.plannedTela25) || 0, loadedTela30: Number(item.plannedTela30) || 0
@@ -362,7 +362,10 @@ function renderRoute() {
   const load = routeLoadTotals();
   const cards = route.stops.map((s, i) => {
     const status = s.status || "pending";
+    const finished = status === "done" || status === "partial";
     const meta = [];
+    if (s.loadedCaixa || s.loadConfirmed) meta.push(`<span><b>Caixas da fábrica:</b> ${Number(s.loadedCaixa || 0)}</span>`);
+    if (s.returned) meta.push("<span>Com devolução</span>");
     if (s.payment) meta.push(`<span>${esc(paymentSummary(s.payment))}</span>`);
     if (s.cash) meta.push(`<span><b>${money(s.cash)}</b></span>`);
     if (s.boxesLeft) meta.push(`<span>${s.boxesLeft} cx deixadas</span>`);
@@ -372,7 +375,7 @@ function renderRoute() {
     return `<article class="card stop ${status}">
       <div class="stop-top"><div><h3><button class="client-link" type="button" data-nav="${i}">${i + 1}. ${esc(s.name)}</button></h3><p>${esc(s.address || "")}</p></div><span class="chip ${status}">${statusLabel(status)}</span></div>
       ${meta.length ? `<div class="stop-meta">${meta.join("")}</div>` : ""}
-      <div class="row" style="margin-top:8px"><button class="ghost" type="button" data-nav="${i}">Navegar</button><button class="primary grow" type="button" data-attend="${i}">${(status === "done" || status === "partial") ? "Corrigir" : (s.stopped ? "Retomar visita" : "Atender")}</button></div>
+      <div class="row" style="margin-top:8px"><button class="ghost" type="button" data-nav="${i}">Navegar</button><button class="${finished ? "correct" : "primary"} grow" type="button" data-attend="${i}">${finished ? "Corrigir" : (s.stopped ? "Retomar visita" : "Atender")}</button></div>
     </article>`;
   }).join("");
   $("main").innerHTML = `
@@ -530,6 +533,7 @@ function renderHistoryDetail() {
     if (s.tray25) details.push(`${s.tray25} t25`);
     if (s.tray30) details.push(`${s.tray30} t30`);
     if (s.missing) details.push("Faltou: " + esc(s.missing));
+    if (s.returned) details.push("Devolução: " + esc(s.returned));
     return `<div class="card stop ${s.status || "pending"}"><div class="stop-top"><div><h3>${i + 1}. ${esc(s.name)}</h3><p>${esc(s.address || "")}</p></div><span class="chip ${s.status || "pending"}">${statusLabel(s.status)}</span></div><div class="stop-meta">${details.map(d => `<span>${d}</span>`).join("")}</div></div>`;
   }).join("");
   $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Histórico</button>
@@ -562,6 +566,7 @@ function pdfStopCard(s, i) {
   const observations = [];
   if (String(s.note || "").trim()) observations.push(String(s.note).trim());
   if (String(s.missing || "").trim()) observations.push("Itens faltantes: " + String(s.missing).trim());
+  if (String(s.returned || "").trim()) observations.push("Itens devolvidos: " + String(s.returned).trim());
   if (s.cash) observations.push("Dinheiro recebido: " + money(s.cash));
   if (s.boxesLeft) observations.push("Deixei " + quantity(s.boxesLeft, "caixa", "caixas"));
   if (s.tray25) observations.push("Deixei " + quantity(s.tray25, "tela de 25", "telas de 25"));
@@ -650,19 +655,26 @@ function renderLoad() {
       <div class="field"><label>Telas 25</label><input id="plan_tela25_${i}" inputmode="numeric" value="${Number(s.plannedTela25 || 0)}"></div>
       <div class="field"><label>Telas 30</label><input id="plan_tela30_${i}" inputmode="numeric" value="${Number(s.plannedTela30 || 0)}"></div>
     </div>
-    <div class="section-label">Carregado no veículo</div>
+    <div class="section-label">Saída da fábrica</div>
     <div class="grid3">
-      <div class="field"><label>Caixas</label><input id="load_caixa_${i}" inputmode="numeric" value="${Number(s.loadedCaixa || 0)}"></div>
+      <div class="field"><label for="load_caixa_${i}">Caixas da fábrica</label><input id="load_caixa_${i}" inputmode="numeric" value="${Number(s.loadedCaixa || 0)}"></div>
       <div class="field"><label>Telas 25</label><input id="load_tela25_${i}" inputmode="numeric" value="${Number(s.loadedTela25 || 0)}"></div>
       <div class="field"><label>Telas 30</label><input id="load_tela30_${i}" inputmode="numeric" value="${Number(s.loadedTela30 || 0)}"></div>
     </div>
   </div>`).join("");
   const totals = routeLoadTotals();
   $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Voltar</button>
-    <div class="card"><p class="eyebrow">Carga do dia</p><h2>${esc(route.name)}</h2><p>Confira o que foi colocado no veículo. O previsto vem da rota habitual; ajuste o carregado.</p></div>
+    <div class="card"><p class="eyebrow">Carga do dia</p><h2>${esc(route.name)}</h2><p>Informe quantas caixas saíram da fábrica para cada cliente. A quantidade será sugerida na entrega.</p></div>
     ${cards || '<div class="card"><div class="empty">Sem paradas.</div></div>'}
-    <div class="card"><div class="stop-meta"><span><b>Total carregado:</b> ${totals.caixa} cx · ${totals.tela25} t25 · ${totals.tela30} t30</span></div><button class="primary big-action" type="button" data-save-load>Salvar carga</button></div>`;
+    <div class="card"><div class="stop-meta"><span><b>Total carregado:</b> <span id="loaded-box-total">${totals.caixa}</span> cx · <span id="loaded-tela25-total">${totals.tela25}</span> t25 · <span id="loaded-tela30-total">${totals.tela30}</span> t30</span></div><button class="primary big-action" type="button" data-save-load>Salvar carga</button></div>`;
   document.querySelector("[data-back]").onclick = () => { state.view = "route"; save(); render(); };
+  for (const kind of ["caixa", "tela25", "tela30"]) {
+    const fields = Array.from(document.querySelectorAll(`[id^="load_${kind}_"]`));
+    const total = $(kind === "caixa" ? "loaded-box-total" : `loaded-${kind}-total`);
+    fields.forEach(input => input.oninput = () => {
+      total.textContent = fields.reduce((sum, field) => sum + number(field.value), 0);
+    });
+  }
   document.querySelector("[data-save-load]").onclick = saveLoad;
 }
 function saveLoad() {
@@ -670,6 +682,7 @@ function saveLoad() {
     state.route.stops[i].plannedCaixa = number($("plan_caixa_" + i).value);
     state.route.stops[i].plannedTela25 = number($("plan_tela25_" + i).value);
     state.route.stops[i].plannedTela30 = number($("plan_tela30_" + i).value);
+    state.route.stops[i].loadConfirmed = true;
     state.route.stops[i].loadedCaixa = number($("load_caixa_" + i).value);
     state.route.stops[i].loadedTela25 = number($("load_tela25_" + i).value);
     state.route.stops[i].loadedTela30 = number($("load_tela30_" + i).value);
@@ -705,6 +718,12 @@ function renderVisit() {
   const stop = route.stops[state.stopIndex];
   if (!stop) { state.view = "route"; return renderRoute(); }
   if (!stop.stopped && stop.status !== "done" && stop.status !== "partial") recordArrival(stop);
+  const showTrays = needsNightPickup(stop);
+  const hasLoad = stop.loadConfirmed || Number(stop.loadedCaixa) > 0;
+  const suggestedBoxes = hasLoad && stop.status === "pending" && !stop.delivered && !stop.boxesLeft
+    ? stop.loadedCaixa : stop.boxesLeft;
+  const planned = [Number(stop.plannedCaixa || 0) + " cx"];
+  if (showTrays) planned.push(Number(stop.plannedTela25 || 0) + " t25", Number(stop.plannedTela30 || 0) + " t30");
   const payment = stop.payment || (stop.cash > 0 ? "Dinheiro" : "Não pagou");
   $("main").innerHTML = `
     <button class="ghost small" type="button" data-back>← Voltar</button>
@@ -713,20 +732,21 @@ function renderVisit() {
       <h2>${esc(stop.name)}</h2>
       <p>${esc(stop.address || "")}</p>
       <button class="ghost" type="button" data-nav-visit>Navegar — Waze / Google Maps</button>
-      ${(stop.plannedCaixa || stop.plannedTela25 || stop.plannedTela30) ? `<p><b>Previsto:</b> ${Number(stop.plannedCaixa || 0)} cx · ${Number(stop.plannedTela25 || 0)} t25 · ${Number(stop.plannedTela30 || 0)} t30</p>` : ""}
+      ${(stop.plannedCaixa || (showTrays && (stop.plannedTela25 || stop.plannedTela30))) ? `<p><b>Previsto:</b> ${planned.join(" · ")}</p>` : ""}
       ${stop.stopped ? `<p><b>Chegada:</b> ${clock(stop.stopped)}${route.location && route.location.time >= stop.stopped ? " · localização salva" : ""}</p>` : ""}
     </div>
     <div class="tabbar"><button type="button" data-tab="left" class="active">Deixei</button><button type="button" data-tab="right">Recolhi</button></div>
     <div id="tab-left" class="form-section">
       <h2>O que você deixou</h2>
-      ${stepper("boxesLeft", stop.boxesLeft, "Caixas")}
-      ${stepper("tray25", stop.tray25, "Telas de 25")}
-      ${stepper("tray30", stop.tray30, "Telas de 30")}
+      ${hasLoad ? `<p><b>Caixas da fábrica:</b> ${Number(stop.loadedCaixa || 0)}</p>` : ""}
+      ${stepper("boxesLeft", suggestedBoxes, "Caixas deixadas")}
+      ${showTrays ? stepper("tray25", stop.tray25, "Telas de 25") : ""}
+      ${showTrays ? stepper("tray30", stop.tray30, "Telas de 30") : ""}
     </div>
     <div id="tab-right" class="form-section" hidden>
       <h2>O que você recolheu</h2>
       ${stepper("boxesBack", stop.boxesBack, "Caixas recolhidas")}
-      ${needsNightPickup(stop) ? `<div class="field"><label>Recolheu telas da noite?</label><select id="night"><option value="-1"${stop.night === -1 ? " selected" : ""}>Não informado</option><option value="0"${stop.night === 0 ? " selected" : ""}>Não</option><option value="1"${stop.night === 1 ? " selected" : ""}>Sim</option></select></div>` : ""}
+      ${showTrays ? `<div class="field"><label>Recolheu telas da noite?</label><select id="night"><option value="-1"${stop.night === -1 ? " selected" : ""}>Não informado</option><option value="0"${stop.night === 0 ? " selected" : ""}>Não</option><option value="1"${stop.night === 1 ? " selected" : ""}>Sim</option></select></div>` : ""}
     </div>
     <div class="form-section">
       <h2>Pagamento</h2>
@@ -734,9 +754,11 @@ function renderVisit() {
       <div class="field" id="cash-field"><label>Dinheiro recebido (R$)</label><input id="cash" inputmode="decimal" value="${stop.cash ? (stop.cash / 100).toFixed(2).replace(".", ",") : ""}" placeholder="0,00"></div>
     </div>
     <div class="form-section">
-      <h2>Faltas e observações</h2>
+      <h2>Faltas, devoluções e observações</h2>
       <div class="manual-missing">
-        <p class="section-label">Adicionar item faltante</p>
+        <div class="field"><label for="item-kind">Tipo de registro</label>
+          <select id="item-kind"><option value="missing">Falta</option><option value="returned">Devolução</option></select>
+        </div>
         <div class="manual-grid">
           <div class="field"><label for="visit-code">Código</label><input id="visit-code" inputmode="numeric" placeholder="Ex.: 123"></div>
           <div class="field name-field"><label for="visit-name">Nome do produto</label><input id="visit-name" maxlength="160" placeholder="Ex.: Pão francês" autocomplete="off"><div id="visit-suggestions" class="suggestions" hidden></div></div>
@@ -746,9 +768,10 @@ function renderVisit() {
       </div>
       <div class="row" style="margin-bottom:8px"><button class="ghost small" type="button" data-catalog>Escolher no catálogo</button></div>
       <div class="field"><label>Itens faltantes</label><textarea id="missing" placeholder="Produto e quantidade">${esc(stop.missing || "")}</textarea></div>
+      <div class="field"><label>Itens devolvidos</label><textarea id="returned" placeholder="Produto e quantidade">${esc(stop.returned || "")}</textarea></div>
       <div class="field"><label>Observação do cliente</label><input id="clientNote" value="${esc(stop.clientNote || "")}" placeholder="Portão, referência..."></div>
       <div class="field"><label>Observação da entrega</label><textarea id="note" placeholder="Ex.: deixei na portaria">${esc(stop.note || "")}</textarea></div>
-      <button class="primary big-action" type="button" data-save>Finalizar visita</button>
+      <button class="primary big-action" type="button" data-save>${stop.delivered ? "Salvar correção" : "Finalizar visita"}</button>
       <button class="ghost big-action" type="button" data-later>Voltar depois</button>
     </div>`;
   document.querySelectorAll("[data-step]").forEach(button => button.onclick = () => {
@@ -770,7 +793,10 @@ function renderVisit() {
   $("visit-code").oninput = syncVisitProduct;
   $("visit-name").oninput = drawVisitSuggestions;
   $("visit-qty").addEventListener("focus", hideVisitSuggestions);
-  $("visit-add-missing").onclick = addVisitMissing;
+  $("item-kind").onchange = () => {
+    $("visit-add-missing").textContent = itemAction();
+  };
+  $("visit-add-missing").onclick = () => addVisitItem("visit");
 }
 function updateCash() {
   const field = $("cash-field");
@@ -780,12 +806,15 @@ function readVisit() {
   return {
     boxesLeft: number($("boxesLeft").value),
     boxesBack: number($("boxesBack").value),
-    tray25: number($("tray25").value),
-    tray30: number($("tray30").value),
-    ...($("night") ? {night: Number($("night").value)} : {}),
+    ...($("night") ? {
+      tray25: number($("tray25").value),
+      tray30: number($("tray30").value),
+      night: Number($("night").value)
+    } : {}),
     payment: $("payment").value,
     cash: $("payment").value === "Dinheiro" ? cents($("cash").value) : 0,
     missing: $("missing").value.trim(),
+    returned: $("returned").value.trim(),
     clientNote: $("clientNote").value.trim(),
     note: $("note").value.trim()
   };
@@ -795,7 +824,7 @@ function saveVisit(later) {
   if (!stop) return;
   Object.assign(stop, readVisit());
   stop.delivered = later ? 0 : Date.now();
-  stop.status = later ? "later" : (stop.missing ? "partial" : "done");
+  stop.status = later ? "later" : (stop.missing || stop.boxesLeft < Number(stop.loadedCaixa || 0) ? "partial" : "done");
   if (!later && !stop.stopped) stop.stopped = stop.delivered;
   state.pending = true; save();
   state.view = "route"; state.stopIndex = -1; sync(); render();
@@ -919,7 +948,12 @@ async function ensureProducts() {
     save(); return true;
   } catch (_) { return false; }
 }
+function itemAction() {
+  return $("item-kind").value === "returned" ? "Adicionar devolução" : "Adicionar falta";
+}
 async function openCatalog() {
+  $("catalog-title").textContent = $("item-kind").value === "returned" ? "Qual produto foi devolvido?" : "Qual produto faltou?";
+  $("add-missing").textContent = itemAction();
   const dialog = $("catalog-dialog");
   await ensureProducts();
   drawCatalog("");
@@ -985,28 +1019,32 @@ function syncVisitProduct() {
   drawVisitSuggestions();
 }
 
-function addVisitMissing() {
-  const code = visitProductCode();
+function addVisitItem(prefix) {
+  const code = prefix === "visit" ? visitProductCode() : missingProductCode();
   const product = code ? (state.products || []).find(item => String(item.code) === code) : null;
-  const name = $("visit-name").value.trim() || (product ? product.name : "");
-  const quantity = Number(String($("visit-qty").value || "").replace(",", "."));
-  if (!name) { toast("Informe o nome ou o código do produto."); return; }
-  if (!Number.isFinite(quantity) || quantity <= 0) { toast("Informe uma quantidade maior que zero."); return; }
-  const unit = product ? product.unit : "UN";
+  const name = $(prefix + "-name").value.trim() || (product ? product.name : "");
+  const quantity = $(prefix + "-qty").value;
+  if (!recordProduct(code, name, product ? product.unit : "UN", quantity)) return;
+  if (prefix === "missing") {
+    $("catalog-dialog").close();
+  } else {
+    $("visit-code").value = ""; $("visit-name").value = ""; $("visit-qty").value = "1";
+    hideVisitSuggestions();
+  }
+}
+function recordProduct(code, name, unit, amount) {
+  const quantity = Number(String(amount).replace(",", "."));
+  if (!name) { toast("Informe o nome ou o código do produto."); return false; }
+  if (!Number.isFinite(quantity) || quantity <= 0) { toast("Informe uma quantidade maior que zero."); return false; }
   const suffix = code ? " [#" + code + "]" : "";
-  const line = formatMissingQuantity(quantity) + " " + unit + " × " + name + suffix;
-  const field = $("missing");
+  const line = String(quantity).replace(".", ",") + " " + unit + " × " + name + suffix;
+  const field = $($("item-kind").value);
   const lines = field.value ? field.value.split("\n") : [];
-  const at = lines.findIndex(item => item.endsWith(suffix) && suffix);
+  const at = suffix ? lines.findIndex(item => item.endsWith(suffix)) : -1;
   if (at >= 0) lines[at] = line; else lines.push(line);
   field.value = lines.join("\n");
-  $("visit-code").value = ""; $("visit-name").value = ""; $("visit-qty").value = "1";
-  hideVisitSuggestions();
-  toast("Falta adicionada.");
-}
-function missingQuantity() {
-  const value = Number(String($("missing-qty").value || "").replace(",", "."));
-  return Number.isFinite(value) && value > 0 ? value : 0;
+  toast(field.id === "returned" ? "Devolução registrada." : "Falta registrada.");
+  return true;
 }
 function missingProductCode() {
   return String($("missing-code").value || "").replace(/\D/g, "");
@@ -1017,27 +1055,6 @@ function syncManualProduct() {
   $("catalog-unit").textContent = product ? product.unit : "unidade";
   if (product && !$("missing-name").value.trim()) $("missing-name").value = product.name;
 }
-function formatMissingQuantity(value) {
-  return String(value).replace(".", ",");
-}
-function addManualMissing() {
-  const code = missingProductCode();
-  const product = code ? (state.products || []).find(item => String(item.code) === code) : null;
-  const name = $("missing-name").value.trim() || (product ? product.name : "");
-  const quantity = missingQuantity();
-  if (!name) { toast("Informe o nome ou o código do produto."); return; }
-  if (!quantity) { toast("Informe uma quantidade maior que zero."); return; }
-  const unit = product ? product.unit : "UN";
-  const suffix = code ? " [#" + code + "]" : "";
-  const line = formatMissingQuantity(quantity) + " " + unit + " × " + name + suffix;
-  const field = $("missing");
-  const lines = field.value ? field.value.split("\n") : [];
-  const at = lines.findIndex(item => item.endsWith(suffix) && suffix);
-  if (at >= 0) lines[at] = line; else lines.push(line);
-  field.value = lines.join("\n");
-  $("catalog-dialog").close();
-  toast("Falta adicionada.");
-}
 function drawCatalog(query) {
   const needle = query.trim().toLowerCase();
   const items = (state.products || []).filter(p => !needle || (p.name + " " + p.code).toLowerCase().includes(needle)).slice(0, 80);
@@ -1045,12 +1062,9 @@ function drawCatalog(query) {
   document.querySelectorAll("[data-product]").forEach(button => button.onclick = () => {
     const product = state.products.find(p => String(p.code) === button.dataset.product);
     if (!product) return;
-    const qty = Math.max(1, parseInt($("catalog-qty").value, 10) || 1);
-    const field = $("missing");
-    const line = `${qty} ${product.unit} × ${product.name} [#${product.code}]`;
-    field.value = field.value ? field.value + "\n" + line : line;
-    $("catalog-dialog").close();
-    toast(`${qty} ${product.unit} de ${product.name} adicionado.`);
+    if (recordProduct(product.code, product.name, product.unit, $("catalog-qty").value)) {
+      $("catalog-dialog").close();
+    }
   });
 }
 function bind() {
@@ -1095,7 +1109,7 @@ function bind() {
     if (await askConfirm("Sair do app?", "Você precisará do código do aparelho para entrar novamente.")) clearSession("");
   };
   $("catalog-close").onclick = () => $("catalog-dialog").close();
-  $("add-missing").onclick = addManualMissing;
+  $("add-missing").onclick = () => addVisitItem("missing");
   $("missing-code").oninput = syncManualProduct;
   window.addEventListener("online", () => { updateConnection(); if (state.pending) sync(); });
   window.addEventListener("offline", updateConnection);
