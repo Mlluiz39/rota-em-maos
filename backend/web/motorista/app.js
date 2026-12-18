@@ -124,16 +124,17 @@ function showApp() {
 }
 function updateConnection() {
   $("offline").hidden = navigator.onLine;
-  const label = state.pending ? "Pendente" : (state.lastSync ? "Sincronizado" : "Sincronizar");
+  const label = state.draft && !state.pending ? "Carga local" : state.pending ? "Pendente" : (state.lastSync ? "Sincronizado" : "Sincronizar");
   $("sync").textContent = label;
   $("sync").classList.toggle("pending", state.pending);
 }
 function render() {
   guardWebBack();
   updateConnection();
-  $("new-route").hidden = !state.token || state.view === "start" || state.view === "visit" || state.view === "pick";
+  $("new-route").hidden = !state.token || state.view === "start" || state.view === "visit" || state.view === "pick" || state.view === "loading";
   if (!state.token) { showLogin(); return; }
   if (state.view === "visit" && state.route && state.route.stops[state.stopIndex]) return renderVisit();
+  if (state.view === "loading" && state.draft) return renderLoad();
   if (state.view === "load" && state.route) return renderLoad();
   if (state.view === "pick") return renderPick();
   if (state.view === "history") return renderHistory();
@@ -153,10 +154,11 @@ function renderStart() {
   const templates = (state.templates || []).map(t => `
     <div class="template-row">
       <div><strong>${esc(t.name)}</strong><small>${t.items.length} cliente(s)</small></div>
-      <div class="row"><button class="primary small" type="button" data-template="${t.id}">Iniciar</button><button class="ghost small" type="button" data-delete-template="${t.id}">Excluir</button></div>
+      <div class="row"><button class="primary small" type="button" data-template="${t.id}">Escolher clientes</button><button class="ghost small" type="button" data-delete-template="${t.id}">Excluir</button></div>
     </div>`).join("");
   $("main").innerHTML = `
     ${active ? `<div class="card"><p class="eyebrow">Saída em andamento</p><h2>${esc(active.name)}</h2><p>Você já tem uma saída aberta. Retome ou finalize antes de iniciar outra.</p><button class="ghost big-action" type="button" data-resume-route>Retomar saída</button></div>` : ""}
+    ${state.draft ? `<div class="card"><p class="eyebrow">Carregamento em andamento</p><h2>${esc(state.draft.name)}</h2><p>${state.draft.stops.length} cliente(s) · ${routeLoadTotals(state.draft.stops).caixa} caixas · Roteiro ainda não iniciado</p><button class="primary big-action" type="button" data-resume-load>Retomar carregamento</button><button type="button" class="ghost small" data-discard-load>Descartar carregamento</button></div>` : ""}
     ${templates ? `<div class="card"><p class="eyebrow">Rotas habituais</p><h2>Começar rapidamente</h2>${templates}</div>` : ""}
     <div class="card">
       <p class="eyebrow">Nova saída</p>
@@ -166,13 +168,18 @@ function renderStart() {
       <input id="client-search" type="search" placeholder="Buscar cliente" autocomplete="off">
       <div class="row" style="margin:8px 0"><button id="select-all" class="ghost small" type="button">Selecionar todos</button><button id="clear-all" class="ghost small" type="button">Limpar</button><button id="new-client" class="primary small" type="button">Novo cliente</button></div>
       <div id="client-list" class="check-list">${cards || '<div class="empty">Nenhum cliente no cadastro. Peça ao gestor para cadastrar no painel.</div>'}</div>
-      <button id="start-route" class="primary big-action" type="button">Iniciar saída</button>
+      <button id="start-route" class="primary big-action" type="button">Iniciar carregamento</button>
     </div>
     <div class="card"><p class="eyebrow">Instalação</p><h3>Use como aplicativo</h3><p>No iPhone: Safari → Compartilhar → Adicionar à Tela de Início. No Android: menu do Chrome → Instalar aplicativo.</p></div>`;
   $("client-search").oninput = filterClients;
   $("select-all").onclick = () => document.querySelectorAll('input[name="client"]').forEach(item => { item.checked = true; });
   $("clear-all").onclick = () => document.querySelectorAll('input[name="client"]').forEach(item => { item.checked = false; });
-  $("start-route").onclick = startRoute;
+  $("start-route").onclick = selectLoadClients;
+  document.querySelector("[data-resume-load]")?.addEventListener("click", showDraft);
+  document.querySelector("[data-discard-load]")?.addEventListener("click", async () => {
+    if (!(await askConfirm("Descartar carregamento?", "As quantidades digitadas serão perdidas."))) return;
+    state.draft = null; save(); render();
+  });
   document.querySelectorAll("[data-template]").forEach(button => button.onclick = () => openTemplatePicker(Number(button.dataset.template)));
   document.querySelectorAll("[data-delete-template]").forEach(button => button.onclick = () => deleteTemplate(Number(button.dataset.deleteTemplate)));
   document.querySelectorAll("[data-edit-client]").forEach(button => button.onclick = event => { event.preventDefault(); openClient(Number(button.dataset.editClient)); });
@@ -185,26 +192,29 @@ function filterClients() {
     row.hidden = needle && !row.textContent.toLowerCase().includes(needle);
   });
 }
-async function startRoute() {
+function selectLoadClients() {
   const selected = Array.from(document.querySelectorAll('input[name="client"]:checked')).map(item => state.clients[Number(item.value)]).filter(Boolean);
   if (!selected.length) { toast("Marque pelo menos um cliente."); return; }
+  prepareLoad($("route-name").value.trim() || routeName(), selected);
+}
+function showDraft() {
+  state.pick = null; state.view = "loading"; state.stopIndex = -1;
+  save(); render(); window.scrollTo(0, 0);
+}
+async function prepareLoad(name, items) {
+  if (state.draft && !(await askConfirm("Substituir carregamento?", "As quantidades do carregamento anterior serão descartadas."))) return;
   if (!(await finishActiveForNew())) return;
-  const name = $("route-name").value.trim() || routeName();
-  state.route = {
-    id: Date.now(), name, state: "active", started: Date.now(), ended: 0,
-    stops: selected.map(c => ({
-      client: 0, name: c.name, address: c.address || "", lat: Number(c.lat) || 0, lon: Number(c.lon) || 0, clientNote: "",
-      payment: "", status: "pending", missing: "", returned: "", note: "", cash: 0,
-      boxesLeft: 0, boxesBack: 0, tray25: 0, tray30: 0, night: -1,
-      plannedCaixa: 0, plannedTela25: 0, plannedTela30: 0,
-      loadedCaixa: 0, loadedTela25: 0, loadedTela30: 0,
-      delivered: 0, stopped: 0
-    }))
-  };
-  state.view = "route"; state.stopIndex = -1; state.pending = true; save(); sync(); render();
+  // O rascunho fica separado da última saída até o motorista confirmar a partida.
+  state.draft = { name, stops: items.map(makeStopFromPick) };
+  showDraft();
 }
 async function finishActiveForNew() {
-  if (!state.route || state.route.state === "done") return true;
+  if (!state.route) return true;
+  if (state.route.state === "done") {
+    if (state.pending) await sync();
+    if (state.pending) toast("Sincronize a última saída antes de iniciar outra.");
+    return !state.pending;
+  }
   if (!(await askConfirm("Substituir a saída atual?", "A saída em andamento será finalizada e o histórico dela será preservado."))) return false;
   state.route.state = "done"; state.route.ended = Date.now(); state.pending = true; save();
   await sync();
@@ -256,14 +266,16 @@ function openTemplatePicker(id) {
   openPick("new", items, template.name);
 }
 function openRouteEditor() {
-  if (!state.route) return;
-  const items = state.route.stops.map(stop => ({
+  const loading = state.view === "loading";
+  const route = loading ? state.draft : state.route;
+  if (!route) return;
+  const items = route.stops.map(stop => ({
     key: clientKey(stop), name: stop.name, address: stop.address || "",
     lat: Number(stop.lat) || 0, lon: Number(stop.lon) || 0,
     plannedCaixa: Number(stop.plannedCaixa) || 0, plannedTela25: Number(stop.plannedTela25) || 0, plannedTela30: Number(stop.plannedTela30) || 0,
     stop, selected: true
   }));
-  openPick("edit", items, state.route.name);
+  openPick(loading ? "draft" : "edit", items, route.name);
 }
 function makeStopFromPick(item) {
   return {
@@ -288,7 +300,7 @@ function renderPick() {
       <input id="pick-search" type="search" placeholder="Buscar cliente" autocomplete="off">
       <div class="row" style="margin:8px 0"><button id="pick-all" class="ghost small" type="button">Selecionar todos</button><button id="pick-clear" class="ghost small" type="button">Limpar</button></div>
       <div id="pick-list" class="check-list">${rows || '<div class="empty">Nenhum cliente cadastrado.</div>'}</div>
-      <button id="pick-save" class="primary big-action" type="button">${pick.mode === "new" ? "Iniciar com selecionados" : "Salvar rota"}</button>
+      <button id="pick-save" class="primary big-action" type="button">${pick.mode === "new" ? "Iniciar carregamento" : "Salvar rota"}</button>
     </div>`;
   $("pick-search").oninput = () => {
     const q = $("pick-search").value.trim().toLowerCase();
@@ -297,7 +309,7 @@ function renderPick() {
   $("pick-all").onclick = () => document.querySelectorAll("[data-pick]:not(:disabled)").forEach(item => { item.checked = true; });
   $("pick-clear").onclick = () => document.querySelectorAll("[data-pick]:not(:disabled)").forEach(item => { item.checked = false; });
   $("pick-save").onclick = savePick;
-  document.querySelector("[data-back]").onclick = () => { state.view = pick.mode === "new" ? "start" : "route"; state.pick = null; save(); render(); };
+  document.querySelector("[data-back]").onclick = () => { state.view = pick.mode === "new" ? "start" : pick.mode === "draft" ? "loading" : "route"; state.pick = null; save(); render(); };
 }
 async function savePick() {
   const pick = state.pick;
@@ -305,19 +317,14 @@ async function savePick() {
   const selected = Array.from(document.querySelectorAll("[data-pick]:checked")).map(item => pick.items[Number(item.dataset.pick)]).filter(Boolean);
   if (!selected.length) { toast("Selecione pelo menos um cliente."); return; }
   const name = $("pick-name").value.trim() || pick.name;
-  if (pick.mode === "new") {
-    if (!(await finishActiveForNew())) return;
-    state.route = {
-      id: Date.now(), name, state: "active", started: Date.now(), ended: 0,
-      stops: selected.map(item => makeStopFromPick(item))
-    };
-  } else {
-    const current = new Map((state.route.stops || []).map(stop => [clientKey(stop), stop]));
-    state.route.name = name;
-    state.route.stops = selected.map(item => current.get(item.key) || makeStopFromPick(item));
-  }
+  if (pick.mode === "new") return prepareLoad(name, selected);
+  const route = pick.mode === "draft" ? state.draft : state.route;
+  const current = new Map(route.stops.map(stop => [clientKey(stop), stop]));
+  route.name = name;
+  route.stops = selected.map(item => current.get(item.key) || makeStopFromPick(item));
+  if (pick.mode === "draft") return showDraft();
   state.pick = null; state.view = "route"; state.stopIndex = -1; state.pending = true;
-  save(); sync(); render(); toast(pick.mode === "new" ? "Saída iniciada." : "Rota atualizada.");
+  save(); sync(); render(); toast("Rota atualizada.");
 }
 async function deleteTemplate(id) {
   if (!(await askConfirm("Excluir rota habitual?", "A rota será removida do seu cadastro."))) return;
@@ -346,9 +353,9 @@ function openNavigation(stop) {
   $("nav-google").href = urls.google;
   $("nav-dialog").showModal();
 }
-function routeLoadTotals() {
+function routeLoadTotals(stops = state.route.stops) {
   const totals = {caixa: 0, tela25: 0, tela30: 0};
-  for (const s of (state.route?.stops || [])) {
+  for (const s of stops) {
     totals.caixa += Number(s.loadedCaixa || 0);
     totals.tela25 += Number(s.loadedTela25 || 0);
     totals.tela30 += Number(s.loadedTela30 || 0);
@@ -527,7 +534,7 @@ async function openHistory() {
   } catch (error) {
     if (state.view !== "history") return;
     $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Voltar</button><div class="card"><h2>Histórico</h2><p>${error instanceof AuthError ? "Sessão expirada." : "Não foi possível carregar o histórico."}</p></div>`;
-    document.querySelector("[data-back]").onclick = () => { state.view = "route"; save(); render(); };
+    document.querySelector("[data-back]").onclick = () => { state.view = state.draft ? "loading" : state.route && state.route.state !== "done" ? "route" : "start"; save(); render(); };
   }
 }
 function renderHistory() {
@@ -559,7 +566,7 @@ function renderHistory() {
   $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Voltar</button>
     <div class="card"><p class="eyebrow">Histórico</p><h2>Saídas anteriores</h2><p>Últimas 50 saídas deste aparelho.</p></div>
     ${sections || '<div class="card"><div class="empty">Nenhuma saída registrada.</div></div>'}`;
-  document.querySelector("[data-back]").onclick = () => { state.view = state.route && state.route.state !== "done" ? "route" : "start"; save(); render(); };
+  document.querySelector("[data-back]").onclick = () => { state.view = state.draft ? "loading" : state.route && state.route.state !== "done" ? "route" : "start"; save(); render(); };
   document.querySelectorAll("[data-history]").forEach(button => button.onclick = () => openHistoryDetail(Number(button.dataset.history)));
   document.querySelectorAll("[data-day-pdf]").forEach(button => button.onclick = () => printDayHistory(button.dataset.dayPdf, button));
 }
@@ -696,49 +703,94 @@ function printDayRoutes(date, routes) {
   </main>`, "SaintDeni - Dia de trabalho - " + date);
 }
 function renderLoad() {
-  const route = state.route;
-  if (!route) { state.view = "route"; return renderRoute(); }
-  const cards = route.stops.map((s, i) => `<div class="card load-card">
-    <h3>${i + 1}. ${esc(s.name)}</h3>
-    <div class="section-label">Previsto para o cliente</div>
-    <div class="grid3">
-      <div class="field"><label>Caixas</label><input id="plan_caixa_${i}" inputmode="numeric" value="${Number(s.plannedCaixa || 0)}"></div>
-      <div class="field"><label>Telas 25</label><input id="plan_tela25_${i}" inputmode="numeric" value="${Number(s.plannedTela25 || 0)}"></div>
-      <div class="field"><label>Telas 30</label><input id="plan_tela30_${i}" inputmode="numeric" value="${Number(s.plannedTela30 || 0)}"></div>
+  const loading = state.view === "loading";
+  const route = loading ? state.draft : state.route;
+  const field = (key, i, label) => {
+    const id = key + "_" + i;
+    const value = Number(route.stops[i][key] || 0);
+    return `<div class="field"><label for="${id}">${label}</label>
+      <input id="${id}" data-qty="${key}" data-index="${i}" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="${value || ""}"></div>`;
+  };
+  const cards = route.stops.map((s, i) => {
+    const trays = needsNightPickup(s);
+    if (loading && !trays) {
+      s.loadedTela25 = s.loadedTela30 = s.plannedTela25 = s.plannedTela30 = 0;
+    }
+    return `<div class="card load-card">
+      <h3>${i + 1}. ${esc(s.name)}</h3>
+      ${s.address ? `<p>${esc(s.address)}</p>` : ""}
+      <div class="${trays ? "grid3" : ""}">
+        ${field("loadedCaixa", i, "Caixas da fábrica")}
+        ${trays ? field("loadedTela25", i, "Telas 25") + field("loadedTela30", i, "Telas 30") : ""}
+      </div>
+      <details><summary>Previsto para o cliente · ${Number(s.plannedCaixa || 0)} cx</summary>
+        <div class="${trays ? "grid3" : ""}">
+          ${field("plannedCaixa", i, "Caixas")}
+          ${trays ? field("plannedTela25", i, "Telas 25") + field("plannedTela30", i, "Telas 30") : ""}
+        </div>
+      </details>
+    </div>`;
+  }).join("");
+  $("main").innerHTML = `<div class="row">
+    <button class="ghost small" type="button" data-back>← Voltar</button>
+    ${loading ? '<button class="ghost small" type="button" data-edit-load>Alterar clientes</button>' : ""}
     </div>
-    <div class="section-label">Saída da fábrica</div>
-    <div class="grid3">
-      <div class="field"><label for="load_caixa_${i}">Caixas da fábrica</label><input id="load_caixa_${i}" inputmode="numeric" value="${Number(s.loadedCaixa || 0)}"></div>
-      <div class="field"><label>Telas 25</label><input id="load_tela25_${i}" inputmode="numeric" value="${Number(s.loadedTela25 || 0)}"></div>
-      <div class="field"><label>Telas 30</label><input id="load_tela30_${i}" inputmode="numeric" value="${Number(s.loadedTela30 || 0)}"></div>
+    <div class="card"><p class="eyebrow">${loading ? "Carregamento" : "Carga do dia"}</p><h2>${esc(route.name)}</h2>
+      <p>Informe as caixas de cada cliente. Deixe em branco se não houver caixas.</p>
+      ${loading ? "<p>O horário de saída será registrado ao iniciar o roteiro.</p>" : ""}
     </div>
-  </div>`).join("");
-  const totals = routeLoadTotals();
-  $("main").innerHTML = `<button class="ghost small" type="button" data-back>← Voltar</button>
-    <div class="card"><p class="eyebrow">Carga do dia</p><h2>${esc(route.name)}</h2><p>Informe quantas caixas saíram da fábrica para cada cliente. A quantidade será sugerida na entrega.</p></div>
-    ${cards || '<div class="card"><div class="empty">Sem paradas.</div></div>'}
-    <div class="card"><div class="stop-meta"><span><b>Total carregado:</b> <span id="loaded-box-total">${totals.caixa}</span> cx · <span id="loaded-tela25-total">${totals.tela25}</span> t25 · <span id="loaded-tela30-total">${totals.tela30}</span> t30</span></div><button class="primary big-action" type="button" data-save-load>Salvar carga</button></div>`;
-  document.querySelector("[data-back]").onclick = () => { state.view = "route"; save(); render(); };
-  for (const kind of ["caixa", "tela25", "tela30"]) {
-    const fields = Array.from(document.querySelectorAll(`[id^="load_${kind}_"]`));
-    const total = $(kind === "caixa" ? "loaded-box-total" : `loaded-${kind}-total`);
-    fields.forEach(input => input.oninput = () => {
-      total.textContent = fields.reduce((sum, field) => sum + number(field.value), 0);
-    });
+    ${cards}
+    <div class="card"><div class="stop-meta" aria-live="polite"><span><b>Total carregado:</b> <span id="loaded-box-total"></span> cx · <span id="loaded-tela25-total"></span> t25 · <span id="loaded-tela30-total"></span> t30</span></div>
+      <button class="primary big-action" type="button" data-save-load>${loading ? "Iniciar roteiro" : "Salvar carga"}</button>
+    </div>`;
+  document.querySelector("[data-back]").onclick = () => {
+    state.view = loading ? "start" : "route"; save(); render(); window.scrollTo(0, 0);
+  };
+  if (loading) document.querySelector("[data-edit-load]").onclick = openRouteEditor;
+
+  // A edição de uma saída iniciada só altera a rota ao salvar.
+  const stops = loading ? route.stops : route.stops.map(stop => ({ ...stop }));
+  function updateTotals() {
+    const totals = routeLoadTotals(stops);
+    $("loaded-box-total").textContent = totals.caixa;
+    $("loaded-tela25-total").textContent = totals.tela25;
+    $("loaded-tela30-total").textContent = totals.tela30;
   }
-  document.querySelector("[data-save-load]").onclick = saveLoad;
-}
-function saveLoad() {
-  for (let i = 0; i < state.route.stops.length; i++) {
-    state.route.stops[i].plannedCaixa = number($("plan_caixa_" + i).value);
-    state.route.stops[i].plannedTela25 = number($("plan_tela25_" + i).value);
-    state.route.stops[i].plannedTela30 = number($("plan_tela30_" + i).value);
-    state.route.stops[i].loadConfirmed = true;
-    state.route.stops[i].loadedCaixa = number($("load_caixa_" + i).value);
-    state.route.stops[i].loadedTela25 = number($("load_tela25_" + i).value);
-    state.route.stops[i].loadedTela30 = number($("load_tela30_" + i).value);
-  }
-  state.pending = true; save(); state.view = "route"; sync(); render(); toast("Carga salva.");
+  updateTotals();
+  document.querySelectorAll("[data-qty]").forEach(input => {
+    const stop = stops[Number(input.dataset.index)];
+    const key = input.dataset.qty;
+    input.onfocus = () => input.select();
+    input.oninput = () => {
+      if (!input.validity.valid || !Number.isSafeInteger(Number(input.value))) {
+        input.value = stop[key] || "";
+        toast("Use apenas números inteiros a partir de zero.");
+        return;
+      }
+      stop[key] = Number(input.value);
+      if (key === "plannedCaixa") input.closest("details").querySelector("summary").textContent = "Previsto para o cliente · " + stop[key] + " cx";
+      if (loading) save();
+      updateTotals();
+    };
+  });
+  document.querySelector("[data-save-load]").onclick = () => {
+    if (loading) {
+      if (state.draft !== route) return;
+      if (state.pending || (state.route && state.route.state !== "done")) {
+        toast("Finalize e sincronize a saída anterior antes de iniciar o roteiro.");
+        return;
+      }
+      const now = Date.now();
+      state.route = { id: now, name: route.name, state: "active", started: now, ended: 0, stops };
+      state.draft = null;
+    } else {
+      route.stops = stops;
+    }
+    for (const stop of stops) stop.loadConfirmed = true;
+    state.pending = true; state.view = "route"; save(); sync(); render();
+    window.scrollTo(0, 0);
+    toast(loading ? "Roteiro iniciado." : "Carga salva.");
+  };
 }
 function openTemplate() {
   $("template-name").value = state.route?.name || "";
@@ -905,6 +957,7 @@ async function finishRoute() {
   toast("Saída finalizada.");
 }
 async function sync(manual) {
+  if (manual && state.draft && !state.pending) { toast("Carga salva no aparelho. Será enviada ao iniciar o roteiro."); return; }
   if (!state.token || !state.route) return;
   if (!navigator.onLine) { state.pending = true; save(); updateConnection(); if (manual) toast("Sem internet. Dados salvos neste aparelho."); return; }
   try {
@@ -934,14 +987,14 @@ async function refresh(manual) {
     if (manual) toast("Dados atualizados.");
   } catch (error) {
     if (error instanceof AuthError) { clearSession("Código inválido ou sessão expirada.", true); return; }
-    if (state.route && state.token) { showApp(); if (manual) toast("Offline. Mostrando os dados salvos."); }
+    if ((state.route || state.draft) && state.token) { showApp(); if (manual) toast("Offline. Mostrando os dados salvos."); }
     else showLogin("Não foi possível conectar. Confira a internet e o código.");
   }
 }
 function clearSession(message, keepData) {
   const route = keepData ? state.route : null;
   const pending = keepData ? state.pending : false;
-  state = { token: "", device: "", route, clients: [], products: [], templates: [], pending, lastSync: 0, view: "", stopIndex: -1 };
+  state = { token: "", device: "", route, draft: keepData ? state.draft : null, clients: [], products: [], templates: [], pending, lastSync: 0, view: "", stopIndex: -1 };
   save(); showLogin(message || "");
 }
 function downloadBackup() {
@@ -966,7 +1019,8 @@ async function restoreBackup(event) {
     if (data.format !== "saintdeni-pwa" || data.version !== 1) throw new Error("Formato de backup inválido.");
     if (data.route && (!data.route.name || !Array.isArray(data.route.stops))) throw new Error("Saída inválida no backup.");
     $("backup-dialog").close();
-    if (!(await askConfirm("Restaurar backup?", "O backup substituirá a saída atual deste aparelho. Os clientes e produtos também serão atualizados."))) return;
+    if (!(await askConfirm("Restaurar backup?", "O backup substituirá a saída e o carregamento deste aparelho. Os clientes e produtos também serão atualizados."))) return;
+    state.draft = null;
     state.route = data.route || null;
     state.clients = Array.isArray(data.clients) ? data.clients : state.clients;
     state.products = Array.isArray(data.products) ? data.products : state.products;
@@ -1158,7 +1212,7 @@ function bind() {
   $("sync").onclick = () => sync(true);
   $("logout").onclick = async () => {
     if (state.pending) { toast("Sincronize os dados pendentes antes de sair."); return; }
-    if (!(await askConfirm("Sair do app?", "Você precisará do código do aparelho para entrar novamente."))) return;
+    if (!(await askConfirm("Sair do app?", state.draft ? "O carregamento não iniciado será descartado. Você precisará do código para entrar novamente." : "Você precisará do código do aparelho para entrar novamente."))) return;
     if (state.pending) { toast("Sincronize os dados pendentes antes de sair."); return; }
     clearSession("");
     closeApp();

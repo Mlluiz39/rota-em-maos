@@ -109,6 +109,8 @@ dialog p{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 14px}
 .template-row small{display:block;font-size:10px;color:var(--muted);margin-top:1px}
 .template-row .row{margin:0;flex-wrap:nowrap}
 .load-card p{font-size:11px}
+.load-card .field{margin:10px 0 4px;min-width:0}
+.load-card summary{cursor:pointer;font-size:12px;color:var(--muted);padding:8px 0}
 .template-row .small{padding:8px 10px;font-size:11px}
 .template-row .primary.small{background:var(--pine);color:#fff;border-color:var(--pine)}
 .template-row .ghost.small{background:#fff;color:var(--pine);border-color:var(--line)}
